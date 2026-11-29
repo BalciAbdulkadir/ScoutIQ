@@ -75,7 +75,7 @@ public class BonservisSoruSeciciTests
         foreach (var kademe in Enum.GetValues<Kademe>())
             Assert.Equal(dagilim.GetValueOrDefault(kademe), oyuncular.Count(o => o.Kademe == kademe));
 
-        Assert.All(sorular, s => Assert.InRange(Math.Abs(s.Sol.ToplamBonservis - s.Sag.ToplamBonservis), 1, MaxFark));
+        Assert.All(sorular, s => Assert.InRange(Math.Abs(s.Sol.ToplamBonservis - s.Sag.ToplamBonservis), MinFark, MaxFark));
     }
 
     [Fact]
@@ -109,14 +109,14 @@ public class BonservisSoruSeciciTests
     [InlineData(1)]
     [InlineData(7)]
     [InlineData(99)]
-    public void Her_soruda_fark_sifirdan_buyuk_ve_en_fazla_30_milyon(int tohum)
+    public void Her_soruda_fark_en_az_1_en_fazla_30_milyon(int tohum)
     {
         var sorular = new BonservisSoruSecici(new Random(tohum)).Sec(Zorluk.Kolay,GenisHavuz())!;
 
         foreach (var s in sorular)
         {
             long fark = Math.Abs(s.Sol.ToplamBonservis - s.Sag.ToplamBonservis);
-            Assert.InRange(fark, 1, MaxFark);
+            Assert.InRange(fark, MinFark, MaxFark);
         }
     }
 
@@ -166,6 +166,15 @@ public class BonservisSoruSeciciTests
     {
         Assert.False(Eslesebilir(Oyuncu(1, 40), Oyuncu(2, 40)));
         Assert.True(Eslesebilir(Oyuncu(1, 40), Oyuncu(2, 41)));
+    }
+
+    // Ekranda ikisi de "45 M€" görünen bedeller eşleşmez; 1 milyon sınırı dahildir
+    [Fact]
+    public void Bir_milyondan_az_farkli_oyuncular_eslesmez()
+    {
+        Assert.False(Eslesebilir(new Aday("a", "A", 45 * M, Kademe.Unlu), new Aday("b", "B", 45 * M + 30_000, Kademe.Unlu)));
+        Assert.False(Eslesebilir(new Aday("a", "A", 45 * M, Kademe.Unlu), new Aday("b", "B", 46 * M - 1, Kademe.Unlu)));
+        Assert.True(Eslesebilir(new Aday("a", "A", 45 * M, Kademe.Unlu), new Aday("b", "B", 46 * M, Kademe.Unlu)));
     }
 
     [Fact]
