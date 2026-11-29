@@ -94,6 +94,18 @@ void main() {
     expect(find.text('Mesut Özil'), findsOneWidget);
   });
 
+  testWidgets('aynı arama tekrar yazılınca sunucuya gitmeden önceki liste gelir', (tester) async {
+    final depo = await ekraniAc(tester);
+
+    await yaz(tester, 'ar');
+    await yaz(tester, 'a');
+    await tester.enterText(find.byType(TextField), 'Ar');
+    await tester.pump();
+
+    expect(depo.arananlar, ['ar']);
+    expect(find.text('Arda Güler'), findsOneWidget);
+  });
+
   testWidgets('öneri listesinde fotoğrafı olan oyuncunun fotoğrafı, olmayanın baş harfleri görünür', (tester) async {
     await ekraniAc(tester, (d) => d.oneriler = const [
           OyuncuOneri(id: 'o-1', isim: 'Arda Güler', fotoUrl: 'https://foto.test/arda.jpg'),
