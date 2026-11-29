@@ -69,6 +69,8 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
   Timer? _geribildirimZamanlayici;
   Timer? _kaydirmaZamanlayici;
   int _aramaNo = 0; // Geç gelen eski arama sonuçlarının yenilerinin üstüne yazılmasını engeller
+  // Bu ekranda yapılmış aramaların sonuçları: silip tekrar yazınca liste beklemeden gelir
+  final Map<String, List<OyuncuOneri>> _onbellek = {};
 
   bool get _kilitli => widget.gonderiliyor || _geribildirim != _Geribildirim.yok;
 
@@ -122,6 +124,17 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
       return;
     }
 
+    final onceki = _onbellek[arama.toLowerCase()];
+    if (onceki != null) {
+      _aramaNo++;
+      setState(() {
+        _oneriler = onceki;
+        _aranan = arama;
+        _araniyor = false;
+      });
+      return;
+    }
+
     setState(() => _araniyor = true);
     // Her tuşta sunucuya gitmemek için yazmanın bitmesini kısaca bekliyoruz
     _aramaZamanlayici = Timer(_aramaBeklemesi, () => _ara(arama));
@@ -130,10 +143,11 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
   Future<void> _ara(String arama) async {
     final buArama = ++_aramaNo;
     try {
-      final sonuc = await widget.ara(arama);
+      final sonuc = (await widget.ara(arama)).take(_enFazlaOneri).toList();
+      _onbellek[arama.toLowerCase()] = sonuc;
       if (!mounted || buArama != _aramaNo) return;
       setState(() {
-        _oneriler = sonuc.take(_enFazlaOneri).toList();
+        _oneriler = sonuc;
         _aranan = arama;
         _araniyor = false;
       });

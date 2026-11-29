@@ -19,8 +19,12 @@ namespace ScoutIQ.API.Oyunlar
         public const long MinToplamBonservis = 5_000_000;
 
         // Eşleşen iki oyuncunun toplam bonservisleri arasında en fazla bu kadar fark olur (Euro).
-        // Eşit toplamlı iki oyuncu da eşleşmez: doğru cevap belirsiz olur.
         public const long MaxFark = 30_000_000;
+
+        // Eşleşen iki oyuncunun toplam bonservisleri arasında en az bu kadar fark olur (Euro, sınır dahil).
+        // Uygulama bedeli tek ondalıklı milyona yuvarlar (45.000.000 ve 45.030.000 ikisi de "45 M€"); daha az farkta
+        // iki bedel ekranda aynı görünür, doğru cevap belirsiz olur.
+        public const long MinFark = 1_000_000;
 
         // Soruda sadece güncel sezonda bu kulüplerde oynayan oyuncular çıkar. Transfermarkt ID'si ile eşleştirilir.
         public static readonly IReadOnlyDictionary<string, string> Kulupler = new Dictionary<string, string>
@@ -84,7 +88,7 @@ namespace ScoutIQ.API.Oyunlar
         public static bool Eslesebilir(Aday a, Aday b)
         {
             long fark = Math.Abs(a.ToplamBonservis - b.ToplamBonservis);
-            return fark > 0 && fark <= MaxFark;
+            return fark >= MinFark && fark <= MaxFark;
         }
 
         // 5 soruyu döndürür, kurallara uyan 5 ikili bulunamazsa null
