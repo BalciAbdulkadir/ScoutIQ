@@ -1,0 +1,24 @@
+# data_miner
+
+Transfermarkt API (Docker, `localhost:8000`) ve Wikipedia'dan veri çekip Supabase'e yazan scriptler. Hepsi bu klasörden,
+`.venv` açıkken çalıştırılır; `.env`'de `SUPABASE_URL` ve `SUPABASE_KEY` olmalıdır. Yarıda kesilen (Ctrl+C) çekimler aynı
+komutla kaldığı yerden devam eder.
+
+## Sezon istatistikleri ve güncel değerler (Top 10, Adım 2)
+
+Önce `supabase/migrations/049_sezon_istatistikleri.sql` çalıştırılmış olmalıdır. İlk kurulumda sırayla:
+
+1. `python sezon_istatistikleri.py`: bütün oyuncuların sezon × kulüp × turnuva maç, gol, asist, dakika satırları.
+   Uzun sürer (3–6 saat), gece boyu çalışabilir. Sadece script'in başındaki `BEYAZ_LISTE`'deki turnuvalar yazılır
+   (6 lig, Avrupa ve dünya kupaları, 6 ülkenin kupaları); atlananların sayısı `sezon_atlanan_turnuvalar.log`'a yazılır.
+   Veritabanı 450 MB'ı geçerse kendisi durur (`--boyut-siniri`).
+2. `python guncel_degerler.py`: değeri 5 M€ ve üstü ya da ünlü oyuncuların güncel kulübü ve piyasa değeri (~30 dk).
+3. `python sezon_kontrol.py`: kontrol raporu, `sezon_kontrol.txt`'ye de yazılır (repoya girmez).
+
+## Düzenli bakım
+
+| Ne zaman | Komut | Neden |
+|---|---|---|
+| Ayda bir | `python guncel_degerler.py` | Gece işi "şu an en değerli" listelerini sadece `profil_cekim_tarihi` son 35 gün içindeyse üretir. Script sonunda bir sonraki tarihi yazar. |
+| Her yaz, Haziran sonu | `python sezon_istatistikleri.py --guncelle` | Biten sezonun son hâli: son iki sezonda satırı olan oyuncular yeniden çekilir. |
+| Yeni oyuncu eklenince | `python toplu_cekim.py` | Sezon istatistikleri dahil bütün adımlar yeni oyuncular için çalışır. |
