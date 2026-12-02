@@ -43,12 +43,15 @@ ATLANAN_LOG_GUNCELLE = Path(__file__).with_name("sezon_atlanan_turnuvalar_guncel
 
 # Beyaz listenin son değiştiği an (UTC). Bundan önce çekilmiş oyuncular eski listeyle yazıldığı için normal çalıştırmada
 # yeniden çekilir (satırları yenisiyle değiştirilir) ve atlanan sayımı baştan başlar. BEYAZ_LISTE her değiştiğinde güncellenir.
-BEYAZ_LISTE_TARIHI = "2026-12-02T08:46:00+00:00"  # ECLQ eklendi
+BEYAZ_LISTE_TARIHI = "2026-12-02T12:15:00+00:00"  # ikinci ligler eklendi
 
 # Sadece bu turnuvaların satırları yazılır. Kimlikler 2 Aralık 2026 keşfinden (Transfermarkt competitionId).
 BEYAZ_LISTE = {
     # 6 lig: Süper Lig, Premier Lig, La Liga, Serie A, Bundesliga, Ligue 1
     "TR1", "GB1", "ES1", "IT1", "L1", "FR1",
+    # İkinci ligler: 1. Lig, Championship, LaLiga2, Serie B, 2. Bundesliga, Ligue 2. Atlético, Sevilla, Napoli, Juventus,
+    # Newcastle, Aston Villa ve Monaco 2000'den sonra ikinci ligde oynadı; bu sezonlar olmadan kulüp-sezon listeleri eksik kalır.
+    "TR2", "GB2", "ES2", "IT2", "L2", "FR2",
     # Avrupa ve dünya: Şampiyonlar Ligi (+ eleme), Avrupa Ligi (+ eleme), UEFA Kupası (2009'a kadar), Konferans Ligi
     # (+ eleme), UEFA Süper Kupa, Intertoto, Kulüpler Dünya Kupası, Kıtalararası Kupa
     "CL", "CLQ", "EL", "ELQ", "UEFA", "UCOL", "ECLQ", "USC", "UI", "KLUB", "FIC1",
