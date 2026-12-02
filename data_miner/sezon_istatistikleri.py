@@ -13,6 +13,7 @@ Kullanım:
 Önce supabase/migrations/049_sezon_istatistikleri.sql çalıştırılmış ve Transfermarkt API (Docker) açık olmalıdır.
 Yarıda kesilirse (Ctrl+C) aynı komutu tekrar çalıştırmak yeterli: çekilmiş oyuncular atlanır.
 Hata alan oyuncular işaretlenmez, bir sonraki çalıştırmada tekrar denenir.
+BEYAZ_LISTE değişince BEYAZ_LISTE_TARIHI de güncellenir: o andan önce çekilmiş oyuncular normal çalıştırmada yeniden çekilir.
 
 Sadece BEYAZ_LISTE'deki turnuvaların satırları yazılır (ücretsiz planın 500 MB sınırı). Listede olmayan turnuvaların
 atlanan satır sayıları turnuva bazında ATLANAN_LOG'a yazılır; sezon_kontrol.py özetini rapora koyar. Bu sayım 500
@@ -40,13 +41,17 @@ GUNCELLE_ATLAMA_GUN = 3
 ATLANAN_LOG = Path(__file__).with_name("sezon_atlanan_turnuvalar.log")
 ATLANAN_LOG_GUNCELLE = Path(__file__).with_name("sezon_atlanan_turnuvalar_guncelle.log")
 
+# Beyaz listenin son değiştiği an (UTC). Bundan önce çekilmiş oyuncular eski listeyle yazıldığı için normal çalıştırmada
+# yeniden çekilir (satırları yenisiyle değiştirilir) ve atlanan sayımı baştan başlar. BEYAZ_LISTE her değiştiğinde güncellenir.
+BEYAZ_LISTE_TARIHI = "2026-12-02T08:46:00+00:00"  # ECLQ eklendi
+
 # Sadece bu turnuvaların satırları yazılır. Kimlikler 2 Aralık 2026 keşfinden (Transfermarkt competitionId).
 BEYAZ_LISTE = {
     # 6 lig: Süper Lig, Premier Lig, La Liga, Serie A, Bundesliga, Ligue 1
     "TR1", "GB1", "ES1", "IT1", "L1", "FR1",
-    # Avrupa ve dünya: Şampiyonlar Ligi (+ eleme), Avrupa Ligi (+ eleme), UEFA Kupası (2009'a kadar), Konferans Ligi,
-    # UEFA Süper Kupa, Intertoto, Kulüpler Dünya Kupası, Kıtalararası Kupa
-    "CL", "CLQ", "EL", "ELQ", "UEFA", "UCOL", "USC", "UI", "KLUB", "FIC1",
+    # Avrupa ve dünya: Şampiyonlar Ligi (+ eleme), Avrupa Ligi (+ eleme), UEFA Kupası (2009'a kadar), Konferans Ligi
+    # (+ eleme), UEFA Süper Kupa, Intertoto, Kulüpler Dünya Kupası, Kıtalararası Kupa
+    "CL", "CLQ", "EL", "ELQ", "UEFA", "UCOL", "ECLQ", "USC", "UI", "KLUB", "FIC1",
     # Türkiye: Türkiye Kupası, TFF Süper Kupa
     "TRP", "TRS",
     # İngiltere: FA Cup, Lig Kupası (EFL Cup), Community Shield
@@ -94,7 +99,10 @@ def oyunculari_oku(mod):
     if mod == "hepsi":
         return oyuncular
     if mod == "eksik":
-        return [o for o in oyuncular if o["sezon_cekim_tarihi"] is None]
+        # Hiç çekilmemiş ya da beyaz liste değişmeden önce çekilmiş oyuncular
+        degisim = datetime.fromisoformat(BEYAZ_LISTE_TARIHI)
+        return [o for o in oyuncular
+                if o["sezon_cekim_tarihi"] is None or datetime.fromisoformat(o["sezon_cekim_tarihi"]) < degisim]
 
     # guncelle: tablodaki en yeni sezon ve bir öncekinde satırı olanlar. Biten sezonun son hâli böyle gelir.
     en_yeni = (
@@ -127,20 +135,28 @@ def turnuvalari_oku():
     ))}
 
 
-def atlanan_oku(dosya):
-    """{turnuva_id: [satır sayısı, turnuva adı]}. Dosya biçimi: kimlik<TAB>satır<TAB>ad."""
+LOG_BASLIGI = f"# beyaz liste {BEYAZ_LISTE_TARIHI}"
+
+
+def atlanan_oku(dosya, sadece_guncel_liste=False):
+    """{turnuva_id: [satır sayısı, turnuva adı]}. Dosya biçimi: başlık satırı, sonra kimlik<TAB>satır<TAB>ad.
+    sadece_guncel_liste: dosya eski beyaz listeyle yazıldıysa boş döner (sayım baştan başlar)."""
     atlanan = {}
-    if dosya.exists():
-        for satir in dosya.read_text(encoding="utf-8").splitlines():
-            parcalar = satir.split("\t")
-            if len(parcalar) == 3 and parcalar[1].isdigit():
-                atlanan[parcalar[0]] = [int(parcalar[1]), parcalar[2]]
+    if not dosya.exists():
+        return atlanan
+    satirlar = dosya.read_text(encoding="utf-8").splitlines()
+    if sadece_guncel_liste and (not satirlar or satirlar[0] != LOG_BASLIGI):
+        return atlanan
+    for satir in satirlar:
+        parcalar = satir.split("\t")
+        if len(parcalar) == 3 and parcalar[1].isdigit():
+            atlanan[parcalar[0]] = [int(parcalar[1]), parcalar[2]]
     return atlanan
 
 
 def atlanan_yaz(dosya, atlanan):
     sirali = sorted(atlanan.items(), key=lambda t: -t[1][0])
-    dosya.write_text("".join(f"{k}\t{v[0]}\t{v[1]}\n" for k, v in sirali), encoding="utf-8")
+    dosya.write_text(LOG_BASLIGI + "\n" + "".join(f"{k}\t{v[0]}\t{v[1]}\n" for k, v in sirali), encoding="utf-8")
 
 
 def istatistik_getir(oyuncu):
@@ -221,9 +237,8 @@ if __name__ == "__main__":
     mod = "hepsi" if "--hepsi" in sys.argv else "guncelle" if "--guncelle" in sys.argv else "eksik"
     is_sayisi = parametre_oku("--is", VARSAYILAN_IS_SAYISI)
     sinir_mb = parametre_oku("--boyut-siniri", VARSAYILAN_BOYUT_SINIRI_MB)
-    eskileri_sil = mod != "eksik"
     log_dosyasi = ATLANAN_LOG_GUNCELLE if mod == "guncelle" else ATLANAN_LOG
-    atlanan = atlanan_oku(log_dosyasi) if mod == "eksik" else {}
+    atlanan = atlanan_oku(log_dosyasi, sadece_guncel_liste=True) if mod == "eksik" else {}
 
     baslangic_mb = boyut_freni(sinir_mb)
     oyuncular = oyunculari_oku(mod)
@@ -254,7 +269,8 @@ if __name__ == "__main__":
                 try:
                     satirlar, turnuvalar, oyuncu_atlanan = satirlari_hazirla(oyuncu["id"], data["stats"] or [])
                     yeni = {k: v for k, v in turnuvalar.items() if k not in bilinen_turnuvalar}
-                    kaydet(oyuncu["id"], satirlar, yeni, eskileri_sil)
+                    # Daha önce çekilmiş oyuncunun eski satırları silinir (liste daraldıysa fazlası kalmasın)
+                    kaydet(oyuncu["id"], satirlar, yeni, eskileri_sil=oyuncu["sezon_cekim_tarihi"] is not None)
                     bilinen_turnuvalar.update(yeni)
                     for k, (sayi, ad) in oyuncu_atlanan.items():
                         atlanan.setdefault(k, [0, ad])[0] += sayi
