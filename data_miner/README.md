@@ -15,10 +15,25 @@ komutla kaldığı yerden devam eder.
 2. `python guncel_degerler.py`: değeri 5 M€ ve üstü ya da ünlü oyuncuların güncel kulübü ve piyasa değeri (~30 dk).
 3. `python sezon_kontrol.py`: kontrol raporu, `sezon_kontrol.txt`'ye de yazılır (repoya girmez).
 
+## Wikipedia kaynaklı listeler (Top 10, Adım 4)
+
+Önce `supabase/migrations/050_kaynakli_listeler.sql` çalıştırılmış olmalıdır. Sırayla:
+
+1. `python kaynakli_listeler.py`: K1–K10, B2, B3 listelerini İngilizce Wikipedia'dan çekip `top10_kaynak_listeleri`'ne
+   yazar (~15 dk). Listede olup bizde olmayan oyuncu, hoca ve kulüpler Transfermarkt'tan eklenir. Rapor
+   `kaynakli_rapor.txt`'ye de yazılır (repoya girmez). `--dene` veritabanına hiçbir şey yazmadan sadece raporlar.
+2. Yeni oyuncu eklendiyse: `python wikipedia.py`, `python milli_takimlar.py`, `python kademeler.py`.
+
+Hatalı bir liste için önce `kaynakli_sayfalar.json`'da o listenin `sayfa`, `bolum` ya da `tablo` ayarı düzeltilip sadece o
+aile tekrar çekilir: `python kaynakli_listeler.py --kod K4`. Sayfada uygun tablo hiç yoksa liste Adım 1'deki elle CSV ile
+(`--top10-elle`, kaynak adresiyle) girilir.
+
 ## Düzenli bakım
 
 | Ne zaman | Komut | Neden |
 |---|---|---|
 | Ayda bir | `python guncel_degerler.py` | Gece işi "şu an en değerli" listelerini sadece `profil_cekim_tarihi` son 35 gün içindeyse üretir. Script sonunda bir sonraki tarihi yazar. |
 | Her yaz, Haziran sonu | `python sezon_istatistikleri.py --guncelle` | Biten sezonun son hâli: son iki sezonda satırı olan oyuncular yeniden çekilir. |
+| Ayda bir | `python kaynakli_listeler.py --kod K7,K8` | Hoca değişince son 10 hoca listeleri değişir. |
+| Her yaz, finallerden sonra | `python kaynakli_listeler.py` | Biten sezonun gol krallıkları, kupa finalleri ve Kopa/Yashin listeleri. |
 | Yeni oyuncu eklenince | `python toplu_cekim.py` | Sezon istatistikleri dahil bütün adımlar yeni oyuncular için çalışır. |
