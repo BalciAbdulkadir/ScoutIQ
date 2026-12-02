@@ -9,8 +9,9 @@ komutla kaldığı yerden devam eder.
 Önce `supabase/migrations/049_sezon_istatistikleri.sql` çalıştırılmış olmalıdır. İlk kurulumda sırayla:
 
 1. `python sezon_istatistikleri.py`: bütün oyuncuların sezon × kulüp × turnuva maç, gol, asist, dakika satırları.
-   Uzun sürer (3–6 saat), gece boyu çalışabilir. Veritabanı 450 MB'ı geçerse kendisi durur (`--boyut-siniri`).
-   Durursa yer açılıp `--beyaz-liste` ile devam edilir (sadece ligler, Avrupa kupaları ve 6 ülkenin kupaları).
+   Uzun sürer (3–6 saat), gece boyu çalışabilir. Sadece script'in başındaki `BEYAZ_LISTE`'deki turnuvalar yazılır
+   (6 lig, Avrupa ve dünya kupaları, 6 ülkenin kupaları); atlananların sayısı `sezon_atlanan_turnuvalar.log`'a yazılır.
+   Veritabanı 450 MB'ı geçerse kendisi durur (`--boyut-siniri`).
 2. `python guncel_degerler.py`: değeri 5 M€ ve üstü ya da ünlü oyuncuların güncel kulübü ve piyasa değeri (~30 dk).
 3. `python sezon_kontrol.py`: kontrol raporu, `sezon_kontrol.txt`'ye de yazılır (repoya girmez).
 

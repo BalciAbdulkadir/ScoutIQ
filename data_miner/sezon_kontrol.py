@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from main import LIGLER, supabase
+from sezon_istatistikleri import ATLANAN_LOG, atlanan_oku
 
 DOSYA = Path(__file__).with_name("sezon_kontrol.txt")
 
@@ -81,6 +82,21 @@ if __name__ == "__main__":
     for t in turnuvalar:
         pay = t["satir"] / boyut["satir"] * boyut["tablo"] if boyut["satir"] else 0
         yaz(f"{t['turnuva_id']:<7} {t['turnuva_adi'][:45]:<45} {t['satir']:>9,} {pay / 1024 / 1024:>6.1f}")
+
+    # 1b) Beyaz liste dışında kalanlar (sezon_istatistikleri.py'nin log'u)
+    baslik("1b. Beyaz liste dışında atlanan satırlar: en çok atlanan 20 turnuva "
+           "(~MB = yazılsaydı kaplayacağı tahmini yer)")
+    atlanan = atlanan_oku(ATLANAN_LOG)
+    if not atlanan:
+        yaz(f"{ATLANAN_LOG.name} yok ya da boş.")
+    else:
+        satir_basi = boyut["tablo"] / boyut["satir"] if boyut["satir"] else 0
+        toplam_atlanan = sum(v[0] for v in atlanan.values())
+        yaz(f"Toplam {toplam_atlanan:,} satır, {len(atlanan)} turnuva atlandı "
+            f"(yazılsaydı ~{toplam_atlanan * satir_basi / 1024 / 1024:.0f} MB).")
+        yaz(f"{'kimlik':<7} {'turnuva':<45} {'satır':>9} {'~MB':>6}")
+        for kimlik, (sayi, ad) in sorted(atlanan.items(), key=lambda t: -t[1][0])[:20]:
+            yaz(f"{kimlik:<7} {ad[:45]:<45} {sayi:>9,} {sayi * satir_basi / 1024 / 1024:>6.1f}")
 
     # 2) Gol krallıkları
     sezonlar = [2003, 2012, son_sezon]
