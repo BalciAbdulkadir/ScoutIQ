@@ -5,7 +5,8 @@ Kullanım:
     python toplu_cekim.py           # tüm adımlar
     python toplu_cekim.py 3         # 3. adımdan başla (önceki adımlar bittiyse)
 
-Önce supabase/migrations/015_onem_verileri.sql çalıştırılmış ve Transfermarkt API (Docker) açık olmalıdır.
+Önce supabase/migrations/015_onem_verileri.sql ve 049_sezon_istatistikleri.sql çalıştırılmış ve Transfermarkt API
+(Docker) açık olmalıdır.
 Adımların hepsi kaldığı yerden devam eder: Ctrl+C ile durdurup aynı komutla (ya da adım numarasıyla) tekrar başlatmak güvenlidir.
 Bir adımda bazı oyuncular hata alırsa ('!!' satırları) sonraki adıma geçilir; o oyuncular adım tekrar çalıştırılınca
 yeniden denenir. Bir adım çökerse çekim durur ve hangi adımdan devam edileceği yazılır.
@@ -22,6 +23,7 @@ ADIMLAR = [
     ("transferler.py", "Yeni oyuncuların transferleri ve toplam bonservis"),
     ("milli_takimlar.py", "Yeni oyuncuların A milli takım kariyeri"),
     ("onem_verileri.py", "Tüm oyuncuların istatistik, piyasa değeri ve başarıları"),
+    ("sezon_istatistikleri.py", "Yeni oyuncuların sezon × kulüp × turnuva istatistikleri"),
     ("logolar.py", "Yeni kulüplerin logoları"),
 ]
 
