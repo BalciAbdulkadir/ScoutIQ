@@ -1,0 +1,491 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using ScoutIQ.API.Models;
+using ScoutIQ.API.Oyunlar;
+using static Supabase.Postgrest.Constants;
+
+namespace ScoutIQ.API.Jobs
+{
+    // Top 10 soru bankası (Adım 1, 053_top10_bankasi.sql): doldurma, rapor, elle onay, elle liste ve gece işinin
+    // bankadan seçmesi. Kurallar Oyunlar/Top10Banka.cs, Top10BankaSecici.cs, Top10Ureticiler.cs ve Top10Csv.cs'de.
+    public partial class DailyQuestionJob
+    {
+        // 20.00 çalışması seçilebilir onaylı liste bu sayının altındaysa başarısız biter (uyarı e-postası)
+        public const int Top10BankaUyariSiniri = 14;
+
+        // 18.00 çalışması en son doldurma bu kadar günden eskiyse bankayı yeniden doldurur
+        public const int Top10BankaYenilemeGunu = 30;
+
+        private const int YazmaParcasi = 200;
+
+        private const string BankaKolonlari = "id, sablon, anahtar, eksen, liste_turu, cevap_tipi, baslik, alt_baslik, satirlar, " +
+            "icerik_ozeti, unlu_sayisi, kolaylik, durum, durum_nedeni, elle_karar, kaynak, kaynak_url, uretim_tarihi, " +
+            "gecerlilik_bitis, son_yayin_tarihi";
+
+        // ---------------- Gece işi ----------------
+
+        // Hedef günün Top 10 sorusu bankadan seçilir. Bankada seçilebilir liste yoksa (ya da banka okunamazsa) canlı
+        // hesaba düşülür ve log'a "bankada soru yoktu" yazılır.
+        private async Task UretTop10Oyunu(DateTime tarih, Dictionary<string, Kademe> kademeler)
+        {
+            if (await OyunVarMi(Top10OyunTipi, tarih))
+            {
+                Console.WriteLine($"top10: {tarih:yyyy-MM-dd} için oyun zaten var, atlanıyor.");
+                return;
+            }
+
+            var secilen = await Top10BankadanSec(tarih);
+            if (secilen != null)
+            {
+                await Top10BankadanYaz(tarih, secilen);
+                return;
+            }
+
+            Console.WriteLine($"Top 10: bankada soru yoktu, {tarih:yyyy-MM-dd} için canlı hesap kullanılıyor.");
+            await UretTop10Canli(tarih, kademeler);
+        }
+
+        // Bankadan seçilen liste; banka okunamazsa ya da seçilebilir liste yoksa null
+        private async Task<Top10BankaKaydi?> Top10BankadanSec(DateTime tarih)
+        {
+            List<Top10BankaKaydi> banka;
+            try
+            {
+                banka = await Top10BankasiniOku();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Top 10 bankası okunamadı (053_top10_bankasi.sql çalıştırıldı mı?): {ex.Message}");
+                return null;
+            }
+
+            var gecmis = await Top10GecmisiniOku(tarih.AddDays(-Top10Banka.TekrarGunu));
+            var sonuc = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).Sec(tarih, banka.Select(BankaAdayi), gecmis);
+            foreach (var uyari in sonuc.Uyarilar) Console.WriteLine($"Uyarı: {uyari}");
+            if (sonuc.Secilen == null) return null;
+
+            var kayit = banka.First(b => b.Id == sonuc.Secilen.Id);
+            Console.WriteLine($"Top 10: bankadan seçildi ({banka.Count} liste, {banka.Count(b => b.Durum == Top10Banka.Onayli)} onaylı" +
+                              (sonuc.EsnetmeAdimi > 0 ? $", esnetme adımı {sonuc.EsnetmeAdimi}" : "") + ").");
+            return kayit;
+        }
+
+        // gunluk_oyunlar, top10_cevaplari ve top10_sorulari'na canlı hesapla aynı biçimde yazar; uygulama farkı görmez.
+        // Bankadaki son_yayin_tarihi hedef tarihle işaretlenir.
+        private async Task Top10BankadanYaz(DateTime tarih, Top10BankaKaydi kayit)
+        {
+            var oyun = await OyunuYaz(Top10OyunTipi, tarih, Top10BankaSoruVerisi(kayit));
+            if (oyun == null) return;
+
+            // Cevaplar yazılamazsa oyun cevapsız kalır: silinir, bir sonraki çalıştırmada yeniden üretilir
+            try
+            {
+                await _supabaseClient.From<Top10Cevabi>().Insert(kayit.Satirlar.Select(s => new Top10Cevabi
+                {
+                    OyunId = oyun.Id,
+                    Sira = s.Sira,
+                    OyuncuId = s.CevapId!,
+                    OyuncuIsim = s.Isim,
+                    Deger = s.Deger ?? ""
+                }).ToList());
+                await _supabaseClient.From<Top10SorusuKaydi>().Insert(new Top10SorusuKaydi
+                {
+                    OyunId = oyun.Id,
+                    Tarih = tarih,
+                    Sablon = kayit.Sablon,
+                    Anahtar = kayit.Anahtar,
+                    Eksen = kayit.Eksen,
+                    BankaId = kayit.Id
+                });
+            }
+            catch
+            {
+                await _supabaseClient.From<GunlukOyun>().Where(g => g.Id == oyun.Id).Delete();
+                throw;
+            }
+
+            // Tekrar kuralı top10_sorulari'ndan da okunduğu için bu yazılamazsa soru yine tekrar etmez
+            try
+            {
+                kayit.SonYayinTarihi = Top10Banka.EnGec(kayit.SonYayinTarihi, tarih.Date);
+                await _supabaseClient.From<Top10BankaKaydi>().Update(kayit);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Top 10 bankasında son yayın tarihi yazılamadı: {ex.Message}");
+            }
+
+            Top10BankaYaz(kayit);
+        }
+
+        // Canlı hesaptaki Top10SoruVerisi ile aynı biçim: başlık, her satırın bayrağı; şablonun değeri görünürse değer.
+        // Cevap kimliği ve isim soru verisine yazılmaz.
+        private static object Top10BankaSoruVerisi(Top10BankaKaydi kayit)
+        {
+            bool degerIpucu = Top10Banka.Sablonlar.TryGetValue(kayit.Sablon, out var ayar) && ayar.DegerGorunur;
+            return new
+            {
+                sablon = kayit.Sablon,
+                baslik = kayit.Baslik,
+                alt_baslik = kayit.AltBaslik,
+                satirlar = kayit.Satirlar.OrderBy(s => s.Sira).Select(s =>
+                {
+                    var satir = new Dictionary<string, object?>
+                    {
+                        ["sira"] = s.Sira,
+                        ["ulke"] = s.Uyruk,
+                        ["bayrak"] = s.Uyruk == null ? null : Logolar.Bayrak(s.Uyruk),
+                    };
+                    if (degerIpucu && s.Deger != null) satir["deger"] = s.Deger;
+                    return satir;
+                }).ToList()
+            };
+        }
+
+        private static void Top10BankaYaz(Top10BankaKaydi k)
+        {
+            Console.WriteLine($"   [{k.Sablon} {k.Anahtar}] {k.Baslik}" + (k.AltBaslik == null ? "" : $" ({k.AltBaslik})") +
+                              $" · {k.Durum}, {k.UnluSayisi} ünlü, kolaylık {k.Kolaylik:0}");
+            foreach (var s in k.Satirlar.OrderBy(s => s.Sira))
+                Console.WriteLine($"   {s.Sira,2}. {s.Isim} ({s.Uyruk})" + (s.Deger == null ? "" : $" - {s.Deger}"));
+        }
+
+        // dotnet run -- --top10-onizleme [--tarih yyyy-MM-dd]: gece işinin seçimini yazmadan gösterir
+        public async Task Top10Onizleme(DateTime tarih)
+        {
+            Console.WriteLine($"\nTop 10 önizleme, {tarih:yyyy-MM-dd} (veritabanına yazılmadı):");
+            var secilen = await Top10BankadanSec(tarih);
+            if (secilen != null)
+            {
+                Top10BankaYaz(secilen);
+                return;
+            }
+
+            Console.WriteLine("Bankada soru yoktu, gece işi canlı hesaba düşer:");
+            var kademeler = await KademeleriOku();
+            var veri = await Top10VerisiniOku();
+            var soru = await Top10SorusunuSec(tarih, veri, kademeler);
+            if (soru != null) Top10Yaz(soru, veri, kademeler);
+        }
+
+        // dotnet run -- --top10-takvim [N] [--tarih yyyy-MM-dd]: bankadan seçerek N günlük sanal takvim yazar, veritabanına
+        // hiçbir şey yazmaz. Her günün seçimi bellekteki geçmişe eklenir. Veritabanında zaten sorusu olan gün seçilmez.
+        public async Task Top10Takvim(DateTime baslangic, int gunSayisi)
+        {
+            var banka = await Top10BankasiniOku();
+            var gecmis = await Top10GecmisiniOku(baslangic.AddDays(-Top10Banka.TekrarGunu));
+            var gercekGunler = gecmis.Where(g => g.Tarih.Date >= baslangic.Date).GroupBy(g => g.Tarih.Date)
+                .ToDictionary(g => g.Key, g => g.First());
+            var bellek = gecmis.Where(g => g.Tarih.Date < baslangic.Date).ToList();
+            var adaylar = banka.Select(BankaAdayi).ToList();
+            var kayitlar = banka.ToDictionary(b => b.Id);
+            var secici = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik);
+            Console.WriteLine($"\nTop 10 takvimi: {baslangic:yyyy-MM-dd} başlangıçlı {gunSayisi} gün, bankadan (veritabanına yazılmadı). " +
+                              $"Bankada {banka.Count} liste, {banka.Count(b => b.Durum == Top10Banka.Onayli)} onaylı; " +
+                              $"seçilebilir {secici.SecilebilirSayisi(baslangic, adaylar, bellek)}.");
+
+            var secilenler = new List<(DateTime Tarih, Top10BankaKaydi Kayit, int Esnetme)>();
+            int bos = 0;
+            for (int i = 0; i < gunSayisi; i++)
+            {
+                var tarih = baslangic.Date.AddDays(i);
+                if (gercekGunler.TryGetValue(tarih, out var gercek))
+                {
+                    Console.WriteLine($"\n{tarih:yyyy-MM-dd} {tarih:ddd}: veritabanında sorusu var ({gercek.Sablon} {gercek.Anahtar}), seçilmedi.");
+                    bellek.Add(gercek);
+                    continue;
+                }
+
+                var sonuc = secici.Sec(tarih, adaylar, bellek);
+                if (sonuc.Secilen == null)
+                {
+                    bos++;
+                    Console.WriteLine($"\n{tarih:yyyy-MM-dd}: BANKADA SORU YOK, gece işi canlı hesaba düşer.");
+                    continue;
+                }
+
+                var kayit = kayitlar[sonuc.Secilen.Id];
+                Console.WriteLine($"\n{tarih:yyyy-MM-dd} {tarih:ddd}" + (sonuc.EsnetmeAdimi > 0 ? $" (esnetme adımı {sonuc.EsnetmeAdimi})" : "") + ":");
+                foreach (var uyari in sonuc.Uyarilar) Console.WriteLine($"   Uyarı: {uyari}");
+                Top10BankaYaz(kayit);
+                secilenler.Add((tarih, kayit, sonuc.EsnetmeAdimi));
+                bellek.Add(new Top10SoruSecici.Gecmis(kayit.Sablon, kayit.Anahtar, kayit.Eksen, tarih));
+            }
+
+            Console.WriteLine("\n========== Özet ==========");
+            Console.WriteLine($"Seçilen gün: {secilenler.Count}, bankada soru olmayan gün: {bos}, esnetme gereken gün: {secilenler.Count(s => s.Esnetme > 0)}.");
+            if (secilenler.Count > 0)
+            {
+                Console.WriteLine("Eksen dağılımı: " + string.Join(", ", secilenler.GroupBy(s => Top10Banka.Eksen(s.Kayit.Eksen))
+                    .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
+                Console.WriteLine("Şablon dağılımı: " + string.Join(", ", secilenler.GroupBy(s => s.Kayit.Sablon)
+                    .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
+            }
+        }
+
+        // ---------------- 18.00 / 20.00 çalışması (UretimCalismasi) ----------------
+
+        // 20.00 çalışmasının uyarısı için: hedef günden sonraki gün seçilebilir onaylı liste sayısı
+        public async Task<int> SecilebilirTop10Sayisi(DateTime hedefTarih)
+        {
+            var sonraki = hedefTarih.Date.AddDays(1);
+            var banka = await Top10BankasiniOku();
+            var gecmis = await Top10GecmisiniOku(sonraki.AddDays(-Top10Banka.TekrarGunu));
+            return new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).SecilebilirSayisi(sonraki, banka.Select(BankaAdayi), gecmis);
+        }
+
+        // 18.00 çalışmasında: en son doldurma Top10BankaYenilemeGunu günden eskiyse (ya da hiç yoksa) banka doldurulur
+        public async Task Top10BankasiniTazeleGerekirse(DateTime utcSimdi)
+        {
+            var son = (await _supabaseClient.From<Top10BankaDoldurma>().Select("id, zaman")
+                .Order("zaman", Ordering.Descending).Limit(1).Get()).Models.FirstOrDefault();
+            if (son != null && (utcSimdi - son.Zaman.ToUniversalTime()).TotalDays < Top10BankaYenilemeGunu)
+            {
+                Console.WriteLine($"Top 10 bankası {son.Zaman:yyyy-MM-dd} tarihinde doldurulmuş, yenileme gerekmiyor.");
+                return;
+            }
+
+            Console.WriteLine(son == null
+                ? "Top 10 bankası hiç doldurulmamış, dolduruluyor."
+                : $"Top 10 bankası en son {son.Zaman:yyyy-MM-dd} tarihinde doldurulmuş ({Top10BankaYenilemeGunu} günden eski), yenileniyor.");
+            await Top10BankaDoldur();
+        }
+
+        // ---------------- --top10-banka-doldur ----------------
+
+        // Bütün üreticileri çalıştırıp bankaya yazar (Top10Banka.Birlestir):
+        //   - Bankada olmayan liste eklenir; içerik özeti aynıysa dokunulmaz (sadece başlık değiştiyse başlık yazılır).
+        //   - İçerik değiştiyse ve son 365 günde yayınlanmadıysa yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir.
+        //   - Son 365 günde yayınlanmış satıra dokunulmaz.
+        //   - Reddedilen listeler de red ve nedeniyle yazılır.
+        //   - Geçmiş Top 10'lar (top10_sorulari) aynı şablon ve anahtarla bankada varsa son_yayin_tarihi işaretlenir.
+        public async Task Top10BankaDoldur()
+        {
+            var simdi = DateTime.UtcNow;
+            var bugun = UretimCalismasi.TurkiyeBugun(simdi);
+            var kademeler = await KademeleriOku();
+            var veri = await Top10VerisiniOku();
+            var listeler = Top10Ureticiler.HepsiniUret(veri, bugun)
+                .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi)).ToList();
+
+            var mevcut = await Top10BankasiniOku();
+            var yayinlar = (await Top10GecmisiniOku(new DateTime(2000, 1, 1)))
+                .GroupBy(g => (g.Sablon, g.Anahtar)).ToDictionary(g => g.Key, g => g.Max(x => x.Tarih.Date));
+            var kararlar = Top10Banka.Birlestir(listeler, mevcut.Select(m =>
+                new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi)), bugun, yayinlar);
+
+            DateTime? Yayin(string sablon, string anahtar, DateTime? kayitli) =>
+                Top10Banka.EnGec(kayitli, yayinlar.TryGetValue((sablon, anahtar), out var g) ? g : null);
+
+            var mevcutSozluk = mevcut.ToDictionary(m => m.Id);
+            var yazilacak = new List<Top10BankaKaydi>();
+            foreach (var k in kararlar)
+            {
+                var m = k.Mevcut == null ? null : mevcutSozluk[k.Mevcut.Id];
+                switch (k.Islem)
+                {
+                    case Top10Banka.Islem.Ekle:
+                        yazilacak.Add(BankaKaydi(k.Liste, Guid.NewGuid().ToString(), simdi, Yayin(k.Liste.Sablon, k.Liste.Anahtar, null)));
+                        break;
+                    case Top10Banka.Islem.Guncelle:
+                        yazilacak.Add(BankaKaydi(k.Liste, m!.Id, simdi, Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi)));
+                        break;
+                    case Top10Banka.Islem.BaslikGuncelle:
+                        m!.Baslik = k.Liste.Baslik;
+                        m.AltBaslik = k.Liste.AltBaslik;
+                        m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
+                        yazilacak.Add(m);
+                        break;
+                }
+            }
+
+            // Dokunulmayan satırlarda (üreticisi olmayan elle listeler dahil) sadece geçmişten gelen yayın tarihi işaretlenir
+            var yazilanIdler = yazilacak.Select(y => y.Id).ToHashSet();
+            int yayinIsaretlenen = 0;
+            foreach (var m in mevcut.Where(m => !yazilanIdler.Contains(m.Id)))
+            {
+                var yayin = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
+                if (yayin == m.SonYayinTarihi) continue;
+                m.SonYayinTarihi = yayin;
+                yazilacak.Add(m);
+                yayinIsaretlenen++;
+            }
+
+            for (int i = 0; i < yazilacak.Count; i += YazmaParcasi)
+                await _supabaseClient.From<Top10BankaKaydi>().Upsert(yazilacak.Skip(i).Take(YazmaParcasi).ToList());
+
+            int Say(Top10Banka.Islem islem) => kararlar.Count(k => k.Islem == islem);
+            await _supabaseClient.From<Top10BankaDoldurma>().Insert(new Top10BankaDoldurma
+            {
+                Zaman = simdi,
+                Eklenen = Say(Top10Banka.Islem.Ekle),
+                Guncellenen = Say(Top10Banka.Islem.Guncelle),
+                BaslikGuncellenen = Say(Top10Banka.Islem.BaslikGuncelle),
+                Degismeyen = Say(Top10Banka.Islem.Degismedi),
+                Korunan = Say(Top10Banka.Islem.Korunan),
+            });
+
+            Console.WriteLine($"\nTop 10 bankası dolduruldu ({bugun:yyyy-MM-dd}): {listeler.Count} liste üretildi. " +
+                              $"Eklenen {Say(Top10Banka.Islem.Ekle)}, içeriği değişen {Say(Top10Banka.Islem.Guncelle)}, " +
+                              $"sadece başlığı değişen {Say(Top10Banka.Islem.BaslikGuncelle)}, değişmeyen {Say(Top10Banka.Islem.Degismedi)}, " +
+                              $"son {Top10Banka.TekrarGunu} günde yayınlandığı için korunan {Say(Top10Banka.Islem.Korunan)}; " +
+                              $"geçmişten yayın tarihi işaretlenen {yayinIsaretlenen}.");
+            Console.WriteLine("Yeni üretilen listeler (şablon: onaylı / aday / red): " + string.Join(", ", listeler.GroupBy(l => l.Sablon)
+                .Select(g => $"{g.Key} {g.Count(l => l.Durum == Top10Banka.Onayli)}/{g.Count(l => l.Durum == Top10Banka.Aday)}/{g.Count(l => l.Durum == Top10Banka.Red)}")));
+            Console.WriteLine("Ayrıntı ve aday CSV'si için: --top10-banka-rapor");
+        }
+
+        private static Top10BankaKaydi BankaKaydi(Top10Banka.Liste l, string id, DateTime uretim, DateTime? sonYayin) => new()
+        {
+            Id = id,
+            Sablon = l.Sablon,
+            Anahtar = l.Anahtar,
+            Eksen = l.Eksen,
+            ListeTuru = l.ListeTuru,
+            CevapTipi = l.CevapTipi,
+            Baslik = l.Baslik,
+            AltBaslik = l.AltBaslik,
+            Satirlar = l.Satirlar,
+            IcerikOzeti = l.IcerikOzeti,
+            UnluSayisi = l.UnluSayisi,
+            Kolaylik = l.Kolaylik == null ? null : Math.Round(l.Kolaylik.Value, 1),
+            Durum = l.Durum,
+            DurumNedeni = l.DurumNedeni,
+            ElleKarar = false,
+            Kaynak = l.Kaynak,
+            KaynakUrl = l.KaynakUrl,
+            UretimTarihi = uretim,
+            GecerlilikBitis = l.GecerlilikBitis,
+            SonYayinTarihi = sonYayin,
+        };
+
+        // ---------------- --top10-banka-rapor ----------------
+
+        // Terminale şablon başına onaylı / aday / red sayıları, en sık red nedenleri ve seçilebilir onaylı liste sayısı;
+        // dosyaya elle karar bekleyen adaylar (CSV, ';' ayraçlı, UTF-8 BOM'lu).
+        public async Task Top10BankaRapor(DateTime hedefTarih, string csvYolu)
+        {
+            var banka = await Top10BankasiniOku();
+            var gecmis = await Top10GecmisiniOku(hedefTarih.AddDays(-Top10Banka.TekrarGunu));
+            var secilebilir = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik)
+                .SecilebilirSayisi(hedefTarih, banka.Select(BankaAdayi), gecmis);
+
+            Console.WriteLine($"\nTop 10 bankası raporu ({banka.Count} liste):");
+            Console.WriteLine($"   {"Şablon",-7}{"onaylı",8}{"aday",8}{"red",8}{"elle",8}");
+            foreach (var g in banka.GroupBy(b => b.Sablon).OrderBy(g => g.Key, StringComparer.Ordinal))
+                Console.WriteLine($"   {g.Key,-7}{g.Count(b => b.Durum == Top10Banka.Onayli),8}{g.Count(b => b.Durum == Top10Banka.Aday),8}" +
+                                  $"{g.Count(b => b.Durum == Top10Banka.Red),8}{g.Count(b => b.ElleKarar),8}");
+            Console.WriteLine($"   {"Toplam",-7}{banka.Count(b => b.Durum == Top10Banka.Onayli),8}{banka.Count(b => b.Durum == Top10Banka.Aday),8}" +
+                              $"{banka.Count(b => b.Durum == Top10Banka.Red),8}{banka.Count(b => b.ElleKarar),8}");
+
+            var redNedenleri = banka.Where(b => b.Durum == Top10Banka.Red && !b.ElleKarar)
+                .GroupBy(b => Regex.Replace(b.DurumNedeni ?? "(nedensiz)", @"^\d+", "N"))
+                .OrderByDescending(g => g.Count()).Take(8).ToList();
+            if (redNedenleri.Count > 0)
+            {
+                Console.WriteLine("En sık red nedenleri:");
+                foreach (var g in redNedenleri) Console.WriteLine($"   {g.Count(),4} × {g.Key}");
+            }
+
+            Console.WriteLine($"Seçilebilir onaylı liste ({hedefTarih:yyyy-MM-dd} için, son {Top10Banka.TekrarGunu} günde yayınlanmamış): " +
+                              $"{secilebilir}. Bu kurallarla tekrarsız yaklaşık {secilebilir} gün yeter" +
+                              (secilebilir < Top10BankaUyariSiniri ? $" (UYARI: {Top10BankaUyariSiniri}'ün altında)." : "."));
+
+            var adaylar = banka.Where(b => b.Durum == Top10Banka.Aday && !b.ElleKarar)
+                .OrderBy(b => b.Sablon, StringComparer.Ordinal).ThenBy(b => b.Kolaylik ?? double.MaxValue).ToList();
+            var csv = Top10Csv.RaporYaz(adaylar.Select(b =>
+                new Top10Csv.RaporSatiri(b.Id, b.Sablon, b.Baslik, b.AltBaslik, b.Satirlar.OrderBy(s => s.Sira).ToList(), b.UnluSayisi, b.Kolaylik)));
+            File.WriteAllText(csvYolu, csv, Top10Csv.BomluUtf8);
+            Console.WriteLine($"Elle karar bekleyen {adaylar.Count} aday yazıldı: {Path.GetFullPath(csvYolu)}");
+            Console.WriteLine("'karar' sütununa onay ya da red yazıp kaydet, sonra: --top10-onay <dosya>");
+        }
+
+        // ---------------- --top10-onay ----------------
+
+        // Raporun CSV'sindeki kararları uygular: onay -> onayli, red -> red; elle_karar işaretlenir. Boş karar atlanır.
+        public async Task<bool> Top10Onay(string dosya)
+        {
+            var (kararlar, hatalar) = Top10Csv.OnayOku(File.ReadAllText(dosya));
+            foreach (var h in hatalar) Console.WriteLine($"HATA: {h}");
+
+            var banka = (await Top10BankasiniOku()).ToDictionary(b => b.Id);
+            var degisen = new List<Top10BankaKaydi>();
+            foreach (var (id, durum) in kararlar)
+            {
+                if (!banka.TryGetValue(id, out var kayit))
+                {
+                    Console.WriteLine($"Uyarı: {id} bankada yok, atlandı.");
+                    continue;
+                }
+                if (kayit.Durum == durum && kayit.ElleKarar) continue;
+                kayit.Durum = durum;
+                kayit.ElleKarar = true;
+                kayit.DurumNedeni = durum == Top10Banka.Onayli ? "elle onay" : "elle red";
+                degisen.Add(kayit);
+            }
+
+            for (int i = 0; i < degisen.Count; i += YazmaParcasi)
+                await _supabaseClient.From<Top10BankaKaydi>().Upsert(degisen.Skip(i).Take(YazmaParcasi).ToList());
+
+            Console.WriteLine($"Top 10 onay: dosyada {kararlar.Count} karar, değişen {degisen.Count} " +
+                              $"({degisen.Count(d => d.Durum == Top10Banka.Onayli)} onay, {degisen.Count(d => d.Durum == Top10Banka.Red)} red).");
+            return hatalar.Count == 0;
+        }
+
+        // ---------------- --top10-elle ----------------
+
+        // Elle listeleri (katalog §6) bankaya ekler. Tek satır bile eşleşmezse liste eklenmez. Elle listeler aday girer.
+        // Aynı başlıklı liste bankada varsa ve son 365 günde yayınlanmadıysa üzerine yazılır.
+        public async Task<bool> Top10Elle(string dosya)
+        {
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk, transfermarkt_id", o => o.Id))
+                .Select(o => new Top10Csv.ElleOyuncu(o.Id, o.Isim, o.Uyruk, o.TransfermarktId)).ToList();
+            var sonuclar = Top10Csv.ElleOku(File.ReadAllText(dosya), oyuncular);
+            var kademeler = await KademeleriOku();
+            var siralar = await BilinirlikSiralariniOku();
+            var banka = (await Top10BankasiniOku()).ToDictionary(b => (b.Sablon, b.Anahtar));
+            var simdi = DateTime.UtcNow;
+            var bugun = UretimCalismasi.TurkiyeBugun(simdi);
+
+            int eklenen = 0;
+            bool hepsiTamam = true;
+            foreach (var s in sonuclar)
+            {
+                if (s.Liste == null)
+                {
+                    hepsiTamam = false;
+                    Console.WriteLine($"EKLENMEDİ: '{s.Baslik}'");
+                    foreach (var h in s.Hatalar) Console.WriteLine($"   {h}");
+                    continue;
+                }
+
+                var liste = Top10Banka.Kontrol(s.Liste, kademeler, siralar);
+                banka.TryGetValue((liste.Sablon, liste.Anahtar), out var onceki);
+                if (onceki?.SonYayinTarihi is DateTime yayin && (bugun - yayin.Date).TotalDays < Top10Banka.TekrarGunu)
+                {
+                    hepsiTamam = false;
+                    Console.WriteLine($"EKLENMEDİ: '{s.Baslik}' {yayin:yyyy-MM-dd} tarihinde yayınlandı, {Top10Banka.TekrarGunu} gün değiştirilemez.");
+                    continue;
+                }
+
+                await _supabaseClient.From<Top10BankaKaydi>().Upsert(BankaKaydi(liste, onceki?.Id ?? Guid.NewGuid().ToString(), simdi, onceki?.SonYayinTarihi));
+                eklenen++;
+                Console.WriteLine($"Eklendi: '{liste.Baslik}' ({liste.Durum}, {liste.UnluSayisi} ünlü)" + (onceki != null ? ", eski içeriğin üzerine yazıldı." : "."));
+            }
+
+            Console.WriteLine($"Top 10 elle: {sonuclar.Count} liste, eklenen {eklenen}.");
+            return hepsiTamam;
+        }
+
+        // ---------------- Ortak ----------------
+
+        private Task<List<Top10BankaKaydi>> Top10BankasiniOku() => HepsiniOku<Top10BankaKaydi>(BankaKolonlari, b => b.Id);
+
+        private static Top10BankaSecici.Aday BankaAdayi(Top10BankaKaydi b) => new(b.Id, b.Sablon, b.Anahtar, b.Eksen,
+            b.ListeTuru, b.CevapTipi, b.Durum, b.Kolaylik, b.SonYayinTarihi, b.GecerlilikBitis);
+    }
+}

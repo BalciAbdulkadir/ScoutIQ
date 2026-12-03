@@ -50,7 +50,9 @@ namespace ScoutIQ.API.Oyunlar
         public const int SirasizOyuncuSirasi = 5000;
 
         public const string TransferEkseni = "transfer";
-        public const string BallonDorEkseni = "ballon_dor";
+        // Ödül ekseni (Ballon d'Or). 2 Aralık 2026'ya kadar 'ballon_dor' diye yazıldı; okunurken 'odul' sayılır (Top10Banka.Eksen).
+        public const string BallonDorEkseni = "odul";
+        public const string EskiBallonDorEkseni = "ballon_dor";
 
         // Şablonların seçilme ağırlıkları. Sıra sabittir: aynı tohumla aynı şablon seçilir.
         public static readonly IReadOnlyList<(string Sablon, int Agirlik)> SablonAgirliklari = new[]
@@ -182,7 +184,7 @@ namespace ScoutIQ.API.Oyunlar
         public static string? Konu(string sablon, string anahtar) => sablon switch
         {
             "T1" or "T2" => $"kulup:{anahtar}",
-            "T3" => $"lig:{anahtar}",
+            "T3" or "T8" => $"lig:{anahtar}",
             "T4" => $"ulke:{anahtar}",
             _ => null,
         };
@@ -289,7 +291,6 @@ namespace ScoutIQ.API.Oyunlar
 
             var ilk10 = sirali.Take(ListeBoyu).ToList();
             Kademe? KademeOf(Kayit k) => kademeler.TryGetValue(k.OyuncuId, out var kademe) ? kademe : null;
-            int? SiraOf(Kayit k) => bilinirlikSirasi.TryGetValue(k.OyuncuId, out var sira) ? sira : null;
 
             if (kural.EskiKural)
             {
@@ -297,15 +298,14 @@ namespace ScoutIQ.API.Oyunlar
             }
             else
             {
+                // Ortak kontrol (soru bankasıyla aynı): bilinmeyen = ünlü ya da ilk MaxBilinenSira'daki bilinen olmayan oyuncu
                 var e = kural.Esikler;
-                if (ilk10.Count(k => KademeOf(k) == Kademe.Unlu) < e.MinUnlu) return null;
-                // Bilinmeyen: ünlü ya da ilk MaxBilinenSira'daki bilinen olmayan oyuncu (diğer, havuz dışı, sırası uzak bilinen)
-                int bilinmeyen = ilk10.Count(k => KademeOf(k) != Kademe.Unlu &&
-                    !(KademeOf(k) == Kademe.Bilinen && SiraOf(k) is int sira && sira <= e.MaxBilinenSira));
-                if (bilinmeyen > e.MaxBilinmeyen) return null;
+                var ayar = new Top10Taninirlik.Ayar(e.MinUnlu, true, e.MaxBilinenSira, e.MaxBilinmeyen);
+                if (!Top10Taninirlik.Kontrol(ilk10.Select(k => (string?)k.OyuncuId), kademeler, bilinirlikSirasi, ayar).Gecti)
+                    return null;
             }
 
-            double skor = ilk10.Average(k => (double)(SiraOf(k) ?? SirasizOyuncuSirasi));
+            double skor = Top10Taninirlik.Kolaylik(ilk10.Select(k => (string?)k.OyuncuId), bilinirlikSirasi);
             return (ilk10.Select((k, i) => new Satir(i + 1, k.OyuncuId, k.DegerMetni)).ToList(), skor);
         }
 

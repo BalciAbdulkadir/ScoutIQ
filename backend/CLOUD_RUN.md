@@ -29,10 +29,18 @@ Aşağıda şu yer tutucular geçer:
 | (parametresiz) | Türkiye saatine göre yarının eksik oyunlarını üretir |
 | `--tarih 2026-11-21` | Verilen günün eksik oyunlarını üretir (acil durum) |
 | `--kesisim-onizleme`, `--bonservis-onizleme`, `--izgara-onizleme`, `--bingo-onizleme`, `--top10-onizleme` | Seçimi ekrana basar, veritabanına **yazmaz** |
+| `--top10-takvim 30` | Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar, veritabanına **yazmaz** |
+| `--top10-banka-doldur` | Top 10 soru bankasını doldurur (aşağıda "Top 10 soru bankası") |
+| `--top10-banka-rapor` | Banka raporu + `top10_adaylar.csv` (yerelde çalıştırılır) |
+| `--top10-onay top10_adaylar.csv` | CSV'deki `onay` / `red` kararlarını bankaya yazar (yerelde) |
+| `--top10-elle listeler.csv` | Elle listeleri bankaya aday olarak ekler (yerelde) |
 
 **Çıkış kodu:**
 - Hedef günün 11 oyununun hepsi veritabanındaysa `0`: Kesişim, Bonservis ve Izgara'nın kolay/orta/zor modları, Bingo ve Top 10.
 - Biri bile eksikse `1`. Cloud Run bunu başarısız çalışma sayar.
+- 20.00 çalışmasında (Türkiye saatiyle 19.00'dan sonra başlayan parametresiz çalışma) oyunların hepsi yazıldıktan sonra Top 10 bankasında seçilebilir onaylı liste **14'ün altındaysa** da `1`. Oyunlar yazılmış olduğu için oyuncular etkilenmez, sadece uyarı e-postası gelir. Log'da: "Top 10 bankasında X onaylı liste kaldı; `--top10-banka-rapor` çalıştır".
+- 18.00 çalışması (19.00'dan önce başlayan parametresiz çalışma) üretimden önce Top 10 bankasının en son doldurulmasına bakar; 30 günden eskiyse bankayı yeniden doldurur. Doldurma hata verirse üretim eski bankayla sürer.
+- `--tarih` ile elle çalıştırmada ikisi de yapılmaz.
 
 **Ayarlar:**
 - `Supabase:Url` → `appsettings.json`'da.
@@ -185,6 +193,52 @@ gcloud run jobs update scoutiq-uretim --image BOLGE-docker.pkg.dev/PROJE_ID/scou
 - Backend'de değişiklik `main`'e birleştikten sonra imaj yeniden yüklenir. Yüklenmezse iş eski kodla çalışmaya devam eder.
 - Apple Silicon (ARM) bir Mac'te derlenirse `docker build`'e `--platform linux/amd64` eklenir.
 - GitHub Actions ile otomatik dağıtım istenirse ayrıca karar verilir.
+
+---
+
+## Top 10 soru bankası
+
+Top 10 soruları önceden üretilip `top10_bankasi` tablosunda tutulur (`supabase/migrations/053_top10_bankasi.sql`). Gece işi sadece onaylı listelerden seçer. 8 ve üstü ünlü olan listeler kendiliğinden onaylanır, 6–7 ünlü olanları celal elle onaylar.
+
+**Hangi komut nerede çalışır:**
+- `--top10-banka-doldur` sadece veritabanına yazar: Cloud Run'da ya da yerelde çalışabilir.
+- `--top10-banka-rapor` dosya yazar, `--top10-onay` ve `--top10-elle` dosya okur. Cloud Run'daki dosyalar iş bitince silindiği için bu üçü **yerelde** çalıştırılır (`backend/ScoutIQ.API` klasöründe, `Supabase:Key` user-secrets'ta olmalı):
+
+```sh
+cd backend/ScoutIQ.API
+dotnet run -- --top10-banka-rapor                  # top10_adaylar.csv bu klasöre yazılır
+dotnet run -- --top10-onay top10_adaylar.csv
+dotnet run -- --top10-elle listeler.csv
+```
+
+### İlk doldurma (bir kez)
+
+Sıra önemlidir. Yeni backend `top10_sorulari.banka_id`'ye yazdığı için 053 çalıştırılmadan imaj yüklenirse Top 10 üretilemez.
+
+1. PR `main`'e birleşir.
+2. `053_top10_bankasi.sql` Supabase SQL Editor'da çalıştırılır.
+3. İmaj yeniden yüklenir (9. adım).
+4. Banka bir kez doldurulur. Cloud Run'da:
+   ```sh
+   gcloud run jobs execute scoutiq-uretim --region BOLGE --args=--top10-banka-doldur --wait
+   ```
+   Ya da yerelde: `dotnet run -- --top10-banka-doldur`. Geçmişte yayınlanmış Top 10'lar bankada işaretlenir, 365 gün tekrar etmez.
+5. Yerelde `dotnet run -- --top10-banka-rapor`. Terminal çıktısı ve `top10_adaylar.csv` celal'a verilir.
+
+Doldurma unutulursa ilk 18.00 çalışması bankayı kendisi doldurur (hiç doldurma kaydı yoksa).
+
+### Uyarı gelince ("Top 10 bankasında X onaylı liste kaldı")
+
+1. Yerelde `dotnet run -- --top10-banka-rapor`.
+2. `top10_adaylar.csv` Excel'de açılır. Beğenilen listenin `karar` sütununa `onay`, beğenilmeyene `red` yazılır, dosya kaydedilir (CSV olarak). Hepsine bakmak gerekmez.
+3. `dotnet run -- --top10-onay top10_adaylar.csv`. Kaç listenin değiştiği yazılır.
+4. Rapor tekrar çalıştırılıp "Seçilebilir onaylı liste" sayısına bakılır. 60'ı geçince iki ay yeter.
+
+Bankada seçilebilir liste hiç kalmazsa oyun yine üretilir: gece işi eski canlı hesaba düşer ve log'a "bankada soru yoktu" yazar.
+
+### Yenileme
+
+18.00 çalışması bankayı 30 günde bir kendisi yeniler (yeni transferler, ileride "şu an" listeleri). İçeriği değişmeyen listeye ve elle verilen karara dokunulmaz. İçeriği değişen ve son 365 günde yayınlanmamış listenin elle kararı silinir, durumu yeniden hesaplanır. Son 365 günde yayınlanmış listeye dokunulmaz.
 
 ---
 

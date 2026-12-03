@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -79,6 +81,10 @@ namespace ScoutIQ.API.Models
 
         [Column("eksen")]
         public string Eksen { get; set; } = string.Empty;
+
+        // Soru bankadan seçildiyse bankadaki satır (053_top10_bankasi.sql); canlı hesapta null
+        [Column("banka_id")]
+        public string? BankaId { get; set; }
     }
 
     // Top 10'un bir günkü cevap listesindeki bir satır (029_top10.sql). Uygulamaya kapalıdır.
@@ -99,5 +105,96 @@ namespace ScoutIQ.API.Models
 
         [Column("deger")]
         public string Deger { get; set; } = string.Empty;
+    }
+
+    // Top 10 soru bankasının bir listesi (053_top10_bankasi.sql). Uygulamaya kapalıdır.
+    [Table("top10_bankasi")]
+    public class Top10BankaKaydi : BaseModel
+    {
+        [PrimaryKey("id", true)]
+        public string Id { get; set; } = string.Empty;
+
+        [Column("sablon")]
+        public string Sablon { get; set; } = string.Empty;
+
+        [Column("anahtar")]
+        public string Anahtar { get; set; } = string.Empty;
+
+        [Column("eksen")]
+        public string Eksen { get; set; } = string.Empty;
+
+        [Column("liste_turu")]
+        public string ListeTuru { get; set; } = Top10Banka.Sirala;
+
+        [Column("cevap_tipi")]
+        public string CevapTipi { get; set; } = Top10Banka.CevapOyuncu;
+
+        [Column("baslik")]
+        public string Baslik { get; set; } = string.Empty;
+
+        [Column("alt_baslik")]
+        public string? AltBaslik { get; set; }
+
+        [Column("satirlar")]
+        public List<Top10Banka.Satir> Satirlar { get; set; } = new();
+
+        [Column("icerik_ozeti")]
+        public string IcerikOzeti { get; set; } = string.Empty;
+
+        [Column("unlu_sayisi")]
+        public int? UnluSayisi { get; set; }
+
+        [Column("kolaylik")]
+        public double? Kolaylik { get; set; }
+
+        [Column("durum")]
+        public string Durum { get; set; } = Top10Banka.Aday;
+
+        [Column("durum_nedeni")]
+        public string? DurumNedeni { get; set; }
+
+        [Column("elle_karar")]
+        public bool ElleKarar { get; set; }
+
+        [Column("kaynak")]
+        public string Kaynak { get; set; } = Top10Banka.KaynakVeri;
+
+        [Column("kaynak_url")]
+        public string? KaynakUrl { get; set; }
+
+        [Column("uretim_tarihi")]
+        public DateTime UretimTarihi { get; set; }
+
+        [Column("gecerlilik_bitis")]
+        public DateTime? GecerlilikBitis { get; set; }
+
+        [Column("son_yayin_tarihi")]
+        public DateTime? SonYayinTarihi { get; set; }
+    }
+
+    // Top 10 bankasının bir doldurması (053_top10_bankasi.sql). 18.00 çalışması en son doldurmanın tarihine bakar.
+    [Table("top10_banka_doldurmalari")]
+    public class Top10BankaDoldurma : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        public long Id { get; set; }
+
+        [Column("zaman")]
+        public DateTime Zaman { get; set; }
+
+        [Column("eklenen")]
+        public int Eklenen { get; set; }
+
+        [Column("guncellenen")]
+        public int Guncellenen { get; set; }
+
+        [Column("baslik_guncellenen")]
+        public int BaslikGuncellenen { get; set; }
+
+        [Column("degismeyen")]
+        public int Degismeyen { get; set; }
+
+        [Column("korunan")]
+        public int Korunan { get; set; }
     }
 }
