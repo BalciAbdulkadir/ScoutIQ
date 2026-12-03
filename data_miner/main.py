@@ -67,6 +67,17 @@ def kulup_kaydet(kulup, lig):
     ).execute()
     return res.data[0]["id"]
 
+# Transfermarkt'ta bulunamayan oyuncular (eski efsaneler) Wikidata kimliğiyle eklenir: transfermarkt_id = "wd:Q12345".
+# Sadece Wikidata'da Transfermarkt kimliği olmayan ve Transfermarkt aramasında da çıkmayan oyuncular içindir.
+WIKIDATA_ONEKI = "wd:"
+
+
+def tm_cekilebilir(oyuncu):
+    """Oyuncu (ya da transfermarkt_id) Transfermarkt'ta var mı? 'wd:' önekli kayıtlar TM scriptlerinde sessizce atlanır."""
+    tm_id = oyuncu["transfermarkt_id"] if isinstance(oyuncu, dict) else oyuncu
+    return not str(tm_id).startswith(WIKIDATA_ONEKI)
+
+
 def foto_adresi(oyuncu):
     """Oyuncunun Transfermarkt fotoğrafının adresi. Fotoğrafı olmayan oyuncular için None:
     Transfermarkt'ın boş siluet resmi (default.jpg) uygulamada baş harflerle gösterilir."""
