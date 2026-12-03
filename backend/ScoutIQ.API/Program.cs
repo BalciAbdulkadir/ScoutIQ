@@ -16,7 +16,7 @@ using Supabase;
 //   dotnet run -- --top10-onizleme              Top 10 sorusunu seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-takvim 30             Önümüzdeki 30 günün Top 10 sorularını gerçek kurallarla seçip ekrana
 //                                               basar, veritabanına yazmaz (varsayılan 30 gün; eşikleri denemek için
-//                                               --min-unlu 7 --max-bilinen 1200)
+//                                               --min-unlu 6 --max-bilinen 2000 --max-bilinmeyen 1)
 // Kesişim ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
 //
 // Çıkış kodu: hedef günün beklenen bütün oyunları veritabanındaysa 0, biri bile eksikse 1.
@@ -52,7 +52,8 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--top10-takvim"] = hedef => uretici.Top10Takvim(hedef, SayiParametresi("--top10-takvim") ?? 30,
         new ScoutIQ.API.Oyunlar.Top10SoruSecici.Esikler(
             SayiParametresi("--min-unlu") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MinUnluSayisi,
-            SayiParametresi("--max-bilinen") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MaxBilinenSirasi)),
+            SayiParametresi("--max-bilinen") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MaxBilinenSirasi,
+            SayiParametresi("--max-bilinmeyen") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MaxBilinmeyenSayisi)),
 };
 
 // Parametreden sonra gelen sayı ("--top10-takvim 30"); yoksa null

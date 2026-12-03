@@ -180,7 +180,7 @@ namespace ScoutIQ.API.Jobs
             var secici = new Top10SoruSecici(esikler: esikler);
             esikler ??= new Top10SoruSecici.Esikler();
             Console.WriteLine($"\nTop 10 takvimi: {baslangic:yyyy-MM-dd} başlangıçlı {gunSayisi} gün (veritabanına yazılmadı). " +
-                              $"Eşikler: en az {esikler.MinUnlu} ünlü, bilinenler ilk {esikler.MaxBilinenSira}.");
+                              $"Eşikler: en az {esikler.MinUnlu} ünlü, bilinenler ilk {esikler.MaxBilinenSira}, en fazla {esikler.MaxBilinmeyen} bilinmeyen.");
 
             var secilenler = new List<(DateTime Tarih, Top10SoruSecici.Soru Soru, int Esnetme)>();
             int bos = 0, esnetilen = 0;

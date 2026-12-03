@@ -19,7 +19,8 @@ namespace ScoutIQ.API.Oyunlar
     //   - En az 10 farklı oyuncu olmalı; bir oyuncu listede bir kez yer alır (en yüksek kaydıyla).
     //   - 10. ve 11. oyuncunun değeri eşitse soru üretilmez. İlk 10'daki eşitlikte transferlerde eski tarihli üstte.
     //   - İlk 10'un en az MinUnluSayisi'i ünlü olmalı; kalanlar bilinirlik sırasında ilk MaxBilinenSirasi'ndaki bilinen
-    //     oyuncular olmalı (diğer kademeden ya da havuz dışı oyuncu olmaz).
+    //     oyuncular olmalı. Bunun dışında (diğer kademe, havuz dışı ya da sırası uzak bilinen) en fazla
+    //     MaxBilinmeyenSayisi oyuncu olabilir (3 Aralık 2026 kararı: 6 ünlü, ilk 2000, en fazla 1 bilinmeyen).
     //   - Transferlerde sadece bonservisli (bedelli) transferler sayılır, kiralık ve bedelsiz sayılmaz.
     //     Veri BaslangicYili'ndan itibaren güvenilir olduğu için bu tarihten önceki transferler sayılmaz ve başlıkta yazar.
     //   - Aynı şablon + değişken TekrarGunu gün içinde tekrar sorulmaz.
@@ -28,21 +29,20 @@ namespace ScoutIQ.API.Oyunlar
     // Seçim: geçerli sorusu olan şablonlardan biri SablonAgirliklari'na göre ağırlıklı rastgele seçilir; şablonun geçerli
     // soruları kolaylık skoruna göre sıralanır (ilk 10'un bilinirlik sıralarının ortalaması, küçük = kolay) ve kolay
     // yarısından biri rastgele seçilir.
-    // Esnetme: geçerli soru yoksa kurallar sırayla esnetilir (6 ünlü ve ilk 2000, sonra 90 gün, sonra eski "6 ünlü ya da
-    // bilinen" kuralı). Yine de yoksa null döner, boş ya da kurala uymayan soru üretilmez.
+    // Esnetme: geçerli soru yoksa kurallar sırayla esnetilir (önce tekrar süresi 90 gün, sonra eski "6 ünlü ya da bilinen"
+    // kuralı). Yine de yoksa null döner, boş ya da kurala uymayan soru üretilmez.
     // Bütün günler hedef tarihe (sorunun yayınlanacağı güne) göre sayılır.
     public class Top10SoruSecici
     {
         public const int ListeBoyu = 10;
-        public const int MinUnluSayisi = 7;
-        public const int MaxBilinenSirasi = 1200;
+        public const int MinUnluSayisi = 6;
+        public const int MaxBilinenSirasi = 2000;
+        public const int MaxBilinmeyenSayisi = 1;
         public const int TekrarGunu = 180;
         public const int SonKonuGunu = 7;
         public const int BaslangicYili = 2000;
 
         // Esnetme adımlarının eşikleri
-        public const int EsnekMinUnluSayisi = 6;
-        public const int EsnekMaxBilinenSirasi = 2000;
         public const int EsnekTekrarGunu = 90;
         public const int EskiMinTaninanSayisi = 6;
 
@@ -89,16 +89,16 @@ namespace ScoutIQ.API.Oyunlar
         // Skor: kolaylık skoru, ilk 10'un bilinirlik sıralarının ortalaması (küçük = kolay)
         public record Soru(string Sablon, string Anahtar, string Eksen, string Baslik, string? AltBaslik, List<Satir> Satirlar, double Skor);
 
-        // EsnetmeAdimi: 0 kurallar esnetilmedi, 1-3 hangi esnetme adımında soru bulundu.
+        // EsnetmeAdimi: 0 kurallar esnetilmedi, 1-2 hangi esnetme adımında soru bulundu.
         // GecerliSayilari: esnetilmemiş kurallarla şablon başına geçerli soru sayısı (süzgeçten önce).
         public record SecimSonucu(Soru? Soru, int DenenenSayisi, List<string> Uyarilar, int EsnetmeAdimi,
             IReadOnlyDictionary<string, int> GecerliSayilari);
 
         // Tanınırlık eşikleri. Testlerde ve takvim önizlemesinde değiştirilebilir; esnetme adımları bunlardan bağımsızdır.
-        public record Esikler(int MinUnlu = MinUnluSayisi, int MaxBilinenSira = MaxBilinenSirasi);
+        public record Esikler(int MinUnlu = MinUnluSayisi, int MaxBilinenSira = MaxBilinenSirasi, int MaxBilinmeyen = MaxBilinmeyenSayisi);
 
         // Bir esnetme adımının kuralları. EskiKural: en az EskiMinTaninanSayisi ünlü ya da bilinen (diğer de girebilir).
-        public record Kural(int MinUnlu, int MaxBilinenSira, int TekrarGunu, bool EskiKural, string Aciklama);
+        public record Kural(Esikler Esikler, int TekrarGunu, bool EskiKural, string Aciklama);
 
         // Listedeki bir aday: sıralama değeri, eşitlikte ikincil ölçüt (transferde tarih) ve ekranda yazan değer
         private record Kayit(string OyuncuId, double Deger, DateTime IkincilOlcut, string DegerMetni);
@@ -160,13 +160,11 @@ namespace ScoutIQ.API.Oyunlar
         // Sırayla denenen kurallar: önce asıl kurallar, sonra esnetme adımları
         public IReadOnlyList<Kural> Kurallar => new[]
         {
-            new Kural(_esikler.MinUnlu, _esikler.MaxBilinenSira, TekrarGunu, false,
-                $"en az {_esikler.MinUnlu} ünlü, kalanlar ilk {_esikler.MaxBilinenSira}'deki bilinenler"),
-            new Kural(EsnekMinUnluSayisi, EsnekMaxBilinenSirasi, TekrarGunu, false,
-                $"en az {EsnekMinUnluSayisi} ünlü, kalanlar ilk {EsnekMaxBilinenSirasi}'deki bilinenler"),
-            new Kural(EsnekMinUnluSayisi, EsnekMaxBilinenSirasi, EsnekTekrarGunu, false,
-                $"ek olarak tekrar süresi {TekrarGunu} yerine {EsnekTekrarGunu} gün"),
-            new Kural(0, int.MaxValue, EsnekTekrarGunu, true,
+            new Kural(_esikler, TekrarGunu, false,
+                $"en az {_esikler.MinUnlu} ünlü, kalanlar ilk {_esikler.MaxBilinenSira}'deki bilinenler, en fazla {_esikler.MaxBilinmeyen} bilinmeyen"),
+            new Kural(_esikler, EsnekTekrarGunu, false,
+                $"tekrar süresi {TekrarGunu} yerine {EsnekTekrarGunu} gün"),
+            new Kural(_esikler, EsnekTekrarGunu, true,
                 $"ek olarak eski kural: en az {EskiMinTaninanSayisi} ünlü ya da bilinen"),
         };
 
@@ -289,10 +287,12 @@ namespace ScoutIQ.API.Oyunlar
             }
             else
             {
-                if (ilk10.Count(k => KademeOf(k) == Kademe.Unlu) < kural.MinUnlu) return null;
-                bool kalanlarBilinen = ilk10.Where(k => KademeOf(k) != Kademe.Unlu)
-                    .All(k => KademeOf(k) == Kademe.Bilinen && SiraOf(k) is int sira && sira <= kural.MaxBilinenSira);
-                if (!kalanlarBilinen) return null;
+                var e = kural.Esikler;
+                if (ilk10.Count(k => KademeOf(k) == Kademe.Unlu) < e.MinUnlu) return null;
+                // Bilinmeyen: ünlü ya da ilk MaxBilinenSira'daki bilinen olmayan oyuncu (diğer, havuz dışı, sırası uzak bilinen)
+                int bilinmeyen = ilk10.Count(k => KademeOf(k) != Kademe.Unlu &&
+                    !(KademeOf(k) == Kademe.Bilinen && SiraOf(k) is int sira && sira <= e.MaxBilinenSira));
+                if (bilinmeyen > e.MaxBilinmeyen) return null;
             }
 
             double skor = ilk10.Average(k => (double)(SiraOf(k) ?? SirasizOyuncuSirasi));

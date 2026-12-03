@@ -176,9 +176,9 @@ public class Top10SoruSeciciTests
     {
         var (v, gs, _) = TekKulup();
 
-        // 179 gün önce sorulmuş: asıl kuralla soru yok, ancak 90 güne esnetilince (adım 2) sorulur
+        // 179 gün önce sorulmuş: asıl kuralla soru yok, ancak 90 güne esnetilince (adım 1) sorulur
         v.Gecmis.Add(new Gecmis("T1", gs.TransfermarktId, TransferEkseni, Bugun.AddDays(-(TekrarGunu - 1))));
-        Assert.Equal(2, v.Sec().EsnetmeAdimi);
+        Assert.Equal(1, v.Sec().EsnetmeAdimi);
 
         // 89 gün önce sorulmuş: esnetilse de sorulmaz
         v.Gecmis.Clear();
@@ -226,7 +226,7 @@ public class Top10SoruSeciciTests
         var (v, gs, _) = TekKulup();
         v.Gecmis.Add(new Gecmis("T1", gs.TransfermarktId, TransferEkseni, hedef.AddDays(-TekrarGunu)));
 
-        Assert.Equal(2, v.Sec(bugun: Bugun).EsnetmeAdimi);
+        Assert.Equal(1, v.Sec(bugun: Bugun).EsnetmeAdimi);
         Assert.Equal(0, v.Sec(bugun: hedef).EsnetmeAdimi);
     }
 
@@ -331,39 +331,38 @@ public class Top10SoruSeciciTests
         Enumerable.Repeat<(Kademe?, int?)>((Kademe.Unlu, null), unlu).Concat(kalanlar).ToArray();
 
     [Fact]
-    public void Sec_AltiUnluDortBilinen_AsilKuraldaReddedilir_YediUnluUcBilinenKabul()
+    public void Sec_BesUnluBesBilinen_AsilKuraldaReddedilir_AltiUnluDortBilinenKabul()
     {
-        // 6 ünlü + 4 bilinen (#100): asıl kural 7 ünlü ister, ancak esnetmenin 1. adımında (6 ünlü) sorulur
-        var (v6, _) = KademeliListe(Liste(6, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Bilinen, 100), 4).ToArray()));
-        Assert.Equal(1, v6.Sec().EsnetmeAdimi);
+        // 5 ünlü + 5 bilinen (#100): asıl kural 6 ünlü ister; sadece eski kuralla (adım 2) sorulur
+        var (v5, _) = KademeliListe(Liste(5, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Bilinen, 100), 5).ToArray()));
+        Assert.Equal(2, v5.Sec().EsnetmeAdimi);
 
-        // 7 ünlü + 3 bilinen (#1000): asıl kurala uyar
-        var (v7, _) = KademeliListe(Liste(7, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Bilinen, 1000), 3).ToArray()));
-        var sonuc = v7.Sec();
+        // 6 ünlü + 4 bilinen (#2000): asıl kurala uyar
+        var (v6, _) = KademeliListe(Liste(6, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Bilinen, MaxBilinenSirasi), 4).ToArray()));
+        var sonuc = v6.Sec();
         Assert.NotNull(sonuc.Soru);
         Assert.Equal(0, sonuc.EsnetmeAdimi);
     }
 
     [Fact]
-    public void Sec_DigerKademeVeyaSirasiUzakBilinen_AsilKuraldaReddedilir()
+    public void Sec_EnFazlaBirBilinmeyenOyuncu()
     {
-        // 9 ünlü + 1 diğer: sadece eski kuralla (adım 3) sorulur
-        var (vDiger, _) = KademeliListe(Liste(9, (Kademe.Diger, 3000)));
-        Assert.Equal(3, vDiger.Sec().EsnetmeAdimi);
+        // Bir bilinmeyen (diğer, havuz dışı ya da #2001 bilinen) kabul edilir
+        foreach (var bilinmeyen in new (Kademe?, int?)[] { (Kademe.Diger, 3000), (null, null), (Kademe.Bilinen, MaxBilinenSirasi + 1) })
+        {
+            var (v, _) = KademeliListe(Liste(9, bilinmeyen));
+            Assert.Equal(0, v.Sec().EsnetmeAdimi);
+        }
 
-        // 9 ünlü + 1 havuz dışı: eski kuralla (adım 3) sorulur
-        var (vDisi, _) = KademeliListe(Liste(9, (null, null)));
-        Assert.Equal(3, vDisi.Sec().EsnetmeAdimi);
-
-        // 9 ünlü + 1 bilinen #1201: ilk 2000'e esnetilince (adım 1) sorulur; #1200 asıl kurala uyar
-        var (v1201, _) = KademeliListe(Liste(9, (Kademe.Bilinen, MaxBilinenSirasi + 1)));
-        Assert.Equal(1, v1201.Sec().EsnetmeAdimi);
-        var (v1200, _) = KademeliListe(Liste(9, (Kademe.Bilinen, MaxBilinenSirasi)));
-        Assert.Equal(0, v1200.Sec().EsnetmeAdimi);
+        // İki bilinmeyen: sadece eski kuralla (adım 2) sorulur
+        var (vIki, _) = KademeliListe(Liste(8, (Kademe.Diger, 3000), (Kademe.Bilinen, MaxBilinenSirasi + 1)));
+        Assert.Equal(2, vIki.Sec().EsnetmeAdimi);
+        var (vIkiDisi, _) = KademeliListe(Liste(8, (null, null), (Kademe.Diger, 4000)));
+        Assert.Equal(2, vIkiDisi.Sec().EsnetmeAdimi);
     }
 
     [Fact]
-    public void Sec_HicbirListeYeniKuralaUymuyorsa_EskiKuralla_UcAdimUyarisiyla()
+    public void Sec_HicbirListeYeniKuralaUymuyorsa_EskiKuralla_EsnetmeUyarilariyla()
     {
         // 6 ünlü + 4 diğer: sadece eski kurala uyar
         var (v, _) = KademeliListe(Liste(6, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Diger, 5000), 4).ToArray()));
@@ -371,12 +370,22 @@ public class Top10SoruSeciciTests
         var sonuc = v.Sec();
 
         Assert.NotNull(sonuc.Soru);
-        Assert.Equal(3, sonuc.EsnetmeAdimi);
-        Assert.Equal(3, sonuc.Uyarilar.Count(u => u.Contains("esnetildi")));
+        Assert.Equal(2, sonuc.EsnetmeAdimi);
+        Assert.Equal(2, sonuc.Uyarilar.Count(u => u.Contains("esnetildi")));
 
         // 5 ünlü + 5 diğer: eski kurala da uymaz, soru yok
         var (v5, _) = KademeliListe(Liste(5, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Diger, 5000), 5).ToArray()));
         Assert.Null(v5.Sec().Soru);
+    }
+
+    [Fact]
+    public void Sec_EsiklerDegistirilebilir()
+    {
+        // 6 ünlü + 4 bilinen #1000: 7 ünlü / ilk 1200 eşiğiyle asıl kurala uymaz
+        var (v, _) = KademeliListe(Liste(6, Enumerable.Repeat<(Kademe?, int?)>((Kademe.Bilinen, 1000), 4).ToArray()));
+        var sonuc = new Top10SoruSecici(new Random(1), new Esikler(7, 1200, 0)).Sec(Bugun, v.Veri(), v.Kademeler, v.Gecmis);
+        Assert.Equal(2, sonuc.EsnetmeAdimi);
+        Assert.Equal(0, v.Sec().EsnetmeAdimi);
     }
 
     [Fact]
