@@ -314,7 +314,7 @@ namespace ScoutIQ.API.Oyunlar
 
             return new ListeAdayi(Sablon, kulup, $"{Top10SoruSecici.KulupIyelik[kulup]} son 10 sezonda sezonluk en golcüleri",
                 $"{Top10SezonMetinleri.ButunKulvarlar} · {Top10SezonMetinleri.Sezon(ilk)}–{Top10SezonMetinleri.Sezon(son)} · " +
-                "Sezonda eşitlikte daha az maçta atan", kayitlar, RedNedeni: red);
+                "Sezonda eşitlikte daha az maçta atan yazılır", kayitlar, RedNedeni: red);
         }
     }
 
