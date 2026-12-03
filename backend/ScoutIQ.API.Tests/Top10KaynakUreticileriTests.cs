@@ -237,9 +237,34 @@ public class Top10KaynakUreticileriTests
         v.Sezon(o[10], 2023, "CL", 2);  // ikinci kulüp: 6 maç
         v.Sezon(o[10], 2023, "EL", 1);  // başka turnuva sayılmaz
         var liste = v.TekListe("K1");
-        Assert.Equal(Onayli, liste.Durum);
+        // 11 ünlü (8+), ama eşitlik maçla çözüldüğü için elle onay
+        Assert.Equal(Aday, liste.Durum);
+        Assert.Contains(KaynakUretici.EsitlikAdayNedeni, liste.DurumNedeni);
         Assert.Equal(o[10], liste.Satirlar[9].CevapId);
         Assert.DoesNotContain(liste.Satirlar, s => s.CevapId == o[9]);
+    }
+
+    [Fact]
+    public void K1_10ve11FarkliGol_KendiligindenOnayli()
+    {
+        var v = new Veri();
+        v.Siralama("K1", "2023", "2023/24", v.Oyuncular_(11));
+        var liste = v.TekListe("K1");
+        Assert.Equal(Onayli, liste.Durum);
+        Assert.Null(liste.DurumNedeni);
+    }
+
+    [Fact]
+    public void K2_EsitlikMaclaCozulduyse_Aday()
+    {
+        var v = new Veri();
+        var o = v.Oyuncular_(11);
+        v.Siralama("K2", "2015", "2015/16", o, deger: i => i >= 9 ? 5 : 15 - i);
+        v.Sezon(o[9], 2015, "EL", 8);
+        v.Sezon(o[10], 2015, "EL", 6);
+        var liste = v.TekListe("K2");
+        Assert.Equal(Aday, liste.Durum);
+        Assert.Contains(KaynakUretici.EsitlikAdayNedeni, liste.DurumNedeni);
     }
 
     [Fact]

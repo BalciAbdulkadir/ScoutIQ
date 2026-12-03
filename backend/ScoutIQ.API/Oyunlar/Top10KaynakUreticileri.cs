@@ -49,11 +49,14 @@ namespace ScoutIQ.API.Oyunlar
     //   - K4, K11: satırdaki maç sayısı, az maç üstte.
     //   - K5, K6, B2, B3: ölçüt yok, red.
     //   Maç bilinmiyorsa ya da o da eşitse red (Top10Banka.Kontrol).
+    //   K1 ve K2'de 10. ile 11. eşitse liste kendiliğinden onaylanmaz, aday kalır: kaynakta sadece 11 satır saklandığı
+    //   için aynı gollü, daha az maçlı bir 12. oyuncu görünmez (3 Aralık 2026 kararı).
     // Satır sırası kaynaktaki sıradır: son 10 listelerinde ve ödül sıralamalarında Kayit.Deger = -sira.
     // Cevabı veritabanında olmayan satır eşleşmemiş sayılır (CevapId boş); ilk 10'a girerse liste red.
     public class KaynakUretici : ITop10Uretici
     {
         public const string Tamam = "tamam";
+        public const string EsitlikAdayNedeni = "10. ile 11. eşitliği maçla çözüldü, kaynakta 12. satır yok";
 
         public string Sablon { get; }
 
@@ -64,7 +67,7 @@ namespace ScoutIQ.API.Oyunlar
             if (veri.KaynakListeleri == null) yield break;
             // K1, K2: eşitlik maç sayısıyla çözülür; sezon verisi okunamadıysa bu doldurmada üretilmez (yanlış red
             // bankada kalmasın)
-            bool macGerekir = Sablon is "K1" or "K2";
+            bool macGerekir = MacGerekir(Sablon);
             if (macGerekir && veri.Sezonlar == null) yield break;
 
             Dictionary<(string, int, string), int>? maclar = macGerekir
@@ -192,8 +195,19 @@ namespace ScoutIQ.API.Oyunlar
                 }
             }
 
-            return new ListeAdayi(Sablon, anahtar, baslik, alt, kayitlar, KaynakWikipedia, l.KaynakUrl, RedNedeni: red);
+            // K1, K2: 10. ile 11. eşitse (maçla çözülse bile) elle onay
+            string? adayNedeni = null;
+            if (MacGerekir(Sablon))
+            {
+                var degerler = kayitlar.Select(k => k.Deger).OrderByDescending(d => d).ToList();
+                if (degerler.Count > ListeBoyu && degerler[ListeBoyu - 1] == degerler[ListeBoyu]) adayNedeni = EsitlikAdayNedeni;
+            }
+
+            return new ListeAdayi(Sablon, anahtar, baslik, alt, kayitlar, KaynakWikipedia, l.KaynakUrl, RedNedeni: red,
+                AdayNedeni: adayNedeni);
         }
+
+        private static bool MacGerekir(string sablon) => sablon is "K1" or "K2";
 
         private static string KulupAdi(string tmId, string yedek) =>
             Top10SoruSecici.KulupIyelik.ContainsKey(tmId) ? Top10SezonMetinleri.KulupAdi(tmId) : yedek;
