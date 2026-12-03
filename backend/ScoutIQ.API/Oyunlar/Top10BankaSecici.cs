@@ -12,7 +12,8 @@ namespace ScoutIQ.API.Oyunlar
     //   - son TekrarGunu (365) günde yayınlanmamış (bankadaki son_yayin_tarihi ya da top10_sorulari'ndaki geçmiş);
     //   - dünkü şablondan değil; konusu (kulüp, lig, ülke) son SonKonuGunu (7) günde gelmemiş;
     //   - dünkü eksenden değil (başka eksende seçilebilir liste yoksa bu kural uygulanmaz);
-    //   - hoca / kulüp cevaplı ya da son10 türündeki listeler YeniTurlerAcik açılana kadar seçilmez.
+    //   - hoca / kulüp cevaplı ya da son10 türündeki listeler YeniTurlerAcik açılana kadar seçilmez;
+    //   - hedef tarih transfer dönemindeyse (1-31 Ocak, 1 Temmuz-1 Eylül) P2 ve P3 seçilmez.
     // Seçim: önce eksen (EksenAgirliklari; seçilebilir listesi olmayan eksenin ağırlığı 0), sonra o eksende şablon (eşit
     // ağırlık), sonra liste: hafta içi (hedef tarih Pazartesi-Cuma) şablonun kolaylığı küçük olan yarısından, hafta sonu
     // bütün listelerden rastgele.
@@ -65,11 +66,19 @@ namespace ScoutIQ.API.Oyunlar
         private static bool YakindaYayinlandi(DateTime? yayin, DateTime hedef, int gun) =>
             yayin != null && (hedef - yayin.Value.Date).TotalDays < gun;
 
+        // Transfer dönemi (1-31 Ocak, 1 Temmuz-1 Eylül, uçlar dahil): kadrolar değiştiği için kadroya bağlı "şu an"
+        // listeleri (P2 lig, P3 kulüp) seçilmez.
+        public static readonly IReadOnlySet<string> TransferDonemindeSecilmeyen = new HashSet<string> { "P2", "P3" };
+
+        public static bool TransferDonemi(DateTime tarih) =>
+            tarih.Month == 1 || tarih.Month == 7 || tarih.Month == 8 || (tarih.Month == 9 && tarih.Day == 1);
+
         // Onaylı, süresi geçmemiş ve türü açık listeler (tekrar ve çeşitlilik kurallarından önce)
         private IEnumerable<Aday> Temel(IEnumerable<Aday> banka, DateTime hedef) => banka.Where(a =>
             a.Durum == Onayli &&
             (a.GecerlilikBitis == null || a.GecerlilikBitis.Value.Date >= hedef) &&
-            (_yeniTurlerAcik || (a.CevapTipi == CevapOyuncu && a.ListeTuru == Sirala)));
+            (_yeniTurlerAcik || (a.CevapTipi == CevapOyuncu && a.ListeTuru == Sirala)) &&
+            !(TransferDonemindeSecilmeyen.Contains(a.Sablon) && TransferDonemi(hedef)));
 
         private static Dictionary<(string, string), DateTime> GecmisYayinlari(IEnumerable<Top10SoruSecici.Gecmis> gecmis) =>
             gecmis.GroupBy(g => (g.Sablon, g.Anahtar)).ToDictionary(g => g.Key, g => g.Max(x => x.Tarih.Date));
@@ -91,7 +100,7 @@ namespace ScoutIQ.API.Oyunlar
             var dunku = gecmis.OrderByDescending(g => g.Tarih).FirstOrDefault();
             var dunkuEksen = dunku == null ? null : Eksen(dunku.Eksen);
             var sonKonular = gecmis.Where(g => (hedef - g.Tarih.Date).TotalDays < SonKonuGunu)
-                .Select(g => Top10SoruSecici.Konu(g.Sablon, g.Anahtar)).OfType<string>().ToHashSet();
+                .SelectMany(g => Top10SoruSecici.Konular(g.Sablon, g.Anahtar)).ToHashSet();
 
             var temel = Temel(banka, hedef).ToList();
             var uyarilar = new List<string>();
@@ -100,7 +109,7 @@ namespace ScoutIQ.API.Oyunlar
                 var adim = Adimlar[i];
                 var uygun = temel.Where(a =>
                     !YakindaYayinlandi(SonYayin(a, yayinlar), hedef, adim.TekrarGunu) &&
-                    !(adim.KonuKurali && Top10SoruSecici.Konu(a.Sablon, a.Anahtar) is string konu && sonKonular.Contains(konu)) &&
+                    !(adim.KonuKurali && Top10SoruSecici.Konular(a.Sablon, a.Anahtar).Any(sonKonular.Contains)) &&
                     !(adim.DunkuSablonKurali && dunku != null && a.Sablon == dunku.Sablon)).ToList();
                 if (uygun.Count == 0) continue;
                 if (i > 0)

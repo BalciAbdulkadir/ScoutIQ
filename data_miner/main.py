@@ -31,7 +31,9 @@ if not URL or not KEY:
     exit(1)
 
 supabase: Client = create_client(URL, KEY)
-API_BASE_URL = "http://localhost:8000"
+# Transfermarkt API: yerelde Docker'da localhost:8000. Cloud Run'daki aylık işte de aynı adres (API aynı imajda açılır,
+# aylik_guncel_degerler.py); farklı bir yerdeyse TM_API_URL ortam değişkeniyle verilir.
+API_BASE_URL = os.getenv("TM_API_URL", "http://localhost:8000")
 
 # Hedef: 5 Büyük Lig + Süper Lig
 LIGLER = ["TR1", "GB1", "ES1", "IT1", "L1", "FR1"]

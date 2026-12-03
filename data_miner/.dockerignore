@@ -1,0 +1,9 @@
+# İmaja sadece Dockerfile'ın açıkça kopyaladığı dosyalar girer; gizli anahtar ve yerel çıktılar hiç gönderilmez
+.env
+.venv/
+**/__pycache__/
+*.log
+*.txt
+!requirements.txt
+*.csv
+*.json

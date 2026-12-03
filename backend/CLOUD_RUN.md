@@ -39,6 +39,7 @@ Aşağıda şu yer tutucular geçer:
 - Hedef günün 11 oyununun hepsi veritabanındaysa `0`: Kesişim, Bonservis ve Izgara'nın kolay/orta/zor modları, Bingo ve Top 10.
 - Biri bile eksikse `1`. Cloud Run bunu başarısız çalışma sayar.
 - 20.00 çalışmasında (Türkiye saatiyle 19.00'dan sonra başlayan parametresiz çalışma) oyunların hepsi yazıldıktan sonra Top 10 bankasında seçilebilir onaylı liste **14'ün altındaysa** da `1`. Oyunlar yazılmış olduğu için oyuncular etkilenmez, sadece uyarı e-postası gelir. Log'da: "Top 10 bankasında X onaylı liste kaldı; `--top10-banka-rapor` çalıştır".
+- 20.00 çalışmasında güncel piyasa değerlerinin en son çekimi (`oyuncular.profil_cekim_tarihi`) **35 günden eskiyse** de `1`. Oyunlar yine yazılır; Top 10'un "şu an" listeleri üretilemez. Log'da: "Güncel piyasa değerleri ... 35 günden eski". Aylık `scoutiq-guncel-degerler` işine bakılır (`data_miner/CLOUD_RUN.md`).
 - 18.00 çalışması (19.00'dan önce başlayan parametresiz çalışma) üretimden önce Top 10 bankasının en son doldurulmasına bakar; 30 günden eskiyse bankayı yeniden doldurur. Doldurma hata verirse üretim eski bankayla sürer.
 - `--tarih` ile elle çalıştırmada ikisi de yapılmaz.
 

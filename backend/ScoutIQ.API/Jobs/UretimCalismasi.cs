@@ -23,6 +23,9 @@ namespace ScoutIQ.API.Jobs
 
         // 20.00 çalışmasında: Top 10 bankasında seçilebilir onaylı liste sayısı
         Task<int> SecilebilirTop10Sayisi(DateTime hedefTarih);
+
+        // 20.00 çalışmasında: guncel_degerler.py'nin en son çektiği profilin zamanı (hiç çekilmediyse null)
+        Task<DateTime?> SonProfilCekimi();
     }
 
     // Programın bir kez çalışıp kapanan üretim akışı. Google Cloud Run Jobs'ta çalışır, Cloud Scheduler her gün
@@ -98,6 +101,10 @@ namespace ScoutIQ.API.Jobs
 
         public static DateTime HedefTarih(string[] args, DateTime utcSimdi) => ElleVerilenTarih(args) ?? VarsayilanHedefTarih(utcSimdi);
 
+        // En son profil çekimi DegerUretici.TazelikGunu günden eskiyse (ya da hiç yoksa) "şu an" listeleri üretilemez
+        public static bool GuncelDegerlerEski(DateTime? sonCekim, DateTime utcSimdi) =>
+            sonCekim == null || (utcSimdi - sonCekim.Value.ToUniversalTime()).TotalDays > DegerUretici.TazelikGunu;
+
         // Beklenen oyunlardan veritabanında olmayanlar, beklenen sırayla
         public static List<string> EksikOyunlar(IEnumerable<string> mevcutOyunTipleri)
         {
@@ -172,23 +179,43 @@ namespace ScoutIQ.API.Jobs
 
             if (!elle && son)
             {
-                int secilebilir;
+                // İki uyarı da bakılır; biri bile varsa çalışma başarısız biter (uyarı e-postası). Oyunlar yazılmıştır.
+                bool uyari = false;
                 try
                 {
-                    secilebilir = await uretici.SecilebilirTop10Sayisi(hedef);
+                    int secilebilir = await uretici.SecilebilirTop10Sayisi(hedef);
+                    if (secilebilir < DailyQuestionJob.Top10BankaUyariSiniri)
+                    {
+                        Console.WriteLine($"HATA: Top 10 bankasında {secilebilir} onaylı liste kaldı; --top10-banka-rapor çalıştır.");
+                        uyari = true;
+                    }
+                    else
+                        Console.WriteLine($"Top 10 bankasında {secilebilir} seçilebilir onaylı liste var.");
                 }
                 catch (Exception ex)
                 {
                     Console.WriteLine($"HATA: Top 10 bankası kontrol edilemedi (053_top10_bankasi.sql çalıştırıldı mı?): {ex.Message}");
-                    return BasarisizCikis;
+                    uyari = true;
                 }
 
-                if (secilebilir < DailyQuestionJob.Top10BankaUyariSiniri)
+                try
                 {
-                    Console.WriteLine($"HATA: Top 10 bankasında {secilebilir} onaylı liste kaldı; --top10-banka-rapor çalıştır.");
-                    return BasarisizCikis;
+                    var sonCekim = await uretici.SonProfilCekimi();
+                    if (GuncelDegerlerEski(sonCekim, utcSimdi))
+                    {
+                        Console.WriteLine("HATA: Güncel piyasa değerleri " + (sonCekim == null ? "hiç çekilmemiş" :
+                                          $"en son {sonCekim:yyyy-MM-dd} tarihinde çekilmiş ({DegerUretici.TazelikGunu} günden eski)") +
+                                          "; Top 10'un \"şu an\" listeleri üretilmez. Aylık guncel-degerler işine bak (data_miner/CLOUD_RUN.md).");
+                        uyari = true;
+                    }
                 }
-                Console.WriteLine($"Top 10 bankasında {secilebilir} seçilebilir onaylı liste var.");
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"HATA: Güncel piyasa değerlerinin tarihi okunamadı: {ex.Message}");
+                    uyari = true;
+                }
+
+                if (uyari) return BasarisizCikis;
             }
             return BasariliCikis;
         }

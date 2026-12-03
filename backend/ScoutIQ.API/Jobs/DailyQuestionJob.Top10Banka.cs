@@ -238,6 +238,15 @@ namespace ScoutIQ.API.Jobs
             return new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).SecilebilirSayisi(sonraki, banka.Select(BankaAdayi), gecmis);
         }
 
+        // 20.00 çalışmasında: guncel_degerler.py'nin en son çektiği profilin zamanı (hiç yoksa null)
+        public async Task<DateTime?> SonProfilCekimi()
+        {
+            var son = (await _supabaseClient.From<OyuncuGuncelDeger>().Select("id, profil_cekim_tarihi")
+                .Filter("profil_cekim_tarihi", Operator.GreaterThan, "2000-01-01")
+                .Order("profil_cekim_tarihi", Ordering.Descending).Limit(1).Get()).Models.FirstOrDefault();
+            return son?.ProfilCekimTarihi;
+        }
+
         // 18.00 çalışmasında: en son doldurma Top10BankaYenilemeGunu günden eskiyse (ya da hiç yoksa) banka doldurulur
         public async Task Top10BankasiniTazeleGerekirse(DateTime utcSimdi)
         {
@@ -259,7 +268,8 @@ namespace ScoutIQ.API.Jobs
 
         // Bütün üreticileri çalıştırıp bankaya yazar (Top10Banka.Birlestir):
         //   - Bankada olmayan liste eklenir; içerik özeti aynıysa dokunulmaz (sadece başlık değiştiyse başlık yazılır).
-        //   - İçerik değiştiyse ve son 365 günde yayınlanmadıysa yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir.
+        //   - Oyuncular ya da sıraları değiştiyse ve son 365 günde yayınlanmadıysa yeni içerik yazılır, durum yeniden
+        //     hesaplanır, elle karar silinir. Sadece değerler değiştiyse yeni içerik yazılır, elle karar korunur.
         //   - Son 365 günde yayınlanmış satıra dokunulmaz.
         //   - Reddedilen listeler de red ve nedeniyle yazılır.
         //   - Geçmiş Top 10'lar (top10_sorulari) aynı şablon ve anahtarla bankada varsa son_yayin_tarihi işaretlenir.
@@ -269,6 +279,12 @@ namespace ScoutIQ.API.Jobs
             var bugun = UretimCalismasi.TurkiyeBugun(simdi);
             var kademeler = await KademeleriOku();
             var veri = await Top10VerisiniOku();
+            // Sezon ve piyasa değeri şablonlarının verisi sadece doldururken okunur (gece işinin canlı hesabı kullanmaz)
+            veri = veri with
+            {
+                Sezonlar = await SezonIstatistikleriniOku(Top10Ureticiler.SonBitenSezonYili(bugun), veri.Oyuncular),
+                GuncelDegerler = await GuncelDegerleriOku(bugun),
+            };
             var listeler = Top10Ureticiler.HepsiniUret(veri, bugun)
                 .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi)).ToList();
 
@@ -276,7 +292,8 @@ namespace ScoutIQ.API.Jobs
             var yayinlar = (await Top10GecmisiniOku(new DateTime(2000, 1, 1)))
                 .GroupBy(g => (g.Sablon, g.Anahtar)).ToDictionary(g => g.Key, g => g.Max(x => x.Tarih.Date));
             var kararlar = Top10Banka.Birlestir(listeler, mevcut.Select(m =>
-                new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi)), bugun, yayinlar);
+                new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi,
+                    Top10Banka.SiraOzeti(m.Satirlar))), bugun, yayinlar);
 
             var (yazilacak, yayinIsaretlenen) = Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, simdi,
                 () => Guid.NewGuid().ToString());
@@ -289,14 +306,16 @@ namespace ScoutIQ.API.Jobs
             {
                 Zaman = simdi,
                 Eklenen = Say(Top10Banka.Islem.Ekle),
-                Guncellenen = Say(Top10Banka.Islem.Guncelle),
+                // Sadece değeri değişenler de güncellenen sayılır (tabloda ayrı kolon yok)
+                Guncellenen = Say(Top10Banka.Islem.Guncelle) + Say(Top10Banka.Islem.DegerGuncelle),
                 BaslikGuncellenen = Say(Top10Banka.Islem.BaslikGuncelle),
                 Degismeyen = Say(Top10Banka.Islem.Degismedi),
                 Korunan = Say(Top10Banka.Islem.Korunan),
             });
 
             Console.WriteLine($"\nTop 10 bankası dolduruldu ({bugun:yyyy-MM-dd}): {listeler.Count} liste üretildi. " +
-                              $"Eklenen {Say(Top10Banka.Islem.Ekle)}, içeriği değişen {Say(Top10Banka.Islem.Guncelle)}, " +
+                              $"Eklenen {Say(Top10Banka.Islem.Ekle)}, oyuncuları ya da sırası değişen {Say(Top10Banka.Islem.Guncelle)}, " +
+                              $"sadece değerleri değişen (elle karar korundu) {Say(Top10Banka.Islem.DegerGuncelle)}, " +
                               $"sadece başlığı değişen {Say(Top10Banka.Islem.BaslikGuncelle)}, değişmeyen {Say(Top10Banka.Islem.Degismedi)}, " +
                               $"son {Top10Banka.TekrarGunu} günde yayınlandığı için korunan {Say(Top10Banka.Islem.Korunan)}; " +
                               $"geçmişten yayın tarihi işaretlenen {yayinIsaretlenen}.");
@@ -421,6 +440,88 @@ namespace ScoutIQ.API.Jobs
 
             Console.WriteLine($"Top 10 elle: {sonuclar.Count} liste, eklenen {eklenen}.");
             return hepsiTamam;
+        }
+
+        // ---------------- S ve P şablonlarının verisi (Adım 3) ----------------
+
+        private const string SezonKolonlari = "oyuncu_id, sezon, kulup_tm_id, turnuva_id, mac, gol, asist, dakika";
+
+        // oyuncu_sezon_istatistikleri (049), 2000/01'den son biten sezona. Birincil anahtar üç kolonlu olduğu için
+        // HepsiniOku'nun tek kolonlu sayfalaması satır kaçırır: sezon sezon, birincil anahtar sırasıyla sayfa sayfa okunur
+        // ve her sezonun okunan satır sayısı veritabanındaki sayıyla karşılaştırılır. Tutmazsa ya da okunamazsa null döner:
+        // S şablonları bu doldurmada liste üretmez, bankadaki S listelerine dokunulmaz. Eleme turları okunurken atlanır.
+        private async Task<List<Top10SoruSecici.SezonSatiri>?> SezonIstatistikleriniOku(int sonSezon,
+            IReadOnlyDictionary<string, Top10SoruSecici.OyuncuBilgisi> oyuncular)
+        {
+            try
+            {
+                // Aynı oyuncu kimliği yüz binlerce satırda tekrar etmesin: oyuncular sözlüğündeki örnek kullanılır
+                var kimlikler = oyuncular.Keys.ToDictionary(k => k);
+                var tumu = new List<Top10SoruSecici.SezonSatiri>();
+                var bilinmeyenTurnuvalar = new HashSet<string>();
+                for (int sezon = Top10Ureticiler.BaslangicYili; sezon <= sonSezon; sezon++)
+                {
+                    var sezonMetni = sezon.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    int beklenen = await _supabaseClient.From<SezonIstatistigi>()
+                        .Filter("sezon", Operator.Equals, sezonMetni).Count(CountType.Exact);
+                    int okunan = 0;
+                    while (okunan < beklenen)
+                    {
+                        var sayfa = (await _supabaseClient.From<SezonIstatistigi>().Select(SezonKolonlari)
+                            .Filter("sezon", Operator.Equals, sezonMetni)
+                            .Order("oyuncu_id", Ordering.Ascending).Order("kulup_tm_id", Ordering.Ascending)
+                            .Order("turnuva_id", Ordering.Ascending)
+                            .Range(okunan, okunan + SayfaBoyutu - 1).Get()).Models;
+                        if (sayfa.Count == 0) break;
+                        okunan += sayfa.Count;
+                        foreach (var r in sayfa)
+                        {
+                            if (!Turnuvalar.Hepsi.Contains(r.TurnuvaId)) bilinmeyenTurnuvalar.Add(r.TurnuvaId);
+                            if (Turnuvalar.Eleme.Contains(r.TurnuvaId) || !kimlikler.TryGetValue(r.OyuncuId, out var id)) continue;
+                            tumu.Add(new Top10SoruSecici.SezonSatiri(id, r.Sezon,
+                                r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.TurnuvaId,
+                                r.Mac, r.Gol, r.Asist, r.Dakika));
+                        }
+                    }
+                    if (okunan != beklenen)
+                        throw new InvalidOperationException($"{sezon} sezonunda {beklenen} satır var, {okunan} okundu (veri o sırada değişiyor olabilir)");
+                }
+
+                if (bilinmeyenTurnuvalar.Count > 0)
+                    Console.WriteLine("Uyarı: Turnuvalar listesinde olmayan turnuva kimlikleri sayılmadı: " +
+                                      string.Join(", ", bilinmeyenTurnuvalar.OrderBy(t => t, StringComparer.Ordinal)));
+                Console.WriteLine($"Top 10: {tumu.Count} sezon istatistiği satırı okundu ({Top10Ureticiler.BaslangicYili}-{sonSezon}).");
+                return tumu;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Sezon istatistikleri okunamadı, S şablonları bu doldurmada üretilmedi " +
+                                  $"(049_sezon_istatistikleri.sql çalıştırıldı mı?): {ex.Message}");
+                return null;
+            }
+        }
+
+        // Profili son DegerUretici.TazelikGunu günde çekilmiş oyuncuların güncel kulübü, piyasa değeri ve doğum tarihi.
+        // Okunamazsa null: P şablonları bu doldurmada liste üretmez.
+        private async Task<List<Top10SoruSecici.GuncelDeger>?> GuncelDegerleriOku(DateTime bugun)
+        {
+            try
+            {
+                var sinir = bugun.Date.AddDays(-DegerUretici.TazelikGunu - 1).ToString("yyyy-MM-dd");
+                var degerler = (await HepsiniOku<OyuncuGuncelDeger>("id, guncel_kulup_tm_id, guncel_piyasa_degeri, profil_cekim_tarihi, dogum_tarihi",
+                        o => o.Id, s => s.Filter("profil_cekim_tarihi", Operator.GreaterThanOrEqual, sinir)))
+                    .Select(o => new Top10SoruSecici.GuncelDeger(o.Id,
+                        o.GuncelKulupTmId?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        o.GuncelPiyasaDegeri, o.ProfilCekimTarihi, o.DogumTarihi))
+                    .ToList();
+                Console.WriteLine($"Top 10: profili {DegerUretici.TazelikGunu} günde çekilmiş {degerler.Count} oyuncunun güncel değeri okundu.");
+                return degerler;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Güncel piyasa değerleri okunamadı, P şablonları bu doldurmada üretilmedi: {ex.Message}");
+                return null;
+            }
         }
 
         // ---------------- Ortak ----------------
