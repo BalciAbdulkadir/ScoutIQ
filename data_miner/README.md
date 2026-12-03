@@ -22,6 +22,9 @@ komutla kaldığı yerden devam eder.
 1. `python kaynakli_listeler.py`: K1–K10, B2, B3 listelerini İngilizce Wikipedia'dan çekip `top10_kaynak_listeleri`'ne
    yazar (~15 dk). Listede olup bizde olmayan oyuncu, hoca ve kulüpler Transfermarkt'tan eklenir. Rapor
    `kaynakli_rapor.txt`'ye de yazılır (repoya girmez). `--dene` veritabanına hiçbir şey yazmadan sadece raporlar.
+   K11 (Süper Lig tarihinde kulübün en çok gol atan 10 oyuncusu: Beşiktaş, Trabzonspor) Wikipedia'dan değil
+   `oyuncu_sezon_istatistikleri`'nden hesaplanır (son biten sezon dahil); Transfermarkt'ta eksik sezonu olan oyuncunun
+   değeri `kaynakli_sayfalar.json`'daki `duzeltmeler`'den gelir.
 2. Yeni oyuncu eklendiyse: `python wikipedia.py`, `python milli_takimlar.py`, `python kademeler.py`.
 
 Hatalı bir liste için önce `kaynakli_sayfalar.json`'da o listenin `sayfa`, `bolum` ya da `tablo` ayarı düzeltilip sadece o
