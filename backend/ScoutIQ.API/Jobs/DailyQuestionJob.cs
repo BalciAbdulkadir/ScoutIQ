@@ -373,10 +373,28 @@ namespace ScoutIQ.API.Jobs
                     LogoUrl: Logolar.Bayrak(g.First().MilliTakimIsim)), oyuncular, oyuncular));
             }
 
-            foreach (var (anahtar, (isim, basliklar)) in BingoSoruSecici.Basarilar)
+            foreach (var b in await BasariKategorileriniOku())
+            {
+                adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Basari, b.Anahtar, b.Isim, LogoUrl: Logolar.Basari(b.Anahtar)), b.Oyuncular, b.Oyuncular));
+            }
+
+            Console.WriteLine($"Bingo kategorileri: {adaylar.GroupBy(a => a.Kategori.Tip).Select(g => $"{g.Count()} {g.Key}").Aggregate((a, b) => $"{a}, {b}")}.");
+            return adaylar;
+        }
+
+        private record BasariVerisi(string Anahtar, string Isim, HashSet<string> Oyuncular);
+
+        // Başarı kategorileri (basari_kategorileri, Bingo ve Izgara'nın tek kaynağı) ve kazananları, tablodaki sırayla
+        private async Task<List<BasariVerisi>> BasariKategorileriniOku()
+        {
+            var kategoriler = (await _supabaseClient.From<BasariKategorisi>().Select("anahtar, isim, tm_basliklari, sira").Get()).Models
+                .OrderBy(k => k.Sira).ToList();
+
+            var sonuc = new List<BasariVerisi>();
+            foreach (var kategori in kategoriler)
             {
                 var oyuncular = new HashSet<string>();
-                foreach (var baslik in basliklar)
+                foreach (var baslik in kategori.TmBasliklari)
                 {
                     // Bir başlıkta en fazla birkaç yüz oyuncu var; tek istek yeterli, sınıra yaklaşılırsa uyarılır
                     var satirlar = (await _supabaseClient.From<OyuncuBasarisi>()
@@ -388,11 +406,9 @@ namespace ScoutIQ.API.Jobs
                         Console.WriteLine($"Uyarı: '{baslik}' başlığında {SayfaBoyutu} satırdan fazlası olabilir, bir kısmı okunmadı.");
                     oyuncular.UnionWith(satirlar.Select(s => s.OyuncuId));
                 }
-                adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Basari, anahtar, isim, LogoUrl: Logolar.Basari(anahtar)), oyuncular, oyuncular));
+                sonuc.Add(new BasariVerisi(kategori.Anahtar, kategori.Isim, oyuncular));
             }
-
-            Console.WriteLine($"Bingo kategorileri: {adaylar.GroupBy(a => a.Kategori.Tip).Select(g => $"{g.Count()} {g.Key}").Aggregate((a, b) => $"{a}, {b}")}.");
-            return adaylar;
+            return sonuc;
         }
 
         // Uygulama kutuları ve desteyi gösterir. Hangi oyuncunun hangi kutuya uyduğu soru verisinde yoktur.
@@ -470,12 +486,13 @@ namespace ScoutIQ.API.Jobs
             if (eksikler.Count == 0) return;
 
             var veri = await IzgaraVerisiniOku();
+            var ekBasliklar = await IzgaraEkBasliklariniOku();
             var gecmis = await IzgaraGecmisiniOku(tarih);
             foreach (var zorluk in eksikler)
             {
                 var secici = new IzgaraSoruSecici();
                 var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler,
-                    tarih, gecmis.GetValueOrDefault(zorluk, new List<IzgaraSoruSecici.Gecmis>()));
+                    tarih, gecmis.GetValueOrDefault(zorluk, new List<IzgaraSoruSecici.Gecmis>()), ekBasliklar);
                 if (izgara == null)
                 {
                     Console.WriteLine($"Uyarı: Izgara ({zorluk}) için kurallara uyan tahta kurulamadı.");
@@ -485,6 +502,56 @@ namespace ScoutIQ.API.Jobs
 
                 if (await OyunEkle("izgara", zorluk, tarih, IzgaraSoruSecici.SoruVerisi(izgara)) != null)
                     IzgarayiYaz(izgara);
+            }
+        }
+
+        // IzgaraYeniBasliklarAcik açıksa lig, kıta, başarı ve transfer başlıkları (054). Kapalıysa ya da veri okunamazsa boş:
+        // tahta sadece kulüp ve milli takım başlıklarıyla kurulur.
+        private async Task<List<IzgaraSoruSecici.EkBaslik>> IzgaraEkBasliklariniOku()
+        {
+            if (!IzgaraSoruSecici.YeniBasliklarAcik(Environment.GetEnvironmentVariable("IzgaraYeniBasliklarAcik")))
+            {
+                Console.WriteLine("Izgara: yeni başlık türleri kapalı (IzgaraYeniBasliklarAcik), sadece kulüp ve milli takım.");
+                return new List<IzgaraSoruSecici.EkBaslik>();
+            }
+
+            try
+            {
+                // Lig: sezon istatistiklerinden. Tablo boşsa satır gelmez, lig başlığı çıkmaz.
+                var ligler = new Dictionary<string, (HashSet<string>, HashSet<string>)>();
+                var cevap = await _supabaseClient.Rpc("izgara_lig_oyunculari", new Dictionary<string, object>
+                {
+                    ["p_ligler"] = BingoSoruSecici.Ligler.Keys.ToArray(),
+                    ["p_min_mac"] = IzgaraSoruSecici.MinLigMaci
+                });
+                using (var json = System.Text.Json.JsonDocument.Parse(cevap.Content ?? "[]"))
+                {
+                    HashSet<string> Idler(System.Text.Json.JsonElement e) => e.ValueKind == System.Text.Json.JsonValueKind.Array
+                        ? e.EnumerateArray().Select(x => x.GetString()!).ToHashSet()
+                        : new HashSet<string>();
+                    foreach (var satir in json.RootElement.EnumerateArray())
+                        ligler[satir.GetProperty("turnuva_id").GetString()!] = (Idler(satir.GetProperty("oyuncular")), Idler(satir.GetProperty("oynayanlar")));
+                }
+
+                var uyruklar = (await HepsiniOku<Oyuncu>("id, uyruk", o => o.Id))
+                    .Where(o => !string.IsNullOrEmpty(o.Uyruk)).ToDictionary(o => o.Id, o => o.Uyruk!);
+                var kitalar = (await _supabaseClient.From<UlkeKitasi>().Select("ulke, kita").Get()).Models
+                    .ToDictionary(k => k.Ulke, k => k.Kita);
+                var basarilar = (await BasariKategorileriniOku()).ToDictionary(b => b.Anahtar, b => (b.Isim, b.Oyuncular));
+                var transferler = (await HepsiniOku<TransferKaydi>("id, oyuncu_id, bedel", t => t.Id,
+                        s => s.Filter("bedel", Operator.GreaterThanOrEqual, IzgaraSoruSecici.TransferEsigi.ToString())))
+                    .Select(t => t.OyuncuId).ToHashSet();
+
+                var ek = IzgaraSoruSecici.EkBasliklariKur(ligler, uyruklar, kitalar, basarilar, transferler);
+                Console.WriteLine($"Izgara: yeni başlık türleri açık, {ek.Count} başlık: " +
+                                  string.Join(", ", ek.GroupBy(e => e.Baslik.Tip).Select(g => $"{g.Count()} {g.Key}")) + ".");
+                return ek;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Izgara'nın yeni başlıkları okunamadı (054_izgara_yeni_basliklar.sql çalıştırıldı mı?), " +
+                                  $"sadece kulüp ve milli takım kullanılacak: {ex.Message}");
+                return new List<IzgaraSoruSecici.EkBaslik>();
             }
         }
 
@@ -542,6 +609,7 @@ namespace ScoutIQ.API.Jobs
             // Gerçek geçmiş: üretimdeki okuma yolu da denenmiş olur. Ardışık günler yarından başlar.
             var ilkGun = DateTime.Today.AddDays(1);
             var gercekGecmis = await IzgaraGecmisiniOku(ilkGun);
+            var ekBasliklar = await IzgaraEkBasliklariniOku();
             foreach (var zorluk in Enum.GetValues<Zorluk>())
             {
                 Console.WriteLine($"\nIzgara ({zorluk}) önizleme (veritabanına yazılmadı):");
@@ -553,13 +621,16 @@ namespace ScoutIQ.API.Jobs
                 int kurulamayan = 0;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++)
                 {
-                    var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler);
+                    var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler,
+                        ekBasliklar: ekBasliklar);
                     if (izgara == null) kurulamayan++;
                     else tahtalar.Add(izgara);
                 }
                 Console.WriteLine($"   {IzgaraOnizlemeDenemesi} denemede {kurulamayan} kurulamadı.");
                 if (tahtalar.Count > 0)
                 {
+                    var turler = tahtalar.SelectMany(t => t.Satirlar.Concat(t.Sutunlar)).GroupBy(b => b.Tip).OrderBy(g => g.Key);
+                    Console.WriteLine($"   Başlık türleri: {string.Join(", ", turler.Select(g => $"{g.Key} {g.Count()}"))}");
                     IzgarayiYaz(tahtalar[0]);
                     foreach (var kademe in Enum.GetValues<Kademe>())
                     {
@@ -579,7 +650,7 @@ namespace ScoutIQ.API.Jobs
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++, gun = gun.AddDays(1))
                 {
                     var secici = new IzgaraSoruSecici();
-                    var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler, gun, gecmis);
+                    var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler, gun, gecmis, ekBasliklar);
                     if (izgara == null) { gunlukKurulamayan++; continue; }
                     esnetmeler[secici.EsnetmeAdimi]++;
                     gecmis.Add(new IzgaraSoruSecici.Gecmis(gun, izgara.Satirlar.Select(IzgaraSoruSecici.Anahtar).ToList(),

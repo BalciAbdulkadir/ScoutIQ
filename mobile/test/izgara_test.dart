@@ -23,6 +23,24 @@ final ornekTahta = {
   'cevap_sayilari': [5, 4, 6, 3, 8, 4, 7, 3, 5],
 };
 
+// Orta/Zor'un yeni başlık türleriyle bir tahta (kulüp başlıkları satırda, kulüp dışılar aynı eksende)
+Map<String, dynamic> yeniBaslik(String tip, String tmId, String isim, String aciklama, [String? logo]) =>
+    {'tip': tip, 'id': null, 'tm_id': tmId, 'isim': isim, 'logo': logo, 'aciklama': aciklama};
+
+final yeniBasliklarTahtasi = {
+  'satirlar': [
+    {...kulup('Galatasaray'), 'aciklama': 'kulübünde oynadı'},
+    {...kulup('Real Madrid'), 'aciklama': 'kulübünde oynadı'},
+    yeniBaslik('transfer', 'transfer_80m', '80 M€ üstü transfer', 'bedelle transfer oldu'),
+  ],
+  'sutunlar': [
+    yeniBaslik('lig', 'GB1', 'Premier Lig', 'liginde oynadı'),
+    yeniBaslik('kita', 'Afrika', 'Afrika', 'uyruklu'),
+    yeniBaslik('basari', 'sampiyonlar_ligi', 'Şampiyonlar Ligi', 'kazandı'),
+  ],
+  'cevap_sayilari': [5, 4, 6, 3, 8, 4, 7, 3, 5],
+};
+
 SahteOyunDeposu izgaraDeposu([void Function(SahteOyunDeposu)? ayarla]) {
   final depo = SahteOyunDeposu()..oyun = {'id': 'izgara-1', 'soru_verisi': ornekTahta};
   ayarla?.call(depo);
@@ -61,10 +79,25 @@ void main() {
     test('milli takımlar bayrakla (federasyon arması değil), kulüpler kendi logosuyla gösterilir', () {
       final tahta = IzgaraTahtasi.oku(ornekTahta)!;
 
-      expect(tahta.sutunlar[1].milli, isTrue);
+      expect(tahta.sutunlar[1].tip, IzgaraBaslikTipi.milli);
       expect(tahta.sutunlar[1].logoUrl, 'https://flagcdn.com/w160/es.png');
-      expect(tahta.satirlar[0].milli, isFalse);
+      expect(tahta.satirlar[0].tip, IzgaraBaslikTipi.kulup);
       expect(tahta.satirlar[0].logoUrl, isNull);
+    });
+
+    test('yeni başlık türleri ve açıklama okunur, tanınmayan tip kulüp gibi gösterilir', () {
+      final tahta = IzgaraTahtasi.oku(yeniBasliklarTahtasi)!;
+
+      expect(tahta.sutunlar.map((b) => b.tip), [IzgaraBaslikTipi.lig, IzgaraBaslikTipi.kita, IzgaraBaslikTipi.basari]);
+      expect(tahta.satirlar[2].tip, IzgaraBaslikTipi.transfer);
+      expect(tahta.sutunlar[1].aciklama, 'uyruklu');
+      expect(tahta.sutunlar[1].logoUrl, isNull);
+
+      final bilinmeyen = IzgaraBasligi.fromJson({'tip': 'yeni_bir_tur', 'isim': 'Gizemli'});
+      expect(bilinmeyen.tip, IzgaraBaslikTipi.kulup);
+      expect(bilinmeyen.isim, 'Gizemli');
+      // Eski tahtalarda açıklama yok
+      expect(IzgaraTahtasi.oku(ornekTahta)!.satirlar[0].aciklama, isNull);
     });
 
     test('bozuk tahta okunmaz', () {
@@ -412,6 +445,31 @@ void main() {
       // Milli takım arması yüklenemezse bayrak ikonu çıkar
       expect(find.byIcon(Icons.flag_rounded), findsWidgets);
     });
+
+    for (final (ad, boyut, oran) in [('geniş', const Size(1080, 2400), 2.625), ('küçük', const Size(720, 1520), 2.0)]) {
+      testWidgets('yeni başlık türleri simge ve açıklamayla, taşmadan gösterilir ($ad ekran)', (tester) async {
+        tester.view.physicalSize = boyut;
+        tester.view.devicePixelRatio = oran;
+        addTearDown(tester.view.reset);
+
+        final depo = izgaraDeposu((d) => d.oyun = {'id': 'izgara-1', 'soru_verisi': yeniBasliklarTahtasi});
+        await tester.pumpWidget(ProviderScope(
+          overrides: [oyunDeposuProvider.overrideWithValue(depo)],
+          child: const MaterialApp(home: IzgaraScreen(zorluk: IzgaraZorlugu.orta, sure: null)),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Premier Lig'), findsOneWidget);
+        expect(find.text('uyruklu'), findsOneWidget);
+        expect(find.text('kazandı'), findsOneWidget);
+        expect(find.text('kulübünde oynadı'), findsNWidgets(2));
+        // Logosu olmayan kıta, başarı ve transferde türün simgesi
+        expect(find.byIcon(Icons.public_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.emoji_events_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.euro_rounded), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('listeden seçilen doğru oyuncu tahtaya yerleşir', (tester) async {
       await ekraniAc(tester);

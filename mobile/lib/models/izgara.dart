@@ -22,20 +22,36 @@ enum IzgaraZorlugu {
   const IzgaraZorlugu(this.oyunTipi, this.ad, this.aciklama);
 }
 
-// Satır ya da sütun başlığı: bir kulüp ya da bir milli takım
+// Başlığın türü. Orta ve Zor tahtada kulüp ve milli takımın yanında lig, kıta, başarı ve 80 M€ üstü transfer de gelir.
+enum IzgaraBaslikTipi { kulup, milli, lig, kita, basari, transfer }
+
+// Satır ya da sütun başlığı
 class IzgaraBasligi {
-  final bool milli;
+  final IzgaraBaslikTipi tip;
   final String isim;
   final String? logoUrl;
+  // Başlığın altında küçük yazı ("liginde oynadı", "kazandı" ...). Eski tahtalarda yoktur.
+  final String? aciklama;
 
-  const IzgaraBasligi({required this.milli, required this.isim, this.logoUrl});
+  const IzgaraBasligi({required this.tip, required this.isim, this.logoUrl, this.aciklama});
 
   factory IzgaraBasligi.fromJson(Map<String, dynamic> json) {
+    final aciklama = json['aciklama'] as String?;
     return IzgaraBasligi(
-      milli: json['tip'] == 'milli',
+      // Tanınmayan tip kulüp gibi isimle gösterilir
+      tip: switch (json['tip']) {
+        'milli' => IzgaraBaslikTipi.milli,
+        'lig' => IzgaraBaslikTipi.lig,
+        'kita' => IzgaraBaslikTipi.kita,
+        'basari' => IzgaraBaslikTipi.basari,
+        'transfer' => IzgaraBaslikTipi.transfer,
+        _ => IzgaraBaslikTipi.kulup,
+      },
       isim: json['isim'] as String? ?? '—',
-      // Kulüpte kulüp logosu, milli takımda ülkenin bayrağı (federasyon arması değil). Yoksa uygulamada simge gösterilir.
+      // Kulüpte kulüp logosu, milli takımda ülkenin bayrağı (federasyon arması değil), ligde lig logosu.
+      // Kıta, başarı ve transferde logo yoktur; uygulamada simge gösterilir.
       logoUrl: json['logo'] as String?,
+      aciklama: aciklama == null || aciklama.trim().isEmpty ? null : aciklama,
     );
   }
 }

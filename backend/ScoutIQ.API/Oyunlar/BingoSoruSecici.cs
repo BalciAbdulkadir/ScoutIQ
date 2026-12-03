@@ -59,25 +59,9 @@ namespace ScoutIQ.API.Oyunlar
             ["IT1"] = "Serie A", ["L1"] = "Bundesliga", ["FR1"] = "Ligue 1",
         };
 
-        // Başarı kategorileri: anahtar -> (ekranda görünen isim, oyuncu_basarilari'ndaki başlıklar)
-        public static readonly IReadOnlyDictionary<string, (string Isim, string[] Basliklar)> Basarilar =
-            new Dictionary<string, (string, string[])>
-            {
-                ["sampiyonlar_ligi"] = ("Şampiyonlar Ligi", new[] { "UEFA Champions League winner", "European Champion Clubs' Cup winner" }),
-                ["avrupa_ligi"] = ("UEFA Avrupa Ligi", new[] { "Europa League winner", "Uefa Cup winner" }),
-                ["dunya_kupasi"] = ("Dünya Kupası", new[] { "World Cup winner" }),
-                ["avrupa_sampiyonasi"] = ("Avrupa Şampiyonası", new[] { "European champion" }),
-                ["copa_america"] = ("Copa América", new[] { "Copa América winner" }),
-                ["ballon_dor"] = ("Ballon d'Or", new[] { "Winner Ballon d'Or" }),
-                ["super_lig_sampiyonu"] = ("Süper Lig şampiyonu", new[] { "Turkish champion" }),
-                ["premier_lig_sampiyonu"] = ("Premier Lig şampiyonu", new[] { "English Champion" }),
-                ["la_liga_sampiyonu"] = ("La Liga şampiyonu", new[] { "Spanish champion" }),
-                ["serie_a_sampiyonu"] = ("Serie A şampiyonu", new[] { "Italian champion" }),
-                ["bundesliga_sampiyonu"] = ("Bundesliga şampiyonu", new[] { "German Champion" }),
-                ["ligue_1_sampiyonu"] = ("Ligue 1 şampiyonu", new[] { "French champion" }),
-            };
+        // Başarı kategorileri basari_kategorileri tablosundadır (054_izgara_yeni_basliklar.sql), gece işi oradan okur.
 
-        // Anahtar: kulüp ve milli takımda Transfermarkt ID'si, ligde lig kodu, başarıda Basarilar'daki anahtar.
+        // Anahtar: kulüp ve milli takımda Transfermarkt ID'si, ligde lig kodu, başarıda basari_kategorileri'ndeki anahtar.
         // KulupId sadece kulüpte doludur. LogoUrl: kulüp logosu, bayrak, lig ya da kupa logosu (Logolar); uygulamaya taşınır.
         // BasAlti: baş altı kulüp (kartta sayısı sınırlıdır); diğer kategorilerde false.
         public record Kategori(KategoriTipi Tip, string Anahtar, string Isim, string? KulupId = null, string? LogoUrl = null,
