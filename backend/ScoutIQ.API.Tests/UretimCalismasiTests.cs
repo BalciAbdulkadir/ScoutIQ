@@ -29,6 +29,22 @@ public class UretimCalismasiTests
             KontrolEdilenTarihler.Add(hedefTarih);
             return KontrolHatasi == null ? Task.FromResult(Mevcut) : Task.FromException<HashSet<string>>(KontrolHatasi);
         }
+        // Top 10 bankası
+        public int Secilebilir { get; set; } = 100;
+        public Exception? BankaHatasi { get; set; }
+        public List<string> Sira { get; } = new();
+
+        public Task Top10BankasiniTazeleGerekirse(DateTime utcSimdi)
+        {
+            Sira.Add("tazele");
+            return BankaHatasi == null ? Task.CompletedTask : Task.FromException(BankaHatasi);
+        }
+
+        public Task<int> SecilebilirTop10Sayisi(DateTime hedefTarih)
+        {
+            Sira.Add("say");
+            return BankaHatasi == null ? Task.FromResult(Secilebilir) : Task.FromException<int>(BankaHatasi);
+        }
     }
 
     // ---------------- Hedef tarih ----------------
@@ -233,5 +249,80 @@ public class UretimCalismasiTests
         Assert.False(TekillikIhlali(new PostgrestException("{\"code\":\"23503\",\"message\":\"violates foreign key constraint\"}")));
         Assert.False(TekillikIhlali(new PostgrestException("{\"code\":\"23514\",\"message\":\"violates check constraint\"}")));
         Assert.False(TekillikIhlali(new InvalidOperationException("23505")));
+    }
+
+    // ---------------- Top 10 bankası: 18.00 yenileme, 20.00 uyarı ----------------
+
+    [Fact]
+    public void SonCalisma_TurkiyeSaatine_Gore()
+    {
+        Assert.False(SonCalisma(Utc(2026, 12, 3, 15)));   // 18.00
+        Assert.True(SonCalisma(Utc(2026, 12, 3, 17)));    // 20.00
+        Assert.True(SonCalisma(Utc(2026, 12, 3, 16)));    // 19.00
+        Assert.False(SonCalisma(Utc(2026, 12, 3, 15, 59))); // 18.59
+    }
+
+    [Fact]
+    public async Task Calistir_18de_BankaUretimdenOnceYenilenir_UyariYapilmaz()
+    {
+        var uretici = new SahteUretici { Secilebilir = 0 };
+
+        var kod = await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 15), uretici);
+
+        Assert.Equal(BasariliCikis, kod);
+        Assert.Equal(new[] { "tazele" }, uretici.Sira);
+        Assert.Single(uretici.UretilenTarihler);
+    }
+
+    [Fact]
+    public async Task Calistir_18deYenilemeHataVerirse_UretimSurer()
+    {
+        var uretici = new SahteUretici { BankaHatasi = new InvalidOperationException("banka yok") };
+
+        var kod = await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 15), uretici);
+
+        Assert.Equal(BasariliCikis, kod);
+        Assert.Single(uretici.UretilenTarihler);
+    }
+
+    [Fact]
+    public async Task Calistir_20de_BankaAzsa_OyunlarTamOlsaDaBasarisiz()
+    {
+        var az = new SahteUretici { Secilebilir = 13 };
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), az));
+        Assert.Equal(new[] { "say" }, az.Sira);
+        Assert.Single(az.UretilenTarihler);
+
+        var yeter = new SahteUretici { Secilebilir = 14 };
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), yeter));
+    }
+
+    [Fact]
+    public async Task Calistir_20de_BankaOkunamazsa_Basarisiz()
+    {
+        var uretici = new SahteUretici { BankaHatasi = new InvalidOperationException("banka yok") };
+
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), uretici));
+    }
+
+    [Fact]
+    public async Task Calistir_ElleTarihle_BankaneYenilenirNeKontrolEdilir()
+    {
+        var aksam = new SahteUretici { Secilebilir = 0 };
+        Assert.Equal(BasariliCikis, await Calistir(new[] { "--tarih", "2026-12-04" }, Utc(2026, 12, 3, 17), aksam));
+        var ogle = new SahteUretici { Secilebilir = 0 };
+        Assert.Equal(BasariliCikis, await Calistir(new[] { "--tarih", "2026-12-04" }, Utc(2026, 12, 3, 9), ogle));
+
+        Assert.Empty(aksam.Sira);
+        Assert.Empty(ogle.Sira);
+    }
+
+    [Fact]
+    public async Task Calistir_20de_OyunEksikse_BankaKontrolunden_OnceBasarisiz()
+    {
+        var uretici = new SahteUretici { Mevcut = new HashSet<string>() };
+
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), uretici));
+        Assert.Empty(uretici.Sira);
     }
 }

@@ -17,15 +17,20 @@ namespace ScoutIQ.API.Jobs
     // kullanıcıya Türkiye saatiyle 00.00'da açılır (gunluk_oyunlar okuma politikası, 002).
     // Tekrar ve sıra kuralları (Kesişim çift tekrarı, Top 10 tekrarı ve eksen sırası) hedef tarihe göre sayılır,
     // programın çalıştığı güne göre değil.
-    public class DailyQuestionJob : IOyunUretici
+    public partial class DailyQuestionJob : IOyunUretici
     {
         private const int SayfaBoyutu = 1000; // Supabase tek istekte en fazla 1000 satır döndürür
 
         private readonly Client _supabaseClient;
 
-        public DailyQuestionJob(Client supabaseClient)
+        // Top 10: hoca / kulüp cevaplı ve son 10 türündeki listeler seçilebilir mi (appsettings Top10:YeniTurlerAcik,
+        // varsayılan kapalı; Adım 6'da açılır)
+        private readonly bool _top10YeniTurlerAcik;
+
+        public DailyQuestionJob(Client supabaseClient, bool top10YeniTurlerAcik = false)
         {
             _supabaseClient = supabaseClient;
+            _top10YeniTurlerAcik = top10YeniTurlerAcik;
         }
 
         public async Task Uret(DateTime tarih)
@@ -106,14 +111,9 @@ namespace ScoutIQ.API.Jobs
         // uygulamaya kapalı top10_cevaplari tablosunda tutulur (029_top10.sql).
         public const string Top10OyunTipi = "top10";
 
-        private async Task UretTop10Oyunu(DateTime tarih, Dictionary<string, Kademe> kademeler)
+        // Canlı hesap: bankada seçilebilir liste yoksa son çare (Top10SoruSecici, A bloğundaki kurallar)
+        private async Task UretTop10Canli(DateTime tarih, Dictionary<string, Kademe> kademeler)
         {
-            if (await OyunVarMi(Top10OyunTipi, tarih))
-            {
-                Console.WriteLine($"top10: {tarih:yyyy-MM-dd} için oyun zaten var, atlanıyor.");
-                return;
-            }
-
             var veri = await Top10VerisiniOku();
             var soru = await Top10SorusunuSec(tarih, veri, kademeler);
             if (soru == null)
@@ -153,84 +153,6 @@ namespace ScoutIQ.API.Jobs
             }
 
             Top10Yaz(soru, veri, kademeler);
-        }
-
-        // Veritabanına yazmadan hedef günün Top 10 sorusunu seçip ekrana basar:
-        // dotnet run -- --top10-onizleme [--tarih yyyy-MM-dd]
-        public async Task Top10Onizleme(DateTime tarih)
-        {
-            var kademeler = await KademeleriOku();
-            var veri = await Top10VerisiniOku();
-            Console.WriteLine($"\nTop 10 önizleme, {tarih:yyyy-MM-dd} (veritabanına yazılmadı):");
-            var soru = await Top10SorusunuSec(tarih, veri, kademeler);
-            if (soru != null) Top10Yaz(soru, veri, kademeler);
-        }
-
-        // Veritabanına yazmadan önümüzdeki günlerin Top 10 sorularını gerçek kurallarla seçip ekrana basar:
-        // dotnet run -- --top10-takvim [N] [--tarih yyyy-MM-dd]
-        // Gerçek geçmişi okur; her günün seçimi bellekteki geçmişe eklenir, sonraki gün ona göre seçilir. Veritabanında
-        // zaten sorusu olan gün (ör. 18.00'de üretilmiş yarının sorusu) seçilmez, o günün gerçek sorusu geçmişe eklenir.
-        public async Task Top10Takvim(DateTime baslangic, int gunSayisi, Top10SoruSecici.Esikler? esikler = null)
-        {
-            var kademeler = await KademeleriOku();
-            var veri = await Top10VerisiniOku();
-            var gecmis = await Top10GecmisiniOku(baslangic.AddDays(-Top10SoruSecici.TekrarGunu));
-            var gercekGunler = gecmis.Where(g => g.Tarih.Date >= baslangic.Date).GroupBy(g => g.Tarih.Date).ToDictionary(g => g.Key, g => g.First());
-            var bellek = gecmis.Where(g => g.Tarih.Date < baslangic.Date).ToList();
-            var secici = new Top10SoruSecici(esikler: esikler);
-            esikler ??= new Top10SoruSecici.Esikler();
-            Console.WriteLine($"\nTop 10 takvimi: {baslangic:yyyy-MM-dd} başlangıçlı {gunSayisi} gün (veritabanına yazılmadı). " +
-                              $"Eşikler: en az {esikler.MinUnlu} ünlü, bilinenler ilk {esikler.MaxBilinenSira}, en fazla {esikler.MaxBilinmeyen} bilinmeyen.");
-
-            var secilenler = new List<(DateTime Tarih, Top10SoruSecici.Soru Soru, int Esnetme)>();
-            int bos = 0, esnetilen = 0;
-            IReadOnlyDictionary<string, int>? ilkGecerliSayilari = null;
-            for (int i = 0; i < gunSayisi; i++)
-            {
-                var tarih = baslangic.Date.AddDays(i);
-                if (gercekGunler.TryGetValue(tarih, out var gercek))
-                {
-                    Console.WriteLine($"\n{tarih:yyyy-MM-dd}: veritabanında sorusu var ({gercek.Sablon} {gercek.Anahtar}), seçilmedi.");
-                    bellek.Add(gercek);
-                    continue;
-                }
-
-                var sonuc = secici.Sec(tarih, veri, kademeler, bellek);
-                ilkGecerliSayilari ??= sonuc.GecerliSayilari;
-                if (sonuc.Soru == null)
-                {
-                    bos++;
-                    Console.WriteLine($"\n{tarih:yyyy-MM-dd}: SORU KURULAMADI. {string.Join(" ", sonuc.Uyarilar)}");
-                    continue;
-                }
-
-                var soru = sonuc.Soru;
-                if (sonuc.EsnetmeAdimi > 0) esnetilen++;
-                var esnetme = sonuc.EsnetmeAdimi > 0 ? $", esnetme adımı {sonuc.EsnetmeAdimi}" : "";
-                Console.WriteLine($"\n{tarih:yyyy-MM-dd}: skor {soru.Skor:0}{esnetme}");
-                foreach (var uyari in sonuc.Uyarilar) Console.WriteLine($"   Uyarı: {uyari}");
-                Top10Yaz(soru, veri, kademeler);
-                secilenler.Add((tarih, soru, sonuc.EsnetmeAdimi));
-                bellek.Add(new Top10SoruSecici.Gecmis(soru.Sablon, soru.Anahtar, soru.Eksen, tarih));
-            }
-
-            Console.WriteLine("\n========== Özet ==========");
-            Console.WriteLine($"Seçilen gün: {secilenler.Count}, soru kurulamayan gün: {bos}, esnetme gereken gün: {esnetilen}.");
-            if (secilenler.Count > 0)
-            {
-                Console.WriteLine("Şablon dağılımı: " + string.Join(", ", secilenler.GroupBy(s => s.Soru.Sablon)
-                    .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
-                Console.WriteLine($"Ortalama skor: {secilenler.Average(s => s.Soru.Skor):0}");
-                Console.WriteLine("En zor 3 gün:");
-                foreach (var s in secilenler.OrderByDescending(s => s.Soru.Skor).Take(3))
-                    Console.WriteLine($"   {s.Tarih:yyyy-MM-dd} skor {s.Soru.Skor:0}: [{s.Soru.Sablon}] {s.Soru.Baslik}");
-            }
-            if (ilkGecerliSayilari != null)
-            {
-                Console.WriteLine("Şablon başına geçerli soru sayısı (ilk seçilen gün, esnetmesiz kurallarla): " +
-                    string.Join(", ", Top10SoruSecici.SablonAgirliklari.Select(s =>
-                        $"{s.Sablon} {(ilkGecerliSayilari.TryGetValue(s.Sablon, out var n) ? n : 0)}")));
-            }
         }
 
         private async Task<Top10SoruSecici.Soru?> Top10SorusunuSec(DateTime tarih, Top10SoruSecici.Veri veri, Dictionary<string, Kademe> kademeler)

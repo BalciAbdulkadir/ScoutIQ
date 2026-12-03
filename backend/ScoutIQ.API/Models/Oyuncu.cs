@@ -34,5 +34,9 @@ namespace ScoutIQ.API.Models
         // Transfermarkt'taki İngilizce ülke adı (ör. "Spain"); çifte uyrukta birincil uyruk
         [Column("uyruk")]
         public string? Uyruk { get; set; }
+
+        // Transfermarkt kimliği; 'wd:' ile başlıyorsa oyuncu Transfermarkt'ta yoktur (kimliksiz_oyuncu_ekle.py)
+        [Column("transfermarkt_id")]
+        public string? TransfermarktId { get; set; }
     }
 }

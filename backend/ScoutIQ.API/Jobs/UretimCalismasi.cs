@@ -17,6 +17,12 @@ namespace ScoutIQ.API.Jobs
 
         // Hedef gün için veritabanında bulunan oyun tipleri
         Task<HashSet<string>> MevcutOyunTipleri(DateTime hedefTarih);
+
+        // 18.00 çalışmasında: Top 10 bankasının en son doldurması 30 günden eskiyse banka doldurulur
+        Task Top10BankasiniTazeleGerekirse(DateTime utcSimdi);
+
+        // 20.00 çalışmasında: Top 10 bankasında seçilebilir onaylı liste sayısı
+        Task<int> SecilebilirTop10Sayisi(DateTime hedefTarih);
     }
 
     // Programın bir kez çalışıp kapanan üretim akışı. Google Cloud Run Jobs'ta çalışır, Cloud Scheduler her gün
@@ -25,6 +31,11 @@ namespace ScoutIQ.API.Jobs
     //   2) Hedef günün eksik oyunları üretilir; hepsi zaten varsa hiçbir şey yapılmaz.
     //   3) Hedef gün için beklenen bütün oyunlar kontrol edilir. Biri bile eksikse program başarısız çıkış koduyla
     //      biter (Cloud Run bunu başarısız çalışma sayar ve uyarı e-postası gider), hepsi varsa başarılı biter.
+    // Top 10 soru bankası (Adım 1): çalışma Türkiye saatiyle SonCalismaSaati'nden önce başladıysa 18.00 çalışmasıdır ve
+    // üretimden önce banka gerekirse yenilenir (hata verirse üretim eski bankayla sürer). Sonra başladıysa 20.00
+    // çalışmasıdır: oyunların hepsi yazıldıktan sonra seçilebilir onaylı liste DailyQuestionJob.Top10BankaUyariSiniri'nın
+    // altındaysa program başarısız biter (oyunlar yazılmış olduğu için oyuncular etkilenmez, sadece e-posta gelir).
+    // --tarih ile elle çalıştırmada ikisi de yapılmaz.
     public static class UretimCalismasi
     {
         public const int BasariliCikis = 0;
@@ -49,6 +60,12 @@ namespace ScoutIQ.API.Jobs
             TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcSimdi, DateTimeKind.Utc), TurkiyeSaatDilimi).Date;
 
         public static DateTime VarsayilanHedefTarih(DateTime utcSimdi) => TurkiyeBugun(utcSimdi).AddDays(1);
+
+        // Türkiye saatiyle bu saatten sonra başlayan çalışma 20.00 çalışması sayılır
+        public const int SonCalismaSaati = 19;
+
+        public static bool SonCalisma(DateTime utcSimdi) =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcSimdi, DateTimeKind.Utc), TurkiyeSaatDilimi).Hour >= SonCalismaSaati;
 
         // --tarih parametresinin değeri; parametre yoksa null. Değer yoksa ya da yyyy-MM-dd biçiminde değilse
         // ArgumentException fırlatır.
@@ -106,8 +123,22 @@ namespace ScoutIQ.API.Jobs
                 return BasarisizCikis;
             }
 
+            bool elle = ElleVerilenTarih(args) != null;
+            bool son = SonCalisma(utcSimdi);
             Console.WriteLine($"[{utcSimdi:yyyy-MM-dd HH:mm:ss} UTC] Üretim başladı. Türkiye'de bugün {TurkiyeBugun(utcSimdi):yyyy-MM-dd}, " +
-                              $"hedef tarih {hedef:yyyy-MM-dd}" + (ElleVerilenTarih(args) != null ? " (elle verildi)." : " (yarın)."));
+                              $"hedef tarih {hedef:yyyy-MM-dd}" + (elle ? " (elle verildi)." : son ? " (yarın, 20.00 çalışması)." : " (yarın, 18.00 çalışması)."));
+
+            if (!elle && !son)
+            {
+                try
+                {
+                    await uretici.Top10BankasiniTazeleGerekirse(utcSimdi);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Uyarı: Top 10 bankası yenilenemedi, üretim eski bankayla sürüyor: {ex.Message}");
+                }
+            }
 
             try
             {
@@ -138,6 +169,27 @@ namespace ScoutIQ.API.Jobs
             }
 
             Console.WriteLine($"Tamam: {hedef:yyyy-MM-dd} için beklenen {BeklenenOyunTipleri.Count} oyunun hepsi veritabanında.");
+
+            if (!elle && son)
+            {
+                int secilebilir;
+                try
+                {
+                    secilebilir = await uretici.SecilebilirTop10Sayisi(hedef);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"HATA: Top 10 bankası kontrol edilemedi (053_top10_bankasi.sql çalıştırıldı mı?): {ex.Message}");
+                    return BasarisizCikis;
+                }
+
+                if (secilebilir < DailyQuestionJob.Top10BankaUyariSiniri)
+                {
+                    Console.WriteLine($"HATA: Top 10 bankasında {secilebilir} onaylı liste kaldı; --top10-banka-rapor çalıştır.");
+                    return BasarisizCikis;
+                }
+                Console.WriteLine($"Top 10 bankasında {secilebilir} seçilebilir onaylı liste var.");
+            }
             return BasariliCikis;
         }
     }
