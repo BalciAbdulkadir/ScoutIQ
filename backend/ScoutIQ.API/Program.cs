@@ -14,7 +14,10 @@ using Supabase;
 //   dotnet run -- --izgara-onizleme             Her moddan bir Izgara tahtası seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --bingo-onizleme              Bir Bingo kartı seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-onizleme              Top 10 sorusunu seçip ekrana basar, veritabanına yazmaz
-// Kesişim ve Top 10 önizlemeleri de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
+//   dotnet run -- --top10-takvim 30             Önümüzdeki 30 günün Top 10 sorularını gerçek kurallarla seçip ekrana
+//                                               basar, veritabanına yazmaz (varsayılan 30 gün; eşikleri denemek için
+//                                               --min-unlu 7 --max-bilinen 1200)
+// Kesişim ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
 //
 // Çıkış kodu: hedef günün beklenen bütün oyunları veritabanındaysa 0, biri bile eksikse 1.
 //
@@ -46,7 +49,18 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--izgara-onizleme"] = _ => uretici.IzgaraOnizleme(),
     ["--bingo-onizleme"] = _ => uretici.BingoOnizleme(),
     ["--top10-onizleme"] = uretici.Top10Onizleme,
+    ["--top10-takvim"] = hedef => uretici.Top10Takvim(hedef, SayiParametresi("--top10-takvim") ?? 30,
+        new ScoutIQ.API.Oyunlar.Top10SoruSecici.Esikler(
+            SayiParametresi("--min-unlu") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MinUnluSayisi,
+            SayiParametresi("--max-bilinen") ?? ScoutIQ.API.Oyunlar.Top10SoruSecici.MaxBilinenSirasi)),
 };
+
+// Parametreden sonra gelen sayı ("--top10-takvim 30"); yoksa null
+int? SayiParametresi(string ad)
+{
+    int i = Array.IndexOf(args, ad);
+    return i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var sayi) ? sayi : null;
+}
 
 var onizleme = onizlemeler.Keys.FirstOrDefault(args.Contains);
 if (onizleme != null)

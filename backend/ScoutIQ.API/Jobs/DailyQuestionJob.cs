@@ -166,15 +166,97 @@ namespace ScoutIQ.API.Jobs
             if (soru != null) Top10Yaz(soru, veri, kademeler);
         }
 
+        // Veritabanına yazmadan önümüzdeki günlerin Top 10 sorularını gerçek kurallarla seçip ekrana basar:
+        // dotnet run -- --top10-takvim [N] [--tarih yyyy-MM-dd]
+        // Gerçek geçmişi okur; her günün seçimi bellekteki geçmişe eklenir, sonraki gün ona göre seçilir. Veritabanında
+        // zaten sorusu olan gün (ör. 18.00'de üretilmiş yarının sorusu) seçilmez, o günün gerçek sorusu geçmişe eklenir.
+        public async Task Top10Takvim(DateTime baslangic, int gunSayisi, Top10SoruSecici.Esikler? esikler = null)
+        {
+            var kademeler = await KademeleriOku();
+            var veri = await Top10VerisiniOku();
+            var gecmis = await Top10GecmisiniOku(baslangic.AddDays(-Top10SoruSecici.TekrarGunu));
+            var gercekGunler = gecmis.Where(g => g.Tarih.Date >= baslangic.Date).GroupBy(g => g.Tarih.Date).ToDictionary(g => g.Key, g => g.First());
+            var bellek = gecmis.Where(g => g.Tarih.Date < baslangic.Date).ToList();
+            var secici = new Top10SoruSecici(esikler: esikler);
+            esikler ??= new Top10SoruSecici.Esikler();
+            Console.WriteLine($"\nTop 10 takvimi: {baslangic:yyyy-MM-dd} başlangıçlı {gunSayisi} gün (veritabanına yazılmadı). " +
+                              $"Eşikler: en az {esikler.MinUnlu} ünlü, bilinenler ilk {esikler.MaxBilinenSira}.");
+
+            var secilenler = new List<(DateTime Tarih, Top10SoruSecici.Soru Soru, int Esnetme)>();
+            int bos = 0, esnetilen = 0;
+            IReadOnlyDictionary<string, int>? ilkGecerliSayilari = null;
+            for (int i = 0; i < gunSayisi; i++)
+            {
+                var tarih = baslangic.Date.AddDays(i);
+                if (gercekGunler.TryGetValue(tarih, out var gercek))
+                {
+                    Console.WriteLine($"\n{tarih:yyyy-MM-dd}: veritabanında sorusu var ({gercek.Sablon} {gercek.Anahtar}), seçilmedi.");
+                    bellek.Add(gercek);
+                    continue;
+                }
+
+                var sonuc = secici.Sec(tarih, veri, kademeler, bellek);
+                ilkGecerliSayilari ??= sonuc.GecerliSayilari;
+                if (sonuc.Soru == null)
+                {
+                    bos++;
+                    Console.WriteLine($"\n{tarih:yyyy-MM-dd}: SORU KURULAMADI. {string.Join(" ", sonuc.Uyarilar)}");
+                    continue;
+                }
+
+                var soru = sonuc.Soru;
+                if (sonuc.EsnetmeAdimi > 0) esnetilen++;
+                var esnetme = sonuc.EsnetmeAdimi > 0 ? $", esnetme adımı {sonuc.EsnetmeAdimi}" : "";
+                Console.WriteLine($"\n{tarih:yyyy-MM-dd}: skor {soru.Skor:0}{esnetme}");
+                foreach (var uyari in sonuc.Uyarilar) Console.WriteLine($"   Uyarı: {uyari}");
+                Top10Yaz(soru, veri, kademeler);
+                secilenler.Add((tarih, soru, sonuc.EsnetmeAdimi));
+                bellek.Add(new Top10SoruSecici.Gecmis(soru.Sablon, soru.Anahtar, soru.Eksen, tarih));
+            }
+
+            Console.WriteLine("\n========== Özet ==========");
+            Console.WriteLine($"Seçilen gün: {secilenler.Count}, soru kurulamayan gün: {bos}, esnetme gereken gün: {esnetilen}.");
+            if (secilenler.Count > 0)
+            {
+                Console.WriteLine("Şablon dağılımı: " + string.Join(", ", secilenler.GroupBy(s => s.Soru.Sablon)
+                    .OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
+                Console.WriteLine($"Ortalama skor: {secilenler.Average(s => s.Soru.Skor):0}");
+                Console.WriteLine("En zor 3 gün:");
+                foreach (var s in secilenler.OrderByDescending(s => s.Soru.Skor).Take(3))
+                    Console.WriteLine($"   {s.Tarih:yyyy-MM-dd} skor {s.Soru.Skor:0}: [{s.Soru.Sablon}] {s.Soru.Baslik}");
+            }
+            if (ilkGecerliSayilari != null)
+            {
+                Console.WriteLine("Şablon başına geçerli soru sayısı (ilk seçilen gün, esnetmesiz kurallarla): " +
+                    string.Join(", ", Top10SoruSecici.SablonAgirliklari.Select(s =>
+                        $"{s.Sablon} {(ilkGecerliSayilari.TryGetValue(s.Sablon, out var n) ? n : 0)}")));
+            }
+        }
+
         private async Task<Top10SoruSecici.Soru?> Top10SorusunuSec(DateTime tarih, Top10SoruSecici.Veri veri, Dictionary<string, Kademe> kademeler)
         {
             // Tekrar ve çeşitlilik kuralları için son TekrarGunu günün soruları
-            var baslangic = tarih.AddDays(-Top10SoruSecici.TekrarGunu).ToString("yyyy-MM-dd");
-            var gecmis = new List<Top10SoruSecici.Gecmis>();
+            var gecmis = await Top10GecmisiniOku(tarih.AddDays(-Top10SoruSecici.TekrarGunu));
+
+            var sonuc = new Top10SoruSecici().Sec(tarih, veri, kademeler, gecmis);
+            Console.WriteLine($"Top 10: {veri.Transferler.Count} bedelli transfer, {veri.BallonDor.Count} Ballon d'Or satırı, " +
+                              $"son {Top10SoruSecici.TekrarGunu} günde {gecmis.Count} soru; {sonuc.DenenenSayisi} aday denendi" +
+                              (sonuc.Soru == null ? "." : $", kolaylık skoru {sonuc.Soru.Skor:0}" +
+                                  (sonuc.EsnetmeAdimi > 0 ? $", esnetme adımı {sonuc.EsnetmeAdimi}." : ".")));
+            foreach (var uyari in sonuc.Uyarilar)
+            {
+                Console.WriteLine($"Uyarı: {uyari}");
+            }
+            return sonuc.Soru;
+        }
+
+        // Verilen günden itibaren sorulmuş Top 10 soruları
+        private async Task<List<Top10SoruSecici.Gecmis>> Top10GecmisiniOku(DateTime baslangic)
+        {
             try
             {
-                gecmis = (await HepsiniOku<Top10SorusuKaydi>("oyun_id, tarih, sablon, anahtar, eksen", g => g.OyunId,
-                        s => s.Filter("tarih", Operator.GreaterThanOrEqual, baslangic), anahtarKolon: "oyun_id"))
+                return (await HepsiniOku<Top10SorusuKaydi>("oyun_id, tarih, sablon, anahtar, eksen", g => g.OyunId,
+                        s => s.Filter("tarih", Operator.GreaterThanOrEqual, baslangic.ToString("yyyy-MM-dd")), anahtarKolon: "oyun_id"))
                     .Select(g => new Top10SoruSecici.Gecmis(g.Sablon, g.Anahtar, g.Eksen, g.Tarih.Date))
                     .ToList();
             }
@@ -182,16 +264,8 @@ namespace ScoutIQ.API.Jobs
             {
                 // Tablo yoksa (029 çalıştırılmamışsa) önizleme yine çalışır; oyun üretimi cevapları yazarken durur
                 Console.WriteLine($"Uyarı: Önceki Top 10 soruları okunamadı (029_top10.sql çalıştırıldı mı?): {ex.Message}");
+                return new List<Top10SoruSecici.Gecmis>();
             }
-
-            var sonuc = new Top10SoruSecici().Sec(tarih, veri, kademeler, gecmis);
-            Console.WriteLine($"Top 10: {veri.Transferler.Count} bedelli transfer, {veri.BallonDor.Count} Ballon d'Or satırı, " +
-                              $"son {Top10SoruSecici.TekrarGunu} günde {gecmis.Count} soru; {sonuc.DenenenSayisi} aday denendi.");
-            foreach (var uyari in sonuc.Uyarilar)
-            {
-                Console.WriteLine($"Uyarı: {uyari}");
-            }
-            return sonuc.Soru;
         }
 
         private async Task<Top10SoruSecici.Veri> Top10VerisiniOku()
@@ -207,7 +281,7 @@ namespace ScoutIQ.API.Jobs
             var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id))
                 .ToDictionary(o => o.Id, o => new Top10SoruSecici.OyuncuBilgisi(o.Isim, o.Uyruk));
 
-            // Ballon d'Or ve kulüp sayıları yoksa (028/029 çalıştırılmamışsa) o şablonlar atlanır, diğerleri üretilir
+            // Ballon d'Or yoksa (028 çalıştırılmamışsa) o şablon atlanır, diğerleri üretilir
             var ballonDor = new List<Top10SoruSecici.BallonDorSatiri>();
             try
             {
@@ -220,21 +294,7 @@ namespace ScoutIQ.API.Jobs
                 Console.WriteLine($"Uyarı: Ballon d'Or sıralamaları okunamadı (028_ballon_dor.sql çalıştırıldı mı?): {ex.Message}");
             }
 
-            var kulupSayilari = new List<Top10SoruSecici.KulupSayisi>();
-            try
-            {
-                var cevap = await _supabaseClient.Rpc("top10_kulup_sayilari", new Dictionary<string, object> { ["p_adet"] = 30 });
-                using var json = System.Text.Json.JsonDocument.Parse(cevap.Content ?? "[]");
-                kulupSayilari = json.RootElement.EnumerateArray()
-                    .Select(j => new Top10SoruSecici.KulupSayisi(j.GetProperty("oyuncu_id").GetString()!, j.GetProperty("kulup_sayisi").GetInt32()))
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Uyarı: Kulüp sayıları okunamadı (029_top10.sql çalıştırıldı mı?): {ex.Message}");
-            }
-
-            return new Top10SoruSecici.Veri(kulupler, transferler, oyuncular, ballonDor, kulupSayilari);
+            return new Top10SoruSecici.Veri(kulupler, transferler, oyuncular, ballonDor, await BilinirlikSiralariniOku());
         }
 
         // Uygulama başlığı ve her satırın bayrağını gösterir; oyuncular ve değerler soru verisinde yoktur
@@ -250,15 +310,30 @@ namespace ScoutIQ.API.Jobs
             }).ToList()
         };
 
+        // "   3. Osimhen (Nigeria, ünlü #42) - 75 M€"
         private static void Top10Yaz(Top10SoruSecici.Soru soru, Top10SoruSecici.Veri veri, Dictionary<string, Kademe> kademeler)
         {
-            Console.WriteLine($"   [{soru.Sablon}] {soru.Baslik}" + (soru.AltBaslik == null ? "" : $" ({soru.AltBaslik})"));
+            Console.WriteLine($"   [{soru.Sablon}] {soru.Baslik}" + (soru.AltBaslik == null ? "" : $" ({soru.AltBaslik})") +
+                              $" · kolaylık skoru {soru.Skor:0}");
             foreach (var s in soru.Satirlar)
             {
                 var oyuncu = veri.Oyuncular[s.OyuncuId];
                 var kademe = kademeler.TryGetValue(s.OyuncuId, out var k) ? ZorlukDagilimi.Metin(k) : "havuz dışı";
-                Console.WriteLine($"   {s.Sira,2}. {oyuncu.Isim} ({oyuncu.Uyruk}, {kademe}) - {s.Deger}");
+                var sira = veri.BilinirlikSirasi.TryGetValue(s.OyuncuId, out var n) ? $" #{n}" : "";
+                Console.WriteLine($"   {s.Sira,2}. {oyuncu.Isim} ({oyuncu.Uyruk}, {kademe}{sira}) - {s.Deger}");
             }
+        }
+
+        // Soru havuzundaki oyuncuların (bilinirlik skoru olanlar) bilinirlik sırası: oyuncu id -> sıra (1 en bilinen).
+        // Eşit skorda id sırası (ordinal) kullanılır.
+        private async Task<Dictionary<string, int>> BilinirlikSiralariniOku()
+        {
+            var skorlar = await HepsiniOku<Oyuncu>("id, bilinirlik", o => o.Id,
+                s => s.Filter("bilinirlik", Operator.GreaterThanOrEqual, "0")); // skoru olanlar: soru havuzu
+            return skorlar
+                .OrderByDescending(o => o.Bilinirlik).ThenBy(o => o.Id, StringComparer.Ordinal)
+                .Select((o, i) => (o.Id, Sira: i + 1))
+                .ToDictionary(x => x.Id, x => x.Sira);
         }
 
         // ---------------- Bingo ----------------
@@ -318,13 +393,10 @@ namespace ScoutIQ.API.Jobs
         // içinde olup kademesi bilinen olanlar. Kademesi elle değiştirilmiş oyuncular da sırasına göre değerlendirilir.
         private async Task<HashSet<string>> BingoEkBilinenleri(Dictionary<string, Kademe> kademeler)
         {
-            var skorlar = await HepsiniOku<Oyuncu>("id, bilinirlik", o => o.Id,
-                s => s.Filter("bilinirlik", Operator.GreaterThanOrEqual, "0")); // skoru olanlar: soru havuzu
-            var ekBilinenler = skorlar
-                .OrderByDescending(o => o.Bilinirlik).ThenBy(o => o.Id, StringComparer.Ordinal)
-                .Take(BingoSoruSecici.EkOyuncuSiraSiniri)
-                .Where(o => kademeler.TryGetValue(o.Id, out var k) && k == Kademe.Bilinen)
-                .Select(o => o.Id)
+            var ekBilinenler = (await BilinirlikSiralariniOku())
+                .Where(o => o.Value <= BingoSoruSecici.EkOyuncuSiraSiniri)
+                .Where(o => kademeler.TryGetValue(o.Key, out var k) && k == Kademe.Bilinen)
+                .Select(o => o.Key)
                 .ToHashSet();
             Console.WriteLine($"Bingo ek oyuncuları: ünlüler ve ilk {BingoSoruSecici.EkOyuncuSiraSiniri} sıradaki {ekBilinenler.Count} bilinen oyuncu.");
             return ekBilinenler;
