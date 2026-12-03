@@ -1,6 +1,7 @@
 -- 054: Izgara'da yeni başlık türleri: lig, kıta, başarı ve 80 M€ üstü transfer (Izgara-2)
 -- Supabase SQL Editor'da tek seferde çalıştırılır. Hata olursa hiçbir değişiklik uygulanmaz. Tekrar çalıştırılabilir.
--- 053_top10_bankasi.sql'den sonra çalıştırılmalıdır (053 bu dosyaya dokunmaz, sıra numara sırası için).
+-- 053_top10_bankasi.sql'e bağlı değildir, ondan önce de çalıştırılabilir (049'daki oyuncu_sezon_istatistikleri gerekir).
+-- Gece işinin bu dosyayla gelen sürümü basari_kategorileri'ni okur (Bingo da): backend imajı bu dosya çalıştırılmadan yüklenmez.
 -- Eski uygulamayı bozmaz: gece işi IzgaraYeniBasliklarAcik açılana kadar yeni başlık üretmez, bugünkü kulüp ve milli
 -- başlıklar aynen çalışır.
 --
