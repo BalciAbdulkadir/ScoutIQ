@@ -19,7 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 
-from main import api_istek_at, supabase
+from main import api_istek_at, supabase, tm_cekilebilir
 
 SAYFA_BOYUTU = 1000
 VARSAYILAN_IS_SAYISI = 4
@@ -59,8 +59,8 @@ def oyunculari_oku(hepsi):
         bas += SAYFA_BOYUTU
 
     # Elle düzeltilmiş kademe (kademe_override) asıl kademenin yerine geçer
-    secilen = [o for o in oyuncular
-               if (o["guncel_piyasa_degeri"] or 0) >= MIN_DEGER or (o["kademe_override"] or o["kademe"]) == "unlu"]
+    secilen = [o for o in oyuncular if tm_cekilebilir(o) and (
+               (o["guncel_piyasa_degeri"] or 0) >= MIN_DEGER or (o["kademe_override"] or o["kademe"]) == "unlu")]
     if hepsi:
         return secilen
     esik = datetime.now(timezone.utc) - timedelta(days=ATLAMA_GUN)

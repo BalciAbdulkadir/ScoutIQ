@@ -18,7 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
-from main import api_istek_at, supabase
+from main import api_istek_at, supabase, tm_cekilebilir
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
 VARSAYILAN_IS_SAYISI = 4
@@ -42,7 +42,7 @@ def oyunculari_oku(hepsi):
         sayfa = sorgu.execute().data
         oyuncular.extend(sayfa)
         if len(sayfa) < SAYFA_BOYUTU:
-            return oyuncular
+            return [o for o in oyuncular if tm_cekilebilir(o)]
         bas += SAYFA_BOYUTU
 
 

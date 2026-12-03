@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from main import supabase
+from main import WIKIDATA_ONEKI, supabase
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
 GRUP_BOYUTU = 300    # Tek SPARQL sorgusundaki oyuncu sayısı
@@ -74,13 +74,15 @@ def istek_at(yontem, url, **kwargs):
 
 
 def wikidata_grup(tm_idleri):
-    """Transfermarkt ID -> {wikidata_id, wiki_dil_sayisi, trwiki_baslik}. Sorgu başarısızsa None."""
-    degerler = " ".join(f'"{i}"' for i in tm_idleri)
+    """Transfermarkt ID -> {wikidata_id, wiki_dil_sayisi, trwiki_baslik}. Sorgu başarısızsa None.
+    Transfermarkt'ta olmayan oyuncuların kimliği 'wd:Q123' biçimindedir: onlar Wikidata kaydıyla doğrudan bulunur."""
+    tm = " ".join(f'"{i}"' for i in tm_idleri if not i.startswith(WIKIDATA_ONEKI)) or '""'
+    wd = " ".join(f'(wd:{i[len(WIKIDATA_ONEKI):]} "{i}")' for i in tm_idleri if i.startswith(WIKIDATA_ONEKI))
     sorgu = f"""
     SELECT ?tm ?item ?sl ?trBaslik WHERE {{
-      VALUES ?tm {{ {degerler} }}
-      ?item wdt:P2446 ?tm ;
-            wikibase:sitelinks ?sl .
+      {{ VALUES ?tm {{ {tm} }} ?item wdt:P2446 ?tm . }}
+      {f"UNION {{ VALUES (?item ?tm) {{ {wd} }} }}" if wd else ""}
+      ?item wikibase:sitelinks ?sl .
       OPTIONAL {{
         ?tr schema:about ?item ;
             schema:isPartOf <https://tr.wikipedia.org/> ;

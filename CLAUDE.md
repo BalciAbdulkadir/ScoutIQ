@@ -32,6 +32,7 @@ Kaynak: *ScoutIQ Günlük Futbol Zekası MVP Raporu v2.0*. Bu belgede olmayan bi
 10. **Frontend (Mobil) – `mobile/`:** Flutter + Riverpod. Siyah/yeşil karanlık tema ve grid liste yapısı.
 11. **Backend (Soru Üretim İşi) – `backend/`:** C# (.NET), Google Cloud Run Jobs üzerinde çalışıp kapanan soru üretim işi. Zamanlama Cloud Scheduler'dadır (Coravel kullanılmaz). Supabase secret anahtarı Secret Manager'dadır. Kurulum: `backend/CLOUD_RUN.md`.
 12. **Veri Kaynağı – `data_miner/`:** Python script'i + Dockerize edilmiş Transfermarkt API. 2025/2026 sezonu baz alınarak güncellenmiş oyuncu ve kariyer verileri.
+   - `transfermarkt_id` `wd:` ile başlıyorsa oyuncu Transfermarkt'ta yoktur, TM scriptleri onu atlar (3 Aralık 2026 kararı; sadece Wikidata'da ve Transfermarkt'ta bulunamayan oyuncular için, `kimliksiz_oyuncu_ekle.py`).
 13. **Veritabanı:** Supabase. Şema ve fonksiyonlar `supabase/migrations/` altında numaralı SQL dosyaları olarak repoda tutulur (bkz. G).
 
 ## E. Veritabanı Şeması (Supabase)

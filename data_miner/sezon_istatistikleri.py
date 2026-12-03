@@ -27,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
-from main import api_istek_at, supabase
+from main import api_istek_at, supabase, tm_cekilebilir
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
 VARSAYILAN_IS_SAYISI = 4
@@ -85,12 +85,12 @@ def sayfa_sayfa_oku(sorgu_kur):
 
 
 def oyunculari_oku(mod):
-    oyuncular = sayfa_sayfa_oku(lambda bas, son: (
+    oyuncular = [o for o in sayfa_sayfa_oku(lambda bas, son: (
         supabase.table("oyuncular")
         .select("id, transfermarkt_id, isim, sezon_cekim_tarihi")
         .order("id")
         .range(bas, son)
-    ))
+    )) if tm_cekilebilir(o)]
     if mod == "hepsi":
         return oyuncular
     if mod == "eksik":
