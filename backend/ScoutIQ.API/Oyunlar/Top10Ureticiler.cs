@@ -10,7 +10,7 @@ namespace ScoutIQ.API.Oyunlar
     // listeleri döndürür, kontrol Top10Banka.Kontrol'dadır. Şablon eklemek için yeni bir ITop10Uretici yazılıp
     // Top10Ureticiler.Hepsi'ne eklenir (ayarı Top10Banka.Sablonlar'da).
     // Bankaya girenler (katalog 01_soru_havuzu.md): T1-T5, T8 ve B1 (Adım 1); S1-S9 ve P1-P4 (Adım 3,
-    // Top10SezonUreticileri.cs). Eski T6 (iki kulüp arası) ve T7 (en çok kulüp değiştiren) kaldırıldı; kodları geçmişte
+    // Top10SezonUreticileri.cs); K1-K11, B2 ve B3 (Adım 5, Top10KaynakUreticileri.cs). Eski T6 (iki kulüp arası) ve T7 (en çok kulüp değiştiren) kaldırıldı; kodları geçmişte
     // kullanıldığı için yeni şablona verilmez.
     public interface ITop10Uretici
     {
@@ -57,6 +57,10 @@ namespace ScoutIQ.API.Oyunlar
             new SezonUretici("S5"), new SezonUretici("S6"), new SezonUretici("S7"), new SezonUretici("S8"),
             new SezonUretici("S9"),
             new DegerUretici("P1"), new DegerUretici("P2"), new DegerUretici("P3"), new DegerUretici("P4"),
+            new KaynakUretici("K1"), new KaynakUretici("K2"), new KaynakUretici("K3"), new KaynakUretici("K4"),
+            new KaynakUretici("K5"), new KaynakUretici("K6"), new KaynakUretici("K7"), new KaynakUretici("K8"),
+            new KaynakUretici("K9"), new KaynakUretici("K10"), new KaynakUretici("K11"),
+            new KaynakUretici("B2"), new KaynakUretici("B3"),
         };
 
         // Son biten sezonun başlangıç yılı: sezon 1 Temmuz'da değişir. 3 Aralık 2026 -> 2025 (2025/26).

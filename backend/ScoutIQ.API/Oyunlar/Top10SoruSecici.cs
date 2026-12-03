@@ -94,9 +94,17 @@ namespace ScoutIQ.API.Oyunlar
         // Oyuncunun güncel kulübü ve piyasa değeri (Top 10'un P şablonları). KulupTmId emekli ve kulüpsüz oyuncuda boş.
         public record GuncelDeger(string OyuncuId, string? KulupTmId, long? Deger, DateTime? ProfilCekimTarihi, DateTime? DogumTarihi);
 
+        // Kaynaklı listenin bir satırı (050, top10_kaynak_listeleri.satirlar). CevapId: oyuncular / teknik_direktorler /
+        // kulupler.id; eşleşmemişse null. Deger: gol, maç ya da ödül puanı; Mac: K4 ve K11'de oyuncunun maç sayısı.
+        public record KaynakSatiri(int Sira, string? CevapId, string KaynakIsim, double? Deger, int? Mac, string? Ipucu);
+
+        // top10_kaynak_listeleri'nin bir satırı (Adım 4). Kod: K1-K11, B2, B3. Durum: tamam ya da hatali.
+        public record KaynakListesi(string Kod, string Anahtar, string BaslikDegiskeni, string KaynakUrl, DateTime CekimTarihi,
+            string Durum, List<KaynakSatiri> Satirlar);
+
         // BilinirlikSirasi: oyuncu id -> bilinirlik sırası (1 en bilinen). Soru havuzu dışındaki oyuncular yoktur.
-        // Sezonlar ve GuncelDegerler sadece bankayı doldururken okunur (gece işinin canlı hesabı kullanmaz); null ise
-        // S ve P şablonları liste üretmez.
+        // Sezonlar, GuncelDegerler, KaynakListeleri ve Hocalar sadece bankayı doldururken okunur (gece işinin canlı hesabı
+        // kullanmaz); null ise S, P ve K / B2 / B3 şablonları liste üretmez (Hocalar null ise hoca ismi kaynaktan yazılır).
         public record Veri(
             List<Kulup> Kulupler,
             List<Transfer> Transferler,
@@ -104,7 +112,9 @@ namespace ScoutIQ.API.Oyunlar
             List<BallonDorSatiri> BallonDor,
             IReadOnlyDictionary<string, int> BilinirlikSirasi,
             List<SezonSatiri>? Sezonlar = null,
-            List<GuncelDeger>? GuncelDegerler = null);
+            List<GuncelDeger>? GuncelDegerler = null,
+            List<KaynakListesi>? KaynakListeleri = null,
+            IReadOnlyDictionary<string, string>? Hocalar = null);
 
         // Deger: ekranda gösterilen değer ("222 M€", "1055 puan")
         public record Satir(int Sira, string OyuncuId, string Deger);
@@ -193,15 +203,16 @@ namespace ScoutIQ.API.Oyunlar
 
         // Şablon + değişkenin konuları (kulüp, lig, ülke): aynı konu SonKonuGunu gün içinde tekrar sorulmaz. Anahtar '|' ile
         // bölünür: ilk parça kulüp / lig / ülke ("141|2005" -> kulup:141). S9'un iki konusu vardır ("GB1|Brazil" -> lig:GB1,
-        // ulke:Brazil). T5, B1, P1 ve eski T6/T7'nin konusu yoktur.
+        // ulke:Brazil). Kaynaklı listelerde K4, K7, K11 kulüp; K5, K6, K8 milli takım (anahtar İngilizce uyruk adıyla).
+        // T5, B1-B3, P1, K1-K3, K9, K10 ve eski T6/T7'nin konusu yoktur.
         public static IReadOnlyList<string> Konular(string sablon, string anahtar)
         {
             var parca = anahtar.Split('|');
             return sablon switch
             {
-                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" => new[] { $"kulup:{parca[0]}" },
+                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" or "K4" or "K7" or "K11" => new[] { $"kulup:{parca[0]}" },
                 "T3" or "T8" or "S1" or "S2" or "S8" or "P2" => new[] { $"lig:{parca[0]}" },
-                "T4" or "P4" => new[] { $"ulke:{parca[0]}" },
+                "T4" or "P4" or "K5" or "K6" or "K8" => new[] { $"ulke:{parca[0]}" },
                 "S9" when parca.Length == 2 => new[] { $"lig:{parca[0]}", $"ulke:{parca[1]}" },
                 _ => Array.Empty<string>(),
             };

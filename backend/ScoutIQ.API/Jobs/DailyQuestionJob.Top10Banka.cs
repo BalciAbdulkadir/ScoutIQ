@@ -284,6 +284,8 @@ namespace ScoutIQ.API.Jobs
             {
                 Sezonlar = await SezonIstatistikleriniOku(Top10Ureticiler.SonBitenSezonYili(bugun), veri.Oyuncular),
                 GuncelDegerler = await GuncelDegerleriOku(bugun),
+                KaynakListeleri = await KaynakListeleriniOku(),
+                Hocalar = await HocaIsimleriniOku(),
             };
             var listeler = Top10Ureticiler.HepsiniUret(veri, bugun)
                 .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi)).ToList();
@@ -520,6 +522,46 @@ namespace ScoutIQ.API.Jobs
             catch (Exception ex)
             {
                 Console.WriteLine($"Uyarı: Güncel piyasa değerleri okunamadı, P şablonları bu doldurmada üretilmedi: {ex.Message}");
+                return null;
+            }
+        }
+
+        // ---------------- Kaynaklı listelerin verisi (Adım 5) ----------------
+
+        // top10_kaynak_listeleri'nin durumu tamam olan listeleri (050). Okunamazsa null: K, B2 ve B3 şablonları bu
+        // doldurmada liste üretmez, bankadaki listelerine dokunulmaz.
+        private async Task<List<Top10SoruSecici.KaynakListesi>?> KaynakListeleriniOku()
+        {
+            try
+            {
+                var listeler = (await HepsiniOku<Top10KaynakListesiKaydi>(
+                        "id, kod, anahtar, baslik_degiskeni, kaynak_url, cekim_tarihi, satirlar, durum", k => k.Id,
+                        s => s.Filter("durum", Operator.Equals, KaynakUretici.Tamam)))
+                    .Select(k => new Top10SoruSecici.KaynakListesi(k.Kod, k.Anahtar, k.BaslikDegiskeni, k.KaynakUrl,
+                        k.CekimTarihi, k.Durum, k.Satirlar.Select(s =>
+                            new Top10SoruSecici.KaynakSatiri(s.Sira, s.CevapId, s.KaynakIsim, s.Deger, s.Mac, s.Ipucu)).ToList()))
+                    .ToList();
+                Console.WriteLine($"Top 10: {listeler.Count} kaynaklı liste okundu (durumu tamam olanlar).");
+                return listeler;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Kaynaklı listeler okunamadı, K, B2 ve B3 şablonları bu doldurmada üretilmedi " +
+                                  $"(050_kaynakli_listeler.sql çalıştırıldı mı?): {ex.Message}");
+                return null;
+            }
+        }
+
+        // teknik_direktorler: id -> isim. Okunamazsa null: hoca listelerinde isim kaynaktaki haliyle yazılır.
+        private async Task<IReadOnlyDictionary<string, string>?> HocaIsimleriniOku()
+        {
+            try
+            {
+                return (await HepsiniOku<TeknikDirektorIsmi>("id, isim", h => h.Id)).ToDictionary(h => h.Id, h => h.Isim);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Teknik direktör isimleri okunamadı, hoca listelerinde kaynaktaki isim yazıldı: {ex.Message}");
                 return null;
             }
         }

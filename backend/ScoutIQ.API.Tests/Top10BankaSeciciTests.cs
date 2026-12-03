@@ -244,7 +244,8 @@ public class Top10UreticilerTests
         Assert.All(Top10Ureticiler.Ulkeler, u => Assert.True(Top10SoruSecici.UlkeSifatlari.ContainsKey(u), u));
         Assert.Contains("Morocco", Top10Ureticiler.Ulkeler);
         Assert.Contains("Colombia", Top10Ureticiler.Ulkeler);
-        Assert.Equal(new[] { "T1", "T2", "T3", "T4", "T5", "T8", "B1", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "P1", "P2", "P3", "P4" },
+        Assert.Equal(new[] { "T1", "T2", "T3", "T4", "T5", "T8", "B1", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "P1", "P2", "P3", "P4",
+                "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "B2", "B3" },
             Top10Ureticiler.Hepsi.Select(u => u.Sablon));
     }
 

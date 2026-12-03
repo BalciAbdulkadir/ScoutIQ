@@ -18,7 +18,7 @@ namespace ScoutIQ.API.Oyunlar
     //      alt başlığa yazılır. O da eşitse liste reddedilir. İlk 10 içindeki eşitlik sorun değildir.
     //   3. Tanınırlık (oyuncu cevaplı sıralama listeleri): Top10Taninirlik ile aynı kontrol. Geçmeyen liste red;
     //      OnayliUnlu (8) ve üstü ünlü onayli, altı aday. Şablon ayarı sınırı değiştirebilir (K4-K6, K11, B2, B3: 5 ünlü,
-    //      hep aday).
+    //      hep aday). İlk 10'da cevabı veritabanıyla eşleşmemiş (CevapId boş) satır varsa liste red.
     //   4. Son 10 türü: en az 6 farklı cevap (kulüp cevabında 5).
     public static class Top10Banka
     {
@@ -67,6 +67,7 @@ namespace ScoutIQ.API.Oyunlar
         public const string AzMactaUstte = "Eşitlikte daha az maçta atan üstte";
         public const string CokDakikaUstte = "Eşitlikte daha çok dakika oynayan üstte";
         public const string GencUstte = "Eşitlikte genç olan üstte";
+        public const string AzMacaCikanUstte = "Eşitlikte daha az maça çıkan üstte";
 
         // Bütün şablonların ayarları. Üreticisi henüz olmayan şablonların ayarı da burada durur (Adım 4-5).
         public static readonly IReadOnlyDictionary<string, SablonAyari> Sablonlar = new[]
@@ -95,10 +96,21 @@ namespace ScoutIQ.API.Oyunlar
             new SablonAyari("P2", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
             new SablonAyari("P3", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
             new SablonAyari("P4", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
-            new SablonAyari("K4", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMactaUstte),
-            new SablonAyari("K5", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMactaUstte),
+            // Kaynaklı listeler (Adım 5, Top10KaynakUreticileri): top10_kaynak_listeleri'nden. K1-K3 standart kural;
+            // kulüp ve milli takım tarihi listeleri (K4-K6, K11) en az 5 ünlü, bilinen sınırı yok, hep aday (3 Aralık 2026
+            // kararı). K5 ve K6'da eşitlik ölçütü yok. K7-K10 hoca ve kulüp cevaplı son 10 listeleri, YeniTurlerAcik'a kadar
+            // seçilmez.
+            new SablonAyari("K1", EksenKaynak, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("K2", EksenKaynak, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("K3", EksenKaynak, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("K4", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMacaCikanUstte),
+            new SablonAyari("K5", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, null),
             new SablonAyari("K6", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, null),
-            new SablonAyari("K11", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMactaUstte),
+            new SablonAyari("K11", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMacaCikanUstte),
+            new SablonAyari("K7", EksenKaynak, Son10, CevapHoca, 0, false, true, false, null),
+            new SablonAyari("K8", EksenKaynak, Son10, CevapHoca, 0, false, true, false, null),
+            new SablonAyari("K9", EksenKaynak, Son10, CevapKulup, 0, false, true, false, null),
+            new SablonAyari("K10", EksenKaynak, Son10, CevapKulup, 0, false, true, false, null),
             // Elle eklenen listeler: sırayı ve değeri celal verir, tanınırlık şartı yok, hep aday
             new SablonAyari(ElleSablon, EksenKaynak, Sirala, CevapOyuncu, 0, false, true, true, null),
         }.ToDictionary(a => a.Kod);
@@ -166,6 +178,10 @@ namespace ScoutIQ.API.Oyunlar
 
             // 1. Tam 10 satır
             if (ilk10.Count < ListeBoyu) return Sonuc(Red, $"{ilk10.Count} satır (10 gerekir)");
+
+            // Cevabı eşleşmemiş satır oynanamaz (kaynaklı listelerde 11. satır eşleşmemiş olabilir; eşitlikte öne geçerse)
+            var eslesmeyen = ilk10.Where(k => k.CevapId == null).Select(k => k.Isim).ToList();
+            if (eslesmeyen.Count > 0) return Sonuc(Red, "cevabı eşleşmeyen satır: " + string.Join(", ", eslesmeyen));
 
             if (listeTuru == Sirala)
             {
