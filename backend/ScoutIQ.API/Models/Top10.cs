@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
@@ -227,6 +228,77 @@ namespace ScoutIQ.API.Models
 
         [Column("dakika")]
         public int Dakika { get; set; }
+    }
+
+    // Wikipedia kaynaklı bir Top 10 listesi (050_kaynakli_listeler.sql, Adım 4). Uygulamaya kapalıdır; gece işi sadece
+    // okur (bankayı doldururken, Adım 5).
+    [Table("top10_kaynak_listeleri")]
+    public class Top10KaynakListesiKaydi : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        public string Id { get; set; } = string.Empty;
+
+        // K1 … K11, B2, B3
+        [Column("kod")]
+        public string Kod { get; set; } = string.Empty;
+
+        [Column("anahtar")]
+        public string Anahtar { get; set; } = string.Empty;
+
+        [Column("baslik_degiskeni")]
+        public string BaslikDegiskeni { get; set; } = string.Empty;
+
+        [Column("kaynak_url")]
+        public string KaynakUrl { get; set; } = string.Empty;
+
+        [Column("cekim_tarihi")]
+        public DateTime CekimTarihi { get; set; }
+
+        [Column("satirlar")]
+        public List<Top10KaynakSatiri> Satirlar { get; set; } = new();
+
+        // tamam ya da hatali
+        [Column("durum")]
+        public string Durum { get; set; } = string.Empty;
+    }
+
+    // top10_kaynak_listeleri.satirlar jsonb'sinin bir elemanı (kaynakli_listeler.py kayda_yaz)
+    public class Top10KaynakSatiri
+    {
+        [JsonPropertyName("sira")]
+        public int Sira { get; set; }
+
+        [JsonPropertyName("cevap_tipi")]
+        public string? CevapTipi { get; set; }
+
+        [JsonPropertyName("cevap_id")]
+        public string? CevapId { get; set; }
+
+        [JsonPropertyName("kaynak_isim")]
+        public string KaynakIsim { get; set; } = string.Empty;
+
+        // Gol, maç ya da ödül puanı; hoca ve kulüp listelerinde null
+        [JsonPropertyName("deger")]
+        public double? Deger { get; set; }
+
+        // K4 ve K11: oyuncunun maç sayısı (eşitlikte az maç üstte)
+        [JsonPropertyName("mac")]
+        public int? Mac { get; set; }
+
+        // K7-K10: "2021–2024", "2024/25 · finalist"
+        [JsonPropertyName("ipucu")]
+        public string? Ipucu { get; set; }
+    }
+
+    // Teknik direktörün ismi (026, 050). Sadece okunur: kaynaklı hoca listelerinin satır isimleri.
+    [Table("teknik_direktorler")]
+    public class TeknikDirektorIsmi : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        public string Id { get; set; } = string.Empty;
+
+        [Column("isim")]
+        public string Isim { get; set; } = string.Empty;
     }
 
     // Oyuncunun güncel kulübü, güncel piyasa değeri ve doğum tarihi (015, 032, 049). Top 10'un "şu an" listeleri için
