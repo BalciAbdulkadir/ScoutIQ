@@ -447,24 +447,36 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
   }
 }
 
-// Kulüp ya da milli takım başlığı: logo ve altında isim
+// Başlık: logo (yoksa türün simgesi), altında isim ve varsa küçük açıklama
 class _Baslik extends StatelessWidget {
   final IzgaraBasligi baslik;
   final double logoBoyutu;
 
   const _Baslik({required this.baslik, required this.logoBoyutu});
 
+  // Logosu olmayan başlıkta türün simgesi
+  static IconData yedekIkon(IzgaraBaslikTipi tip) => switch (tip) {
+        IzgaraBaslikTipi.kulup => Icons.shield_outlined,
+        IzgaraBaslikTipi.milli => Icons.flag_rounded,
+        IzgaraBaslikTipi.lig => Icons.sports_soccer_rounded,
+        IzgaraBaslikTipi.kita => Icons.public_rounded,
+        IzgaraBaslikTipi.basari => Icons.emoji_events_rounded,
+        IzgaraBaslikTipi.transfer => Icons.euro_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final aciklama = baslik.aciklama;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         KulupLogosu(
           logoUrl: baslik.logoUrl,
-          boyut: logoBoyutu,
-          yedekIkon: baslik.milli ? Icons.flag_rounded : Icons.shield_outlined,
+          // Açıklama varsa logo küçülür ki üç satır yazı başlığa sığsın
+          boyut: aciklama == null ? logoBoyutu : logoBoyutu * 0.75,
+          yedekIkon: yedekIkon(baslik.tip),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: aciklama == null ? 6 : 4),
         Text(
           baslik.isim,
           textAlign: TextAlign.center,
@@ -472,6 +484,14 @@ class _Baslik extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: Yazi.baslik(12, kalinlik: FontWeight.w700, renk: Renkler.metinIkincil).copyWith(height: 1.1),
         ),
+        if (aciklama != null)
+          Text(
+            aciklama,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Yazi.etiket(boyut: 9.5),
+          ),
       ],
     );
   }
