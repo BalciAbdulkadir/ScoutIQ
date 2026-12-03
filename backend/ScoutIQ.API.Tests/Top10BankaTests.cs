@@ -359,3 +359,94 @@ public class Top10BankaKaydiSerilestirmeTests
         Assert.Equal(812.5, geri.Kolaylik);
     }
 }
+
+public class Top10BankaYazimTests
+{
+    private static readonly DateTime Simdi = new(2026, 12, 3, 15, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Bugun = Simdi.Date;
+
+    private static Liste YeniListe(string anahtar, string ozet, string durum = Aday, string? alt = "alt") =>
+        new("T1", anahtar, EksenTransfer, Sirala, CevapOyuncu, "Başlık", alt,
+            new List<Satir> { new(1, "o1", "X", "Spain", "1 M€", null) }, ozet, 7, 300, durum, "7 ünlü", KaynakVeri, null, null);
+
+    private static ScoutIQ.API.Models.Top10BankaKaydi Bankada(string anahtar, string ozet, DateTime? yayin = null) => new()
+    {
+        Id = $"id-{anahtar}", Sablon = "T1", Anahtar = anahtar, Eksen = EksenTransfer, Baslik = "Başlık", AltBaslik = "alt",
+        IcerikOzeti = ozet, Durum = Onayli, DurumNedeni = "elle onay", ElleKarar = true, SonYayinTarihi = yayin,
+    };
+
+    private static (List<ScoutIQ.API.Models.Top10BankaKaydi> Yazilacak, int Isaretlenen) Calistir(
+        IEnumerable<Liste> yeniler, List<ScoutIQ.API.Models.Top10BankaKaydi> mevcut, Dictionary<(string, string), DateTime>? yayinlar = null)
+    {
+        yayinlar ??= new Dictionary<(string, string), DateTime>();
+        var kararlar = Birlestir(yeniler, mevcut.Select(m => new Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi)),
+            Bugun, yayinlar);
+        int no = 0;
+        return Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, Simdi, () => $"yeni-{++no}");
+    }
+
+    [Fact]
+    public void IcerikDegisince_ElleKararSilinir_DurumYenidenHesaplanir()
+    {
+        var (yazilacak, _) = Calistir(new[] { YeniListe("141", "yeni", durum: Aday) }, new() { Bankada("141", "eski") });
+
+        var k = yazilacak.Single();
+        Assert.Equal("id-141", k.Id);
+        Assert.False(k.ElleKarar);
+        Assert.Equal(Aday, k.Durum);
+        Assert.Equal("7 ünlü", k.DurumNedeni);
+        Assert.Equal("yeni", k.IcerikOzeti);
+        Assert.Equal(Simdi, k.UretimTarihi);
+    }
+
+    [Fact]
+    public void SadeceBaslikDegisince_ElleKararVeDurumKorunur()
+    {
+        var (yazilacak, _) = Calistir(new[] { YeniListe("141", "ayni", alt: "Aralık 2026 itibarıyla") }, new() { Bankada("141", "ayni") });
+
+        var k = yazilacak.Single();
+        Assert.True(k.ElleKarar);
+        Assert.Equal(Onayli, k.Durum);
+        Assert.Equal("Aralık 2026 itibarıyla", k.AltBaslik);
+    }
+
+    [Fact]
+    public void IcerikAyniysa_Yazilmaz_GecmistekiYayinVarsaSadeceTarihIsaretlenir()
+    {
+        var mevcut = new List<ScoutIQ.API.Models.Top10BankaKaydi> { Bankada("141", "ayni"), Bankada("36", "ayni"), Bankada("ELLE", "x") };
+        mevcut[2].Sablon = ElleSablon;
+        var yayinlar = new Dictionary<(string, string), DateTime>
+        {
+            [("T1", "36")] = Bugun.AddDays(-20),
+            [(ElleSablon, "ELLE")] = Bugun.AddDays(-5),
+        };
+
+        var (yazilacak, isaretlenen) = Calistir(new[] { YeniListe("141", "ayni"), YeniListe("36", "ayni") }, mevcut, yayinlar);
+
+        Assert.Equal(2, isaretlenen);
+        Assert.Equal(new[] { "id-36", "id-ELLE" }, yazilacak.Select(y => y.Id).OrderBy(x => x));
+        Assert.All(yazilacak, y => Assert.True(y.ElleKarar));
+        Assert.Equal(Bugun.AddDays(-20), yazilacak.Single(y => y.Id == "id-36").SonYayinTarihi);
+    }
+
+    [Fact]
+    public void YeniListe_YeniKimlikle_GecmisYayinIsaretli()
+    {
+        var yayinlar = new Dictionary<(string, string), DateTime> { [("T1", "141")] = Bugun.AddDays(-3) };
+
+        var (yazilacak, _) = Calistir(new[] { YeniListe("141", "x") }, new(), yayinlar);
+
+        var k = yazilacak.Single();
+        Assert.Equal("yeni-1", k.Id);
+        Assert.False(k.ElleKarar);
+        Assert.Equal(Bugun.AddDays(-3), k.SonYayinTarihi);
+    }
+
+    [Fact]
+    public void YayinlanmisListeKorunur_IcerikDegisseDeYazilmaz()
+    {
+        var (yazilacak, _) = Calistir(new[] { YeniListe("141", "yeni") }, new() { Bankada("141", "eski", yayin: Bugun.AddDays(-30)) });
+
+        Assert.Empty(yazilacak);
+    }
+}

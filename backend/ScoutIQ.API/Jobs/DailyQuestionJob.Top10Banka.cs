@@ -278,42 +278,8 @@ namespace ScoutIQ.API.Jobs
             var kararlar = Top10Banka.Birlestir(listeler, mevcut.Select(m =>
                 new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi)), bugun, yayinlar);
 
-            DateTime? Yayin(string sablon, string anahtar, DateTime? kayitli) =>
-                Top10Banka.EnGec(kayitli, yayinlar.TryGetValue((sablon, anahtar), out var g) ? g : null);
-
-            var mevcutSozluk = mevcut.ToDictionary(m => m.Id);
-            var yazilacak = new List<Top10BankaKaydi>();
-            foreach (var k in kararlar)
-            {
-                var m = k.Mevcut == null ? null : mevcutSozluk[k.Mevcut.Id];
-                switch (k.Islem)
-                {
-                    case Top10Banka.Islem.Ekle:
-                        yazilacak.Add(BankaKaydi(k.Liste, Guid.NewGuid().ToString(), simdi, Yayin(k.Liste.Sablon, k.Liste.Anahtar, null)));
-                        break;
-                    case Top10Banka.Islem.Guncelle:
-                        yazilacak.Add(BankaKaydi(k.Liste, m!.Id, simdi, Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi)));
-                        break;
-                    case Top10Banka.Islem.BaslikGuncelle:
-                        m!.Baslik = k.Liste.Baslik;
-                        m.AltBaslik = k.Liste.AltBaslik;
-                        m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
-                        yazilacak.Add(m);
-                        break;
-                }
-            }
-
-            // Dokunulmayan satırlarda (üreticisi olmayan elle listeler dahil) sadece geçmişten gelen yayın tarihi işaretlenir
-            var yazilanIdler = yazilacak.Select(y => y.Id).ToHashSet();
-            int yayinIsaretlenen = 0;
-            foreach (var m in mevcut.Where(m => !yazilanIdler.Contains(m.Id)))
-            {
-                var yayin = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
-                if (yayin == m.SonYayinTarihi) continue;
-                m.SonYayinTarihi = yayin;
-                yazilacak.Add(m);
-                yayinIsaretlenen++;
-            }
+            var (yazilacak, yayinIsaretlenen) = Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, simdi,
+                () => Guid.NewGuid().ToString());
 
             for (int i = 0; i < yazilacak.Count; i += YazmaParcasi)
                 await _supabaseClient.From<Top10BankaKaydi>().Upsert(yazilacak.Skip(i).Take(YazmaParcasi).ToList());
@@ -338,30 +304,6 @@ namespace ScoutIQ.API.Jobs
                 .Select(g => $"{g.Key} {g.Count(l => l.Durum == Top10Banka.Onayli)}/{g.Count(l => l.Durum == Top10Banka.Aday)}/{g.Count(l => l.Durum == Top10Banka.Red)}")));
             Console.WriteLine("Ayrıntı ve aday CSV'si için: --top10-banka-rapor");
         }
-
-        private static Top10BankaKaydi BankaKaydi(Top10Banka.Liste l, string id, DateTime uretim, DateTime? sonYayin) => new()
-        {
-            Id = id,
-            Sablon = l.Sablon,
-            Anahtar = l.Anahtar,
-            Eksen = l.Eksen,
-            ListeTuru = l.ListeTuru,
-            CevapTipi = l.CevapTipi,
-            Baslik = l.Baslik,
-            AltBaslik = l.AltBaslik,
-            Satirlar = l.Satirlar,
-            IcerikOzeti = l.IcerikOzeti,
-            UnluSayisi = l.UnluSayisi,
-            Kolaylik = l.Kolaylik == null ? null : Math.Round(l.Kolaylik.Value, 1),
-            Durum = l.Durum,
-            DurumNedeni = l.DurumNedeni,
-            ElleKarar = false,
-            Kaynak = l.Kaynak,
-            KaynakUrl = l.KaynakUrl,
-            UretimTarihi = uretim,
-            GecerlilikBitis = l.GecerlilikBitis,
-            SonYayinTarihi = sonYayin,
-        };
 
         // ---------------- --top10-banka-rapor ----------------
 
@@ -472,7 +414,7 @@ namespace ScoutIQ.API.Jobs
                     continue;
                 }
 
-                await _supabaseClient.From<Top10BankaKaydi>().Upsert(BankaKaydi(liste, onceki?.Id ?? Guid.NewGuid().ToString(), simdi, onceki?.SonYayinTarihi));
+                await _supabaseClient.From<Top10BankaKaydi>().Upsert(Top10BankaYazim.Kayit(liste, onceki?.Id ?? Guid.NewGuid().ToString(), simdi, onceki?.SonYayinTarihi));
                 eklenen++;
                 Console.WriteLine($"Eklendi: '{liste.Baslik}' ({liste.Durum}, {liste.UnluSayisi} ünlü)" + (onceki != null ? ", eski içeriğin üzerine yazıldı." : "."));
             }
