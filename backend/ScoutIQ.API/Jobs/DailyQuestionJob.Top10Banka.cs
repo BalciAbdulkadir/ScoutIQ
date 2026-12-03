@@ -238,6 +238,15 @@ namespace ScoutIQ.API.Jobs
             return new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).SecilebilirSayisi(sonraki, banka.Select(BankaAdayi), gecmis);
         }
 
+        // 20.00 çalışmasında: guncel_degerler.py'nin en son çektiği profilin zamanı (hiç yoksa null)
+        public async Task<DateTime?> SonProfilCekimi()
+        {
+            var son = (await _supabaseClient.From<OyuncuGuncelDeger>().Select("id, profil_cekim_tarihi")
+                .Filter("profil_cekim_tarihi", Operator.GreaterThan, "2000-01-01")
+                .Order("profil_cekim_tarihi", Ordering.Descending).Limit(1).Get()).Models.FirstOrDefault();
+            return son?.ProfilCekimTarihi;
+        }
+
         // 18.00 çalışmasında: en son doldurma Top10BankaYenilemeGunu günden eskiyse (ya da hiç yoksa) banka doldurulur
         public async Task Top10BankasiniTazeleGerekirse(DateTime utcSimdi)
         {
@@ -259,7 +268,8 @@ namespace ScoutIQ.API.Jobs
 
         // Bütün üreticileri çalıştırıp bankaya yazar (Top10Banka.Birlestir):
         //   - Bankada olmayan liste eklenir; içerik özeti aynıysa dokunulmaz (sadece başlık değiştiyse başlık yazılır).
-        //   - İçerik değiştiyse ve son 365 günde yayınlanmadıysa yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir.
+        //   - Oyuncular ya da sıraları değiştiyse ve son 365 günde yayınlanmadıysa yeni içerik yazılır, durum yeniden
+        //     hesaplanır, elle karar silinir. Sadece değerler değiştiyse yeni içerik yazılır, elle karar korunur.
         //   - Son 365 günde yayınlanmış satıra dokunulmaz.
         //   - Reddedilen listeler de red ve nedeniyle yazılır.
         //   - Geçmiş Top 10'lar (top10_sorulari) aynı şablon ve anahtarla bankada varsa son_yayin_tarihi işaretlenir.
@@ -282,7 +292,8 @@ namespace ScoutIQ.API.Jobs
             var yayinlar = (await Top10GecmisiniOku(new DateTime(2000, 1, 1)))
                 .GroupBy(g => (g.Sablon, g.Anahtar)).ToDictionary(g => g.Key, g => g.Max(x => x.Tarih.Date));
             var kararlar = Top10Banka.Birlestir(listeler, mevcut.Select(m =>
-                new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi)), bugun, yayinlar);
+                new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi,
+                    Top10Banka.SiraOzeti(m.Satirlar))), bugun, yayinlar);
 
             var (yazilacak, yayinIsaretlenen) = Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, simdi,
                 () => Guid.NewGuid().ToString());
@@ -295,14 +306,16 @@ namespace ScoutIQ.API.Jobs
             {
                 Zaman = simdi,
                 Eklenen = Say(Top10Banka.Islem.Ekle),
-                Guncellenen = Say(Top10Banka.Islem.Guncelle),
+                // Sadece değeri değişenler de güncellenen sayılır (tabloda ayrı kolon yok)
+                Guncellenen = Say(Top10Banka.Islem.Guncelle) + Say(Top10Banka.Islem.DegerGuncelle),
                 BaslikGuncellenen = Say(Top10Banka.Islem.BaslikGuncelle),
                 Degismeyen = Say(Top10Banka.Islem.Degismedi),
                 Korunan = Say(Top10Banka.Islem.Korunan),
             });
 
             Console.WriteLine($"\nTop 10 bankası dolduruldu ({bugun:yyyy-MM-dd}): {listeler.Count} liste üretildi. " +
-                              $"Eklenen {Say(Top10Banka.Islem.Ekle)}, içeriği değişen {Say(Top10Banka.Islem.Guncelle)}, " +
+                              $"Eklenen {Say(Top10Banka.Islem.Ekle)}, oyuncuları ya da sırası değişen {Say(Top10Banka.Islem.Guncelle)}, " +
+                              $"sadece değerleri değişen (elle karar korundu) {Say(Top10Banka.Islem.DegerGuncelle)}, " +
                               $"sadece başlığı değişen {Say(Top10Banka.Islem.BaslikGuncelle)}, değişmeyen {Say(Top10Banka.Islem.Degismedi)}, " +
                               $"son {Top10Banka.TekrarGunu} günde yayınlandığı için korunan {Say(Top10Banka.Islem.Korunan)}; " +
                               $"geçmişten yayın tarihi işaretlenen {yayinIsaretlenen}.");

@@ -45,6 +45,15 @@ public class UretimCalismasiTests
             Sira.Add("say");
             return BankaHatasi == null ? Task.FromResult(Secilebilir) : Task.FromException<int>(BankaHatasi);
         }
+
+        // Güncel piyasa değerleri: varsayılan taze (testlerin tarihinden sonra)
+        public DateTime? SonCekim { get; set; } = new DateTime(2099, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        public Task<DateTime?> SonProfilCekimi()
+        {
+            Sira.Add("cekim");
+            return Task.FromResult(SonCekim);
+        }
     }
 
     // ---------------- Hedef tarih ----------------
@@ -290,7 +299,7 @@ public class UretimCalismasiTests
     {
         var az = new SahteUretici { Secilebilir = 13 };
         Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), az));
-        Assert.Equal(new[] { "say" }, az.Sira);
+        Assert.Equal(new[] { "say", "cekim" }, az.Sira);
         Assert.Single(az.UretilenTarihler);
 
         var yeter = new SahteUretici { Secilebilir = 14 };
@@ -324,5 +333,47 @@ public class UretimCalismasiTests
 
         Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 3, 17), uretici));
         Assert.Empty(uretici.Sira);
+    }
+
+    // ---------------- Güncel piyasa değerleri (35 gün) ----------------
+
+    [Theory]
+    [InlineData(35, false)]
+    [InlineData(36, true)]
+    public void GuncelDegerlerEski_35GunuGecince(int gun, bool eski) =>
+        Assert.Equal(eski, GuncelDegerlerEski(Utc(2026, 12, 3, 17).AddDays(-gun), Utc(2026, 12, 3, 17)));
+
+    [Fact]
+    public async Task SonCalisma_GuncelDegerler35GundenEski_Basarisiz_OyunlarYineYazilir()
+    {
+        var uretici = new SahteUretici { SonCekim = Utc(2026, 10, 1, 3) };
+
+        int kod = await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 17), uretici);
+
+        Assert.Equal(BasarisizCikis, kod);
+        Assert.Single(uretici.UretilenTarihler);
+        Assert.Contains("cekim", uretici.Sira);
+    }
+
+    [Fact]
+    public async Task SonCalisma_HicCekilmemis_Basarisiz_IlkCalismaBakmaz()
+    {
+        var uretici = new SahteUretici { SonCekim = null };
+
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 17), uretici));
+
+        var ilk = new SahteUretici { SonCekim = null };
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 15), ilk));
+        Assert.DoesNotContain("cekim", ilk.Sira);
+    }
+
+    [Fact]
+    public async Task SonCalisma_BankaAzVeDegerlerEski_IkisiDeBakilir()
+    {
+        var uretici = new SahteUretici { Secilebilir = 3, SonCekim = Utc(2026, 9, 1, 0) };
+
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 17), uretici));
+        Assert.Contains("say", uretici.Sira);
+        Assert.Contains("cekim", uretici.Sira);
     }
 }

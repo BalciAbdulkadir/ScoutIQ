@@ -5,7 +5,10 @@ Top 10'un "şu an en değerli" listeleri bu veriden kurulur. Oyuncu başına tek
 Kimler: guncel_piyasa_degeri en az 5 milyon € olanlar ya da kademesi 'unlu' olanlar (yaklaşık 3-4 bin oyuncu).
 Yazılanlar: guncel_kulup_tm_id (emekli ve kulüpsüz oyuncuda boş), guncel_piyasa_degeri, profil_cekim_tarihi.
 
-AYDA BİR ÇALIŞTIRILMALIDIR: gece işi "şu an" listelerini sadece profil_cekim_tarihi son 35 gün içindeyse üretir.
+AYDA BİR ÇALIŞIR: Top 10 bankası "şu an" listelerini sadece profil_cekim_tarihi son 35 gün içindeyse üretir.
+Her ayın 1'inde Cloud Run'daki zamanlanmış işle kendiliğinden çalışır (aylik_guncel_degerler.py, kurulum: CLOUD_RUN.md).
+En son çekim 35 günden eskiyse backend'in 20.00 çalışması başarısız biter ve uyarı e-postası gelir.
+Hatalı oyuncu oranı HATA_SINIRI'nı geçerse script 1 koduyla biter (Cloud Run'da başarısız çalışma, uyarı e-postası).
 
 Kullanım:
     python guncel_degerler.py          # son 7 günde çekilmemiş oyuncular (yarıda kesilirse kaldığı yerden)
@@ -26,6 +29,7 @@ VARSAYILAN_IS_SAYISI = 4
 MIN_DEGER = 5_000_000
 ATLAMA_GUN = 7  # Bu kadar gün içinde çekilmiş oyuncu, --hepsi verilmedikçe atlanır
 SONRAKI_CALISTIRMA_GUN = 30
+HATA_SINIRI = 0.10  # Profili alınamayan ya da yazılamayan oyuncu oranı bunu geçerse çıkış kodu 1
 
 # Profilde güncel kulüp yerine gelen sözde kulüpler: emekli (Retired) ve kulüpsüz (Without Club)
 KULUP_DEGIL = {"123", "515"}
@@ -135,3 +139,6 @@ if __name__ == "__main__":
     else:
         print("\nİşlem hatasız tamamlandı.")
     print(f"Bir sonraki çalıştırma: {sonraki} (ayda bir; 35 günü geçerse 'şu an' listeleri üretilmez).")
+    if toplam and hata_sayisi / toplam > HATA_SINIRI:
+        print(f"HATA: oyuncuların %{hata_sayisi / toplam * 100:.0f}'inde hata (sınır %{HATA_SINIRI * 100:.0f}).")
+        exit(1)

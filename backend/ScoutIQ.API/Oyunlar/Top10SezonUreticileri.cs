@@ -97,10 +97,6 @@ namespace ScoutIQ.API.Oyunlar
             return kesme > 0 ? iyelik[..kesme] : iyelik;
         }
 
-        // 180000000 -> "€180 mn", 12500000 -> "€12,5 mn"
-        public static string PiyasaDegeri(long euro) =>
-            $"€{(euro / 1_000_000m).ToString("0.#", CultureInfo.GetCultureInfo("tr-TR"))} mn";
-
         public static string Ay(DateTime tarih) => tarih.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("tr-TR"));
     }
 
@@ -352,7 +348,7 @@ namespace ScoutIQ.API.Oyunlar
                     var o = veri.Oyuncular[g.OyuncuId];
                     // Genç olan üstte: doğum günü büyük olanın ikincil değeri küçük
                     double? ikincil = g.DogumTarihi is DateTime d ? -(d.Date - GunSifiri).TotalDays : null;
-                    return new Kayit(g.OyuncuId, o.Isim, o.Uyruk, g.Deger!.Value, ikincil, Top10SezonMetinleri.PiyasaDegeri(g.Deger.Value));
+                    return new Kayit(g.OyuncuId, o.Isim, o.Uyruk, g.Deger!.Value, ikincil, Top10SoruSecici.Milyon(g.Deger.Value));
                 }).ToList(), GecerlilikBitis: bitis);
 
             switch (Sablon)

@@ -444,7 +444,7 @@ public class Top10SezonUreticileriTests
         Assert.Equal(Bugun.AddDays(30), p1.GecerlilikBitis);
         Assert.Equal("Şu an dünyanın en değerli 10 oyuncusu", p1.Baslik);
         Assert.Equal($"Transfermarkt piyasa değeri · Aralık 2026 · {GencUstte}", p1.AltBaslik);
-        Assert.Equal("€50 mn", p1.Kayitlar[0].DegerMetni);
+        Assert.Equal("50 M€", p1.Kayitlar[0].DegerMetni);
     }
 
     [Fact]
@@ -461,7 +461,7 @@ public class Top10SezonUreticileriTests
 
         Assert.Equal(yamal, liste.Satirlar[0].CevapId);
         Assert.Equal(haaland, liste.Satirlar[1].CevapId);
-        Assert.Equal("€220 mn", liste.Satirlar[0].Deger);
+        Assert.Equal("220 M€", liste.Satirlar[0].Deger);
     }
 
     [Fact]
@@ -538,7 +538,7 @@ public class Top10SezonUreticileriTests
     {
         var simdi = new DateTime(2026, 12, 3, 15, 0, 0, DateTimeKind.Utc);
         var yeni = new Liste("P1", "dunya", EksenDeger, Sirala, CevapOyuncu, "Başlık", "alt",
-            new List<Satir> { new(1, "o1", "X", "Spain", "€1 mn", null) }, "ozet", 10, 100, Onayli, null, KaynakVeri, null,
+            new List<Satir> { new(1, "o1", "X", "Spain", "1 M€", null) }, "ozet", 10, 100, Onayli, null, KaynakVeri, null,
             Bugun.AddDays(30));
         var mevcut = new Top10BankaKaydi
         {
@@ -559,5 +559,90 @@ public class Top10SezonUreticileriTests
         var (ikinci, _) = Top10BankaYazim.Yazilacaklar(kararlar, new[] { mevcut }, new Dictionary<(string, string), DateTime>(),
             simdi, () => "yeni");
         Assert.Empty(ikinci);
+    }
+
+    // ---------------- Banka yazımı: sadece değerler değişince elle onay kalır ----------------
+
+    private static List<Satir> Satirlar(string[] idler, int deger) =>
+        idler.Select((id, i) => new Satir(i + 1, id, $"İsim {id}", "Spain", $"{deger - i} M€", null)).ToList();
+
+    private static Liste PListesi(List<Satir> satirlar, string durum = Onayli) =>
+        new("P3", "141", EksenDeger, Sirala, CevapOyuncu, "Başlık", "alt", satirlar, IcerikOzeti(satirlar), 7, 100, durum,
+            durum == Red ? "10. ile 11. eşit" : "7 ünlü (kendiliğinden onay için 8)", KaynakVeri, null, Bugun.AddDays(30));
+
+    private static (Islem Islem, Top10BankaKaydi? Yazilan) Doldur(List<Satir> eski, Liste yeni, bool elleKarar = true,
+        bool siraOzetiVar = true)
+    {
+        var simdi = new DateTime(2026, 12, 3, 15, 0, 0, DateTimeKind.Utc);
+        var m = new Top10BankaKaydi
+        {
+            Id = "id-p3", Sablon = "P3", Anahtar = "141", Eksen = EksenDeger, Baslik = "Başlık", AltBaslik = "alt",
+            Satirlar = eski, IcerikOzeti = IcerikOzeti(eski), Durum = Onayli, DurumNedeni = "elle onay", ElleKarar = elleKarar,
+            GecerlilikBitis = Bugun.AddDays(-2),
+        };
+        var kararlar = Birlestir(new[] { yeni }, new[] { new Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik,
+            null, siraOzetiVar ? SiraOzeti(m.Satirlar) : null) }, Bugun);
+        var (yazilacak, _) = Top10BankaYazim.Yazilacaklar(kararlar, new[] { m }, new Dictionary<(string, string), DateTime>(),
+            simdi, () => "yeni");
+        return (kararlar.Single().Islem, yazilacak.SingleOrDefault());
+    }
+
+    private static readonly string[] On = Enumerable.Range(1, 10).Select(i => $"o{i:000}").ToArray();
+
+    [Fact]
+    public void Doldurma_SadeceDegerlerDegisti_ElleOnayKalir_YeniDegerlerYazilir()
+    {
+        var (islem, k) = Doldur(Satirlar(On, 100), PListesi(Satirlar(On, 90), durum: Top10Banka.Aday));
+
+        Assert.Equal(Islem.DegerGuncelle, islem);
+        Assert.Equal(Onayli, k!.Durum);
+        Assert.True(k.ElleKarar);
+        Assert.Equal("elle onay", k.DurumNedeni);
+        Assert.Equal("90 M€", k.Satirlar[0].Deger);
+        Assert.Equal(IcerikOzeti(Satirlar(On, 90)), k.IcerikOzeti);
+        Assert.Equal(Bugun.AddDays(30), k.GecerlilikBitis);
+    }
+
+    [Fact]
+    public void Doldurma_SadeceDegerlerDegisti_ElleKararYoksa_DurumYenidenHesaplanir()
+    {
+        var (_, k) = Doldur(Satirlar(On, 100), PListesi(Satirlar(On, 90), durum: Top10Banka.Aday), elleKarar: false);
+
+        Assert.Equal(Top10Banka.Aday, k!.Durum);
+        Assert.False(k.ElleKarar);
+    }
+
+    [Fact]
+    public void Doldurma_SiraDegisti_ElleOnaySilinir()
+    {
+        var yeniSira = On.Reverse().ToArray();
+        var (islem, k) = Doldur(Satirlar(On, 100), PListesi(Satirlar(yeniSira, 100), durum: Top10Banka.Aday));
+
+        Assert.Equal(Islem.Guncelle, islem);
+        Assert.False(k!.ElleKarar);
+        Assert.Equal(Top10Banka.Aday, k.Durum);
+    }
+
+    [Fact]
+    public void Doldurma_OyuncuDegisti_ElleOnaySilinir()
+    {
+        var yeni = On.Take(9).Append("o999").ToArray();
+        Assert.Equal(Islem.Guncelle, Doldur(Satirlar(On, 100), PListesi(Satirlar(yeni, 100))).Islem);
+    }
+
+    [Fact]
+    public void Doldurma_DegerDegistiAmaYeniHaliRed_ElleOnaySilinir()
+    {
+        var (islem, k) = Doldur(Satirlar(On, 100), PListesi(Satirlar(On, 90), durum: Red));
+
+        Assert.Equal(Islem.Guncelle, islem);
+        Assert.Equal(Red, k!.Durum);
+        Assert.False(k.ElleKarar);
+    }
+
+    [Fact]
+    public void Doldurma_SiraOzetiVerilmezse_Guncelle()
+    {
+        Assert.Equal(Islem.Guncelle, Doldur(Satirlar(On, 100), PListesi(Satirlar(On, 90)), siraOzetiVar: false).Islem);
     }
 }

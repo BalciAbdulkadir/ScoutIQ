@@ -211,16 +211,26 @@ namespace ScoutIQ.API.Oyunlar
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(metin)))[..32].ToLowerInvariant();
         }
 
+        // Satırların sıra özeti: sadece sıra ve cevap kimliği. Değerler değişip oyuncular ve sıraları aynı kalırsa
+        // aynıdır (elle onay korunur, 3 Aralık 2026 kararı).
+        public static string SiraOzeti(IEnumerable<Satir> satirlar)
+        {
+            var metin = string.Join("\n", satirlar.OrderBy(s => s.Sira).Select(s => $"{s.Sira}|{s.CevapId ?? s.Isim}"));
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(metin)))[..32].ToLowerInvariant();
+        }
+
         // ---------------- Doldurma: yeni listelerle bankadaki satırları birleştirme ----------------
 
-        // Bankada var olan satırın birleştirmede gereken alanları
+        // Bankada var olan satırın birleştirmede gereken alanları. SiraOzeti: bankadaki satırların SiraOzeti'si (null ise
+        // değer güncellemesi ayırt edilmez, içerik değişince Guncelle sayılır).
         public record Mevcut(string Id, string Sablon, string Anahtar, string IcerikOzeti, string Baslik, string? AltBaslik,
-            DateTime? SonYayin);
+            DateTime? SonYayin, string? SiraOzeti = null);
 
         public enum Islem
         {
             Ekle,            // bankada yok
-            Guncelle,        // içerik değişti: yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir
+            Guncelle,        // oyuncular ya da sıraları değişti: yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir
+            DegerGuncelle,   // oyuncular ve sıraları aynı, sadece değerler değişti: yeni içerik yazılır, elle karar korunur
             BaslikGuncelle,  // içerik aynı, sadece başlık / alt başlık değişti: durum ve elle karar korunur
             Degismedi,       // dokunulmaz
             Korunan,         // son TekrarGunu günde yayınlandı: dokunulmaz
@@ -247,7 +257,9 @@ namespace ScoutIQ.API.Oyunlar
                 if (yayin != null && (bugun.Date - yayin.Value.Date).TotalDays < TekrarGunu)
                     kararlar.Add(new Karar(Islem.Korunan, liste, m));
                 else if (m.IcerikOzeti != liste.IcerikOzeti)
-                    kararlar.Add(new Karar(Islem.Guncelle, liste, m));
+                    // Yeni hâli reddedilen liste (ör. 10. ile 11. eşitlendi) her zaman Guncelle: elle onay kalmaz
+                    kararlar.Add(new Karar(m.SiraOzeti != null && m.SiraOzeti == SiraOzeti(liste.Satirlar) && liste.Durum != Red
+                        ? Islem.DegerGuncelle : Islem.Guncelle, liste, m));
                 else if (m.Baslik != liste.Baslik || m.AltBaslik != liste.AltBaslik)
                     kararlar.Add(new Karar(Islem.BaslikGuncelle, liste, m));
                 else

@@ -8,6 +8,8 @@ namespace ScoutIQ.API.Oyunlar
     // Top 10 bankası doldurmasında Top10Banka.Birlestir kararlarını yazılacak satırlara çevirir (veritabanına dokunmaz):
     //   - Ekle: yeni satır, elle karar yok.
     //   - Guncelle: yeni içerik ve yeniden hesaplanan durum; elle karar silinir (içerik değiştiği için).
+    //   - DegerGuncelle: oyuncular ve sıraları aynı, değerler değişti: satırlar, başlık, ünlü sayısı ve geçerlilik sonu
+    //     yazılır; elle karar varsa durum ve elle karar korunur, yoksa durum yeniden hesaplanır.
     //   - BaslikGuncelle: sadece başlık ve alt başlık değişir; durum ve elle karar korunur.
     //   - Degismedi ve BaslikGuncelle'de geçerlilik sonu (P şablonlarında üretimden 30 gün) değiştiyse yenisi yazılır:
     //     içeriği aynı kalan "şu an" listesi süresi dolup bankadan düşmesin.
@@ -61,6 +63,23 @@ namespace ScoutIQ.API.Oyunlar
                         break;
                     case Top10Banka.Islem.Guncelle:
                         yazilacak.Add(Kayit(k.Liste, m!.Id, uretim, Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi)));
+                        break;
+                    case Top10Banka.Islem.DegerGuncelle:
+                        m!.Satirlar = k.Liste.Satirlar;
+                        m.IcerikOzeti = k.Liste.IcerikOzeti;
+                        m.Baslik = k.Liste.Baslik;
+                        m.AltBaslik = k.Liste.AltBaslik;
+                        m.UnluSayisi = k.Liste.UnluSayisi;
+                        m.Kolaylik = k.Liste.Kolaylik == null ? null : Math.Round(k.Liste.Kolaylik.Value, 1);
+                        m.GecerlilikBitis = k.Liste.GecerlilikBitis;
+                        m.UretimTarihi = uretim;
+                        if (!m.ElleKarar)
+                        {
+                            m.Durum = k.Liste.Durum;
+                            m.DurumNedeni = k.Liste.DurumNedeni;
+                        }
+                        m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
+                        yazilacak.Add(m);
                         break;
                     case Top10Banka.Islem.BaslikGuncelle:
                         m!.Baslik = k.Liste.Baslik;
