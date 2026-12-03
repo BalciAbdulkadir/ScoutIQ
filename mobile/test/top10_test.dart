@@ -22,6 +22,14 @@ final ornekSoru = {
   ],
 };
 
+// Değer ipucu olan soru (transfer bedeli): her satırda değer baştan görünür
+final degerliSoru = {
+  ...ornekSoru,
+  'satirlar': [
+    for (var i = 1; i <= 10; i++) {'sira': i, 'ulke': 'Spain', 'bayrak': null, 'deger': '${100 - i} M€'},
+  ],
+};
+
 const arda = OyuncuOneri(id: 'o-1', isim: 'Arda Güler');
 const mesut = OyuncuOneri(id: 'o-2', isim: 'Mesut Özil');
 
@@ -52,6 +60,11 @@ Top10Notifier notifier(ProviderContainer c) => c.read(top10Provider(const Top10A
 
 void main() {
   group('Soru', () {
+    test('değer ipucu varsa okunur, eski soru verisinde yoksa null', () {
+      expect(Top10Sorusu.oku(degerliSoru)!.satirlar.first.deger, '99 M€');
+      expect(Top10Sorusu.oku(ornekSoru)!.satirlar.every((s) => s.deger == null), isTrue);
+    });
+
     test('soru verisinden başlık, dönem ve 10 satır okunur', () {
       final soru = Top10Sorusu.oku(ornekSoru)!;
 
@@ -245,6 +258,20 @@ void main() {
         expect(find.text('$i'), findsOneWidget);
       }
       expect(find.text('0/10'), findsOneWidget);
+    });
+
+    testWidgets('değer ipucu bulunmamış satırlarda da görünür', (tester) async {
+      await ekraniAc(tester, (d) => d.oyun = {'id': 'top10-1', 'soru_verisi': degerliSoru});
+
+      expect(find.text('99 M€'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('90 M€'), 200);
+      expect(find.text('90 M€'), findsOneWidget);
+    });
+
+    testWidgets('değer ipucu olmayan soruda satırlarda sadece bayrak var', (tester) async {
+      await ekraniAc(tester);
+
+      expect(find.textContaining('M€'), findsNothing);
     });
 
     testWidgets('bitmiş oyunda bulunamayanlar da gösterilir', (tester) async {

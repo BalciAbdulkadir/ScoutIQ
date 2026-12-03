@@ -5,19 +5,22 @@ const top10Boyu = 10;
 // Can sayısı: listede olmayan oyuncuyu tahmin etmek bir can götürür, canlar bitince oyun biter (031_top10_can.sql)
 const top10Can = 3;
 
-// Listedeki bir satırın ipucu: oyuncunun uyruğunun bayrağı
+// Listedeki bir satırın ipucu: oyuncunun uyruğunun bayrağı ve değeri sayı olan sorularda (transfer bedeli gibi)
+// oyuncunun değeri. Ballon d'Or'da ve eski soru verisinde değer yoktur (1 Aralık 2026 kararı).
 class Top10Satiri {
   final int sira;
   final String? ulke; // Transfermarkt'taki İngilizce ülke adı
   final String? bayrakUrl;
+  final String? deger; // "75 M€"
 
-  const Top10Satiri({required this.sira, this.ulke, this.bayrakUrl});
+  const Top10Satiri({required this.sira, this.ulke, this.bayrakUrl, this.deger});
 
   factory Top10Satiri.fromJson(Map<String, dynamic> json) {
     return Top10Satiri(
       sira: (json['sira'] as num).toInt(),
       ulke: json['ulke'] as String?,
       bayrakUrl: json['bayrak'] as String?,
+      deger: json['deger'] as String?,
     );
   }
 }

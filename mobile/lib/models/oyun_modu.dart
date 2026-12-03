@@ -188,7 +188,7 @@ const List<OyunModu> oyunModlari = [
       ozet: 'Ekranda bir liste başlığı var, ör. "Galatasaray\'ın en pahalı 10 transferi". Listedeki 10 oyuncuyu bul.',
       kurallar: [
         'Oyuncunun adını yaz ve listeden seç. Sırayı bilmen gerekmez, bulduğun oyuncu kendi sırasına yerleşir.',
-        'Her satırda ipucu olarak oyuncunun uyruğunun bayrağı açık.',
+        'Her satırda oyuncunun uyruğu, bedel ya da maç sayısı gibi sorularda değeri de ipucu olarak görünür.',
         '3 canın var. Listede olmayan oyuncu bir can götürür; daha önce denediğin oyuncu sayılmaz, can da götürmez.',
         'Sadece eğlenmek istersen cansız oyna: istediğin kadar tahmin edersin ama puan almazsın.',
         'Zorluk modu ve süre yok, herkes aynı listeyi oynar. Oyun 10 oyuncu bulununca, canların bitince ya da pes edince sona erer.',
