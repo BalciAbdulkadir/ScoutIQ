@@ -297,8 +297,12 @@
     },
     "36": {
      "deger_sutun_no": 4
+    },
+    "141": {
+     "mac_parca": 1
     }
-   }
+   },
+   "mac_sutunu": "^(total )?(apps|appearances|matches|games|caps)$"
   },
   "K5": {
    "tur": "siralama",

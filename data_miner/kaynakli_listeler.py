@@ -458,6 +458,10 @@ def siralama_ayristir(kok, dugumler, ayar):
     i_deger = ayar.get("deger_sutun_no", sutun_bul(basliklar, ayar.get("deger_sutunu"), haric=(i_isim,)))
     i_sira = sutun_bul(basliklar, ayar.get("sira_sutunu"), haric=(i_isim,))
     parca = ayar.get("deger_parca", 0)  # hücrede birden fazla sayı varsa kaçıncısı ("377 / 228" -> 1)
+    # Maç sayısı (K4'te eşitlikte az maç önde): mac_sutunu'na uyan sütundan ya da değer hücresindeki mac_parca'ncı sayıdan
+    # ("82 (131)" -> mac_parca 1). Tabloda yoksa satırda maç olmaz.
+    i_mac = sutun_bul(basliklar, ayar.get("mac_sutunu"), haric=(i_isim, i_deger, i_sira))
+    mac_parca = ayar.get("mac_parca")
     harita = sayfa_baglanti_haritasi(kok)
     satirlar = []
     for s in veri:
@@ -470,8 +474,12 @@ def siralama_ayristir(kok, dugumler, ayar):
         sira = sayi(s[i_sira].metin) if i_sira is not None else None
         if (i_deger is not None and deger is None) or (i_sira is not None and sira is None):
             continue
+        if mac_parca is not None and i_deger is not None:
+            mac = sayi(s[i_deger].metin, mac_parca)
+        else:
+            mac = sayi(s[i_mac].metin) if i_mac is not None and i_mac < len(s) else None
         wiki, isim = kisi_baglantisi(hucre, harita)
-        satirlar.append({"isim": isim, "wiki": wiki, "deger": deger, "kaynak_sira": sira})
+        satirlar.append({"isim": isim, "wiki": wiki, "deger": deger, "mac": mac, "kaynak_sira": sira})
 
     if i_sira is not None:
         # Ödül sıralamaları: sıra sütununa göre; değer (puan) varsa saklanır ama ekranda görünmez
@@ -1064,7 +1072,8 @@ def kayda_yaz(liste, hata):
         "kod": liste["kod"], "anahtar": liste["anahtar"], "baslik_degiskeni": liste["baslik"],
         "kaynak_url": liste["url"], "cekim_tarihi": datetime.now(timezone.utc).isoformat(),
         "satirlar": [{"sira": s["sira"], "cevap_tipi": liste["cevap"], "cevap_id": s.get("cevap_id"),
-                      "kaynak_isim": s["isim"], "deger": s.get("deger"), "ipucu": s.get("ipucu")}
+                      "kaynak_isim": s["isim"], "deger": s.get("deger"), "ipucu": s.get("ipucu"),
+                      **({"mac": s["mac"]} if s.get("mac") is not None else {})}
                      for s in liste["satirlar"]],
         "durum": "hatali" if hata else "tamam", "hata": hata,
     }, on_conflict="kod,anahtar").execute()
@@ -1074,6 +1083,8 @@ def liste_yaz(liste):
     yaz(f"{liste['kod']} {liste['baslik']} ({liste['url']})")
     for s in liste["satirlar"]:
         ek = s.get("ipucu") or (s.get("deger") if s.get("deger") is not None else "")
+        if s.get("mac") is not None:
+            ek = f"{ek} ({s['mac']} maç)"
         eslesme = "" if s.get("cevap_id") else "  <- eşleşmedi"
         yaz(f"  {s['sira']:>2}. {s['isim']}  {ek}{eslesme}")
 
