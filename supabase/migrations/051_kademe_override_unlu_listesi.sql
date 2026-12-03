@@ -11,7 +11,9 @@
 -- 1) unlu_liste_onerileri.csv'deki 113 öneri (YUKSELT: bilinen -> unlu, DUSUR: unlu -> bilinen). Öneriler eski
 --    sıralamaya göre hazırlandığı için bir öneri sadece oyuncunun şu anki kademesi CSV'deki mevcut_kademe ile aynıysa
 --    uygulanır. Değilse atlanır (ör. Pelé: kademeler.py'deki efsane kuralıyla zaten ünlü). Atlananlar en sonda listelenir.
--- 2) Her durumda ünlü: Michael Olise, Bebeto, Mario Kempes, Lefter Küçükandonyadis, Metin Oktay.
+-- 2) Her durumda ünlü (13): Michael Olise, Bebeto, Mario Kempes, Lefter Küçükandonyadis, Metin Oktay; efsane kuralıyla
+--    sınırın altına düşen Johan Cruyff, Lamine Yamal, Rivaldo; K4 Galatasaray'dan Tanju Çolak, Arif Erdem, Ümit Karan;
+--    K4 Fenerbahçe'den Aykut Kocaman, Semih Şentürk.
 --
 -- Erişim değişmez: kademe_override 017'den beri var, yeni kolon yok.
 --
@@ -158,7 +160,18 @@ where transfermarkt_id in (
     '26541',    -- Bebeto
     '37264',    -- Mario Kempes
     '137057',   -- Lefter Küçükandonyadis
-    '91924'     -- Metin Oktay
+    '91924',    -- Metin Oktay
+    -- Efsane kuralıyla ünlü sınırının altına düşenler
+    '8021',     -- Johan Cruyff
+    '937958',   -- Lamine Yamal
+    '3372',     -- Rivaldo
+    -- K4 Galatasaray (kulüp tarihinin golcüleri)
+    '90976',    -- Tanju Çolak
+    '3377',     -- Arif Erdem
+    '3378',     -- Ümit Karan
+    -- K4 Fenerbahçe (Alex CSV'den yükseliyor)
+    '92225',    -- Aykut Kocaman
+    '7043'      -- Semih Şentürk
 );
 
 commit;
