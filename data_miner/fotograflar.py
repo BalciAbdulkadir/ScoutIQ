@@ -14,7 +14,7 @@ fotoğraf dışındaki alanlar değişmez. Yarıda kesilirse tekrar çalıştır
 import sys
 import time
 
-from main import LIGLER, api_istek_at, foto_adresi, supabase
+from main import LIGLER, api_istek_at, foto_adresi, supabase, tm_cekilebilir
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
 
@@ -33,7 +33,7 @@ def fotografsiz_oyunculari_oku():
             .execute()
             .data
         )
-        oyuncular.update({o["transfermarkt_id"]: o["isim"] for o in sayfa})
+        oyuncular.update({o["transfermarkt_id"]: o["isim"] for o in sayfa if tm_cekilebilir(o)})
         if len(sayfa) < SAYFA_BOYUTU:
             return oyuncular
         bas += SAYFA_BOYUTU
