@@ -2,6 +2,11 @@
 Top 10'un Wikipedia kaynaklı listelerini (01_soru_havuzu.md K1–K10, B2, B3) İngilizce Wikipedia'dan çekip
 top10_kaynak_listeleri tablosuna yazar. Gece işi bu listeleri Adım 5'te soru bankasına alır.
 
+K11 ("Süper Lig tarihinde {Kulüp} formasıyla en çok gol atan 10 oyuncu") Wikipedia'da tablosu olmayan kulüpler için
+kendi verimizden hesaplanır (biçim "veri"): oyuncu_sezon_istatistikleri'nde kulübün Süper Lig (TR1) gol ve maçları,
+son biten sezon dahil. Transfermarkt'ta sezonu eksik oyuncunun değeri başka kaynaktan elle verilir (duzeltmeler) ve
+satırda kaynak_notu olarak yazılır. kaynak_url Wikipedia'nın Süper Lig golcüler listesidir.
+
 Hangi sayfanın hangi bölümünden hangi tablonun okunacağı kaynakli_sayfalar.json'dadır: biçimi farklı bir sayfa için
 kod değil yapılandırma değişir.
 
@@ -22,7 +27,7 @@ hoca araması sadece cevaplardan oluşursa ipucu olur.
 
 Kullanım:
     python kaynakli_listeler.py               # bütün aileler
-    python kaynakli_listeler.py --kod K7,K8   # sadece verilen aileler
+    python kaynakli_listeler.py --kod K7,K8   # sadece verilen aileler (K11: kendi verimizden, Wikipedia'ya gitmez)
     python kaynakli_listeler.py --dene        # çeker ve raporlar, veritabanına hiçbir şey yazmaz (eklemez de)
 
 Önce supabase/migrations/050_kaynakli_listeler.sql çalıştırılmış ve Transfermarkt API (Docker) açık olmalıdır.
@@ -59,7 +64,7 @@ WIKI_BEKLEME_SN = 0.5        # Wikipedia'ya iki istek arası
 HOCA_HAVUZU_ILK_YIL = 1990   # K7/K8 sayfalarından teknik_direktorler'e eklenecek hocalar bu yıldan beri görevde olanlar
 SIRALAMA_SATIR = 11          # Sıralama listelerinde saklanan satır (11. satır 10. ile eşitlik kontrolü için)
 TM_OZELLIGI = {"oyuncu": "P2446", "teknik_direktor": "P2447", "kulup": "P7223"}
-AILE_SIRASI = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "B2", "B3"]
+AILE_SIRASI = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "B2", "B3"]
 ORNEK_LISTELER = [("K1", None), ("K4", "141"), ("K7", "36"), ("K10", "TRP")]  # Raporda tam yazılan listeler (None: son)
 
 # Hoca uyruğu: Transfermarkt İngilizce verir, teknik_direktorler.ulke Türkçe tutulur. Tabloda olmayan ülke İngilizce yazılır.
@@ -761,6 +766,42 @@ def kupa_ayristir(kok, dugumler, ayar, son_sezon):
     return [(sezon, *finaller[sezon]) for sezon in sorted(finaller, reverse=True)]
 
 
+def veri_ayristir(ayar, son_sezon):
+    """K11: kulübün (anahtar: Transfermarkt kulüp kimliği) turnuvadaki gol ve maç toplamları, son biten sezon dahil
+    (süren sezon sayılmaz). Sıra gole göre (eşit golde aynı sıra, az maçlı önce yazılır)."""
+    toplam = {}
+    bas = 0
+    while True:
+        sayfa = (supabase.table("oyuncu_sezon_istatistikleri").select("oyuncu_id, gol, mac")
+                 .eq("kulup_tm_id", int(ayar["anahtar"])).eq("turnuva_id", ayar["turnuva"]).lte("sezon", son_sezon)
+                 .order("oyuncu_id").order("sezon").range(bas, bas + SAYFA_BOYUTU - 1).execute().data)
+        for r in sayfa:
+            t = toplam.setdefault(r["oyuncu_id"], [0, 0])
+            t[0] += r["gol"] or 0
+            t[1] += r["mac"] or 0
+        if len(sayfa) < SAYFA_BOYUTU:
+            break
+        bas += SAYFA_BOYUTU
+    if not toplam:
+        raise ListeHatasi(f"veri yok: kulüp {ayar['anahtar']}, turnuva {ayar['turnuva']}")
+    oyuncular = tablodan_oku("oyuncular", "id", list(toplam), "isim, transfermarkt_id")
+    satirlar = [{"isim": oyuncular[i]["isim"], "wiki": None, "cevap_id": i, "deger": g, "mac": m,
+                 "tm": oyuncular[i]["transfermarkt_id"]} for i, (g, m) in toplam.items()]
+    # duzeltmeler: Transfermarkt'ta sezonu eksik oyuncu için başka kaynaktan değer (TM kimliği -> deger, mac, kaynak_notu)
+    duzeltmeler = ayar.get("duzeltmeler", {})
+    for s in satirlar:
+        if s["tm"] in duzeltmeler:
+            d = duzeltmeler[s["tm"]]
+            s.update(deger=d["deger"], mac=d.get("mac", s["mac"]), kaynak_notu=d["kaynak_notu"])
+    eksik = set(duzeltmeler) - {s["tm"] for s in satirlar}
+    if eksik:
+        raise ListeHatasi("düzeltilecek oyuncu listede yok: " + ", ".join(sorted(eksik)))
+    satirlar.sort(key=lambda s: (-s["deger"], s["mac"]))
+    for n, s in enumerate(satirlar):
+        s["sira"] = satirlar[n - 1]["sira"] if n and s["deger"] == satirlar[n - 1]["deger"] else n + 1
+    return satirlar[:ayar.get("satir", SIRALAMA_SATIR)]
+
+
 # --------------------------------------------------------------------------------------------------------------------
 # Yapılandırma -> liste tanımları
 # --------------------------------------------------------------------------------------------------------------------
@@ -800,6 +841,13 @@ def listeyi_ayristir(kod, ayar, son_sezon):
     """{'kod', 'anahtar', 'baslik', 'url', 'satirlar', 'havuz', 'hata'}; sayfası yoksa ve atlanabilirse None."""
     liste = {"kod": kod, "anahtar": ayar["anahtar"], "baslik": ayar["baslik"], "url": None, "satirlar": [],
              "havuz": [], "hata": None, "cevap": ayar["cevap"], "tur": ayar["tur"]}
+    if ayar["bicim"] == "veri":
+        liste["url"] = sayfa_url(ayar["kaynak_sayfa"])
+        try:
+            liste["satirlar"] = veri_ayristir(ayar, son_sezon)
+        except ListeHatasi as e:
+            liste["hata"] = str(e)
+        return liste
     sayfalar = ayar["sayfa"] if isinstance(ayar["sayfa"], list) else [ayar["sayfa"]]
     sonuc = None
     for sayfa in sayfalar:
@@ -998,6 +1046,8 @@ def eslestir(listeler, dene):
 
     eksik = {tip: {} for tip in TM_OZELLIGI}
     for tip, s in kayitlar:
+        if s.get("cevap_id"):  # K11: kendi verimizden, zaten eşleşmiş
+            continue
         q = qid.get(s.get("wiki"))
         s["qid"] = q
         if tip == "oyuncu" and q in oyuncu_wd:
@@ -1073,7 +1123,8 @@ def kayda_yaz(liste, hata):
         "kaynak_url": liste["url"], "cekim_tarihi": datetime.now(timezone.utc).isoformat(),
         "satirlar": [{"sira": s["sira"], "cevap_tipi": liste["cevap"], "cevap_id": s.get("cevap_id"),
                       "kaynak_isim": s["isim"], "deger": s.get("deger"), "ipucu": s.get("ipucu"),
-                      **({"mac": s["mac"]} if s.get("mac") is not None else {})}
+                      **({"mac": s["mac"]} if s.get("mac") is not None else {}),
+                      **({"kaynak_notu": s["kaynak_notu"]} if s.get("kaynak_notu") else {})}
                      for s in liste["satirlar"]],
         "durum": "hatali" if hata else "tamam", "hata": hata,
     }, on_conflict="kod,anahtar").execute()
@@ -1085,6 +1136,8 @@ def liste_yaz(liste):
         ek = s.get("ipucu") or (s.get("deger") if s.get("deger") is not None else "")
         if s.get("mac") is not None:
             ek = f"{ek} ({s['mac']} maç)"
+        if s.get("kaynak_notu"):
+            ek = f"{ek} [kaynak: {s['kaynak_notu']}]"
         eslesme = "" if s.get("cevap_id") else "  <- eşleşmedi"
         yaz(f"  {s['sira']:>2}. {s['isim']}  {ek}{eslesme}")
 

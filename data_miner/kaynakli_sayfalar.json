@@ -5,7 +5,8 @@
   "tablo: bölümde istenen sütunların hepsi olan tablolardan kaçıncısı (0'dan). *_sutunu: sütun başlığına uyan düzenli ifade (küçük harf).",
   "gecici: hoca satırında geçici hocayı belirten ifade; italik_gecici: italik yazılan hoca geçicidir.",
   "sezonlar / yillar: listeler sezona ya da yıla göre üretilir; ozel: o anahtarın ayarlarını ezer (ör. {\"2003\": {\"tablo\": 1}}).",
-  "Bir liste okunamıyorsa sayfa, bolum ya da tablo değiştirilip 'python kaynakli_listeler.py --kod K4' ile tekrar çekilir."
+  "Bir liste okunamıyorsa sayfa, bolum ya da tablo değiştirilip 'python kaynakli_listeler.py --kod K4' ile tekrar çekilir.",
+  "bicim veri (K11): liste Wikipedia'dan değil oyuncu_sezon_istatistikleri'nden hesaplanır; kaynak_sayfa sadece kaynak_url'ye yazılır, duzeltmeler Transfermarkt'ta eksik sezonu olan oyuncunun elle değeridir."
  ],
  "aileler": {
   "K1": {
@@ -275,16 +276,6 @@
      "baslik": "Fenerbahçe",
      "sayfa": "List of Fenerbahçe S.K. records and statistics",
      "bolum": "^Top goalscorers$"
-    },
-    {
-     "anahtar": "114",
-     "baslik": "Beşiktaş",
-     "sayfa": "Beşiktaş J.K."
-    },
-    {
-     "anahtar": "449",
-     "baslik": "Trabzonspor",
-     "sayfa": "List of Trabzonspor records and statistics"
     }
    ],
    "ozel": {
@@ -896,6 +887,35 @@
      "sayfa": "List of Coupe de France finals"
     }
    ]
+  },
+  "K11": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "veri",
+   "turnuva": "TR1",
+   "satir": 12,
+   "kaynak_sayfa": "List of Süper Lig top scorers",
+   "listeler": [
+    {
+     "anahtar": "114",
+     "baslik": "Beşiktaş"
+    },
+    {
+     "anahtar": "449",
+     "baslik": "Trabzonspor"
+    }
+   ],
+   "ozel": {
+    "114": {
+     "duzeltmeler": {
+      "92239": {
+       "deger": 170,
+       "mac": 321,
+       "kaynak_notu": "bjk.com.tr ve Wikipedia: 170 gol / 321 maç (Transfermarkt'ta 1982–1984 sezonları eksik)"
+      }
+     }
+    }
+   }
   },
   "B2": {
    "tur": "siralama",
