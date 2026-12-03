@@ -523,16 +523,24 @@ namespace ScoutIQ.API.Jobs
         public const int IzgaraOnizlemeDenemesi = 30;
 
         // Veritabanına yazmadan her moddan IzgaraOnizlemeDenemesi tahta dener (geçmişsiz, sadece eşiğin etkisi görünsün),
-        // kaç denemede kurulamadığını ve hücre başına ünlü cevap sayılarının dağılımını yazar. Sonra aynı sayıda ardışık
-        // günü tekrar kuralıyla dener (her gün öncekilerin geçmişiyle), kaç günde kuralın esnetildiğini yazar.
+        // kaç denemede kurulamadığını ve hücre başına ünlü cevap sayılarının dağılımını yazar. Sonra yarından başlayan aynı
+        // sayıda ardışık günü tekrar kuralıyla dener (veritabanındaki gerçek geçmiş + önceki simüle günler), kaç günde
+        // kuralın esnetildiğini yazar.
         // dotnet run -- --izgara-onizleme
         public async Task IzgaraOnizleme()
         {
             var kademeler = await KademeleriOku();
             var veri = await IzgaraVerisiniOku(ayrintili: true);
+            // Gerçek geçmiş: üretimdeki okuma yolu da denenmiş olur. Ardışık günler yarından başlar.
+            var ilkGun = DateTime.Today.AddDays(1);
+            var gercekGecmis = await IzgaraGecmisiniOku(ilkGun);
             foreach (var zorluk in Enum.GetValues<Zorluk>())
             {
                 Console.WriteLine($"\nIzgara ({zorluk}) önizleme (veritabanına yazılmadı):");
+                var okunan = gercekGecmis.GetValueOrDefault(zorluk, new List<IzgaraSoruSecici.Gecmis>());
+                var enYeni = okunan.OrderBy(g => g.Tarih).LastOrDefault();
+                Console.WriteLine($"   Veritabanından {okunan.Count} geçmiş tahta okundu" + (enYeni == null ? "." :
+                    $", en yenisi {enYeni.Tarih:yyyy-MM-dd}: {string.Join(" ", enYeni.Satirlar)} x {string.Join(" ", enYeni.Sutunlar)}"));
                 var tahtalar = new List<IzgaraSoruSecici.Izgara>();
                 int kurulamayan = 0;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++)
@@ -556,10 +564,10 @@ namespace ScoutIQ.API.Jobs
                 }
 
                 // Tekrar kuralıyla ardışık günler
-                var gecmis = new List<IzgaraSoruSecici.Gecmis>();
+                var gecmis = okunan.ToList();
                 var esnetmeler = new int[3];
                 int gunlukKurulamayan = 0;
-                var gun = DateTime.Today.AddDays(1);
+                var gun = ilkGun;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++, gun = gun.AddDays(1))
                 {
                     var secici = new IzgaraSoruSecici();
