@@ -339,7 +339,7 @@ class _SonTahmin extends StatelessWidget {
   }
 }
 
-// 1'den 10'a satırlar: sıra, bayrak ve (bulunduysa ya da oyun bittiyse) oyuncu ve değeri
+// 1'den 10'a satırlar: sıra, bayrak, varsa değer ipucu ve (bulunduysa ya da oyun bittiyse) oyuncu
 class Top10Listesi extends StatelessWidget {
   final Top10State state;
 
@@ -415,12 +415,16 @@ class _Satir extends StatelessWidget {
                 ),
               ),
             ),
-            if (o.deger != null) ...[
+            if ((o.deger ?? satir.deger) != null) ...[
               const SizedBox(width: 8),
-              Text(o.deger!, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+              Text(o.deger ?? satir.deger!, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
-          ] else
+          ] else ...[
             const Spacer(),
+            // Değer ipucu: oyuncu bulunmadan da görünür (sadece değeri sayı olan sorularda)
+            if (satir.deger != null)
+              Text(satir.deger!, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+          ],
         ],
       ),
     );

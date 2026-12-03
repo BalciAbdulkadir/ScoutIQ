@@ -297,18 +297,30 @@ namespace ScoutIQ.API.Jobs
             return new Top10SoruSecici.Veri(kulupler, transferler, oyuncular, ballonDor, await BilinirlikSiralariniOku());
         }
 
-        // Uygulama başlığı ve her satırın bayrağını gösterir; oyuncular ve değerler soru verisinde yoktur
-        private static object Top10SoruVerisi(Top10SoruSecici.Soru soru, Top10SoruSecici.Veri veri) => new
+        // Uygulama başlığı ve her satırın bayrağını gösterir; değeri sayı olan şablonlarda satırın değeri de ipucudur
+        // (Top10SoruSecici.DegerIpucu). Oyuncu id'si ve ismi soru verisine yazılmaz.
+        private static object Top10SoruVerisi(Top10SoruSecici.Soru soru, Top10SoruSecici.Veri veri)
         {
-            sablon = soru.Sablon,
-            baslik = soru.Baslik,
-            alt_baslik = soru.AltBaslik,
-            satirlar = soru.Satirlar.Select(s =>
+            bool degerIpucu = Top10SoruSecici.DegerIpucuVar(soru.Sablon);
+            return new
             {
-                var ulke = veri.Oyuncular[s.OyuncuId].Uyruk;
-                return new { sira = s.Sira, ulke, bayrak = ulke == null ? null : Logolar.Bayrak(ulke) };
-            }).ToList()
-        };
+                sablon = soru.Sablon,
+                baslik = soru.Baslik,
+                alt_baslik = soru.AltBaslik,
+                satirlar = soru.Satirlar.Select(s =>
+                {
+                    var ulke = veri.Oyuncular[s.OyuncuId].Uyruk;
+                    var satir = new Dictionary<string, object?>
+                    {
+                        ["sira"] = s.Sira,
+                        ["ulke"] = ulke,
+                        ["bayrak"] = ulke == null ? null : Logolar.Bayrak(ulke),
+                    };
+                    if (degerIpucu) satir["deger"] = s.Deger;
+                    return satir;
+                }).ToList()
+            };
+        }
 
         // "   3. Osimhen (Nigeria, ünlü #42) - 75 M€"
         private static void Top10Yaz(Top10SoruSecici.Soru soru, Top10SoruSecici.Veri veri, Dictionary<string, Kademe> kademeler)

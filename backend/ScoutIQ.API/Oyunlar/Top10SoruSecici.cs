@@ -58,6 +58,16 @@ namespace ScoutIQ.API.Oyunlar
             ("T1", 30), ("B1", 20), ("T3", 15), ("T5", 15), ("T4", 10), ("T2", 10),
         };
 
+        // Değer ipucu: değeri sayı olan şablonlarda (transfer bedeli) her satırın değeri baştan uygulamada görünür.
+        // Ballon d'Or'da gösterilmez: puan sıralamayı ele verir, ipucu olmaz (1 Aralık 2026 kararı).
+        // Yeni şablon eklenince buraya da yazılır; listede olmayan şablonda değer gösterilmez.
+        public static readonly IReadOnlyDictionary<string, bool> DegerIpucu = new Dictionary<string, bool>
+        {
+            ["T1"] = true, ["T2"] = true, ["T3"] = true, ["T4"] = true, ["T5"] = true, ["B1"] = false,
+        };
+
+        public static bool DegerIpucuVar(string sablon) => DegerIpucu.TryGetValue(sablon, out var var) && var;
+
         // T4'te kullanılan ülkeler (UlkeSifatlari'ndaki adlarla)
         public static readonly IReadOnlyList<string> T4Ulkeleri = new[]
         {

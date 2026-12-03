@@ -509,6 +509,15 @@ public class Top10SoruSeciciTests
     }
 
     [Fact]
+    public void DegerIpucu_TransferSablonlarindaVar_BallonDordaYok()
+    {
+        Assert.All(SablonAgirliklari, s => Assert.True(DegerIpucu.ContainsKey(s.Sablon), $"DegerIpucu'nda yok: {s.Sablon}"));
+        Assert.All(new[] { "T1", "T2", "T3", "T4", "T5" }, s => Assert.True(DegerIpucuVar(s)));
+        Assert.False(DegerIpucuVar("B1"));
+        Assert.False(DegerIpucuVar("T7"));
+    }
+
+    [Fact]
     public void Konu_KulupLigUlke()
     {
         Assert.Equal("kulup:418", Konu("T1", "418"));
