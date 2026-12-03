@@ -197,4 +197,58 @@ namespace ScoutIQ.API.Models
         [Column("korunan")]
         public int Korunan { get; set; }
     }
+    // Oyuncunun bir sezonda bir kulüpte bir turnuvadaki istatistiği (049_sezon_istatistikleri.sql). Uygulamaya kapalıdır.
+    // Sadece okunur (Top 10 bankasının sezon şablonları). Birincil anahtar oyuncu × sezon × kulüp × turnuva.
+    [Table("oyuncu_sezon_istatistikleri")]
+    public class SezonIstatistigi : BaseModel
+    {
+        [PrimaryKey("oyuncu_id", false)]
+        public string OyuncuId { get; set; } = string.Empty;
+
+        // Sezonun başladığı yıl: 2025 = 2025/26
+        [Column("sezon")]
+        public int Sezon { get; set; }
+
+        // Transfermarkt kulüp kimliği; kulübe kulupler.transfermarkt_id ile bağlanır
+        [Column("kulup_tm_id")]
+        public int KulupTmId { get; set; }
+
+        [Column("turnuva_id")]
+        public string TurnuvaId { get; set; } = string.Empty;
+
+        [Column("mac")]
+        public int Mac { get; set; }
+
+        [Column("gol")]
+        public int Gol { get; set; }
+
+        [Column("asist")]
+        public int Asist { get; set; }
+
+        [Column("dakika")]
+        public int Dakika { get; set; }
+    }
+
+    // Oyuncunun güncel kulübü, güncel piyasa değeri ve doğum tarihi (015, 032, 049). Top 10'un "şu an" listeleri için
+    // sadece okunur; Oyuncu modelinden ayrı tutulur ki bir Oyuncu yazımı bu kolonları boşaltmasın.
+    [Table("oyuncular")]
+    public class OyuncuGuncelDeger : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        public string Id { get; set; } = string.Empty;
+
+        // Emekli ve kulüpsüz oyuncuda boş
+        [Column("guncel_kulup_tm_id")]
+        public int? GuncelKulupTmId { get; set; }
+
+        // Euro
+        [Column("guncel_piyasa_degeri")]
+        public long? GuncelPiyasaDegeri { get; set; }
+
+        [Column("profil_cekim_tarihi")]
+        public DateTime? ProfilCekimTarihi { get; set; }
+
+        [Column("dogum_tarihi")]
+        public DateTime? DogumTarihi { get; set; }
+    }
 }

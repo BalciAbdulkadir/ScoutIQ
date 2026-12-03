@@ -87,13 +87,24 @@ namespace ScoutIQ.API.Oyunlar
 
         public record Gecmis(string Sablon, string Anahtar, string Eksen, DateTime Tarih);
 
+        // Sezon istatistiğinin bir satırı (049): oyuncu × sezon × kulüp × turnuva. Sezon: başladığı yıl (2025 = 2025/26).
+        // KulupTmId: Transfermarkt kulüp kimliği (Kulup.TransfermarktId ile aynı biçimde).
+        public record SezonSatiri(string OyuncuId, int Sezon, string KulupTmId, string TurnuvaId, int Mac, int Gol, int Asist, int Dakika);
+
+        // Oyuncunun güncel kulübü ve piyasa değeri (Top 10'un P şablonları). KulupTmId emekli ve kulüpsüz oyuncuda boş.
+        public record GuncelDeger(string OyuncuId, string? KulupTmId, long? Deger, DateTime? ProfilCekimTarihi, DateTime? DogumTarihi);
+
         // BilinirlikSirasi: oyuncu id -> bilinirlik sırası (1 en bilinen). Soru havuzu dışındaki oyuncular yoktur.
+        // Sezonlar ve GuncelDegerler sadece bankayı doldururken okunur (gece işinin canlı hesabı kullanmaz); null ise
+        // S ve P şablonları liste üretmez.
         public record Veri(
             List<Kulup> Kulupler,
             List<Transfer> Transferler,
             IReadOnlyDictionary<string, OyuncuBilgisi> Oyuncular,
             List<BallonDorSatiri> BallonDor,
-            IReadOnlyDictionary<string, int> BilinirlikSirasi);
+            IReadOnlyDictionary<string, int> BilinirlikSirasi,
+            List<SezonSatiri>? Sezonlar = null,
+            List<GuncelDeger>? GuncelDegerler = null);
 
         // Deger: ekranda gösterilen değer ("222 M€", "1055 puan")
         public record Satir(int Sira, string OyuncuId, string Deger);
@@ -180,14 +191,24 @@ namespace ScoutIQ.API.Oyunlar
                 $"ek olarak eski kural: en az {EskiMinTaninanSayisi} ünlü ya da bilinen"),
         };
 
-        // Şablon + değişkenin konusu: aynı konu SonKonuGunu gün içinde tekrar sorulmaz. T5, B1 ve eski T6/T7'nin konusu yoktur.
-        public static string? Konu(string sablon, string anahtar) => sablon switch
+        // Şablon + değişkenin konuları (kulüp, lig, ülke): aynı konu SonKonuGunu gün içinde tekrar sorulmaz. Anahtar '|' ile
+        // bölünür: ilk parça kulüp / lig / ülke ("141|2005" -> kulup:141). S9'un iki konusu vardır ("GB1|Brazil" -> lig:GB1,
+        // ulke:Brazil). T5, B1, P1 ve eski T6/T7'nin konusu yoktur.
+        public static IReadOnlyList<string> Konular(string sablon, string anahtar)
         {
-            "T1" or "T2" => $"kulup:{anahtar}",
-            "T3" or "T8" => $"lig:{anahtar}",
-            "T4" => $"ulke:{anahtar}",
-            _ => null,
-        };
+            var parca = anahtar.Split('|');
+            return sablon switch
+            {
+                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" => new[] { $"kulup:{parca[0]}" },
+                "T3" or "T8" or "S1" or "S2" or "S8" or "P2" => new[] { $"lig:{parca[0]}" },
+                "T4" or "P4" => new[] { $"ulke:{parca[0]}" },
+                "S9" when parca.Length == 2 => new[] { $"lig:{parca[0]}", $"ulke:{parca[1]}" },
+                _ => Array.Empty<string>(),
+            };
+        }
+
+        // İlk konu; konusu olmayan şablonda null
+        public static string? Konu(string sablon, string anahtar) => Konular(sablon, anahtar).FirstOrDefault();
 
         // hedefTarih: sorunun yayınlanacağı gün (normalde yarın). Tekrar ve çeşitlilik kuralları bu güne göre sayılır:
         // "dünkü şablon", hedef tarihten önceki en son sorunun şablonudur, yani programın çalıştığı günün sorusu.
@@ -199,7 +220,7 @@ namespace ScoutIQ.API.Oyunlar
 
             var dunku = gecmis.OrderByDescending(g => g.Tarih).FirstOrDefault();
             var sonKonular = gecmis.Where(g => GunFarki(g) < SonKonuGunu)
-                .Select(g => Konu(g.Sablon, g.Anahtar)).OfType<string>().ToHashSet();
+                .SelectMany(g => Konular(g.Sablon, g.Anahtar)).ToHashSet();
 
             var adaylar = Adaylar(hedefTarih, veri);
             // Listeler bir kez hesaplanır; esnetme adımları sadece yeniden doğrular
@@ -237,7 +258,7 @@ namespace ScoutIQ.API.Oyunlar
 
                 var suzulmus = gecerliler.Where(g =>
                     (dunku == null || g.Aday.Sablon != dunku.Sablon) &&
-                    !(Konu(g.Aday.Sablon, g.Aday.Anahtar) is string konu && sonKonular.Contains(konu))).ToList();
+                    !Konular(g.Aday.Sablon, g.Aday.Anahtar).Any(sonKonular.Contains)).ToList();
                 if (suzulmus.Count == 0)
                 {
                     uyarilar.Add($"Çeşitlilik süzgeci bütün geçerli soruları eledi (dünkü şablon {dunku?.Sablon}, son {SonKonuGunu} " +

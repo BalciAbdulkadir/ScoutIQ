@@ -64,9 +64,11 @@ namespace ScoutIQ.API.Oyunlar
             bool IlkBinSarti, bool HepAday, bool DegerGorunur, string? IkincilOlcut);
 
         private const string EskiTarihliUstte = "Eşitlikte eski tarihli transfer üstte";
-        private const string AzMactaUstte = "Eşitlikte daha az maçta atan üstte";
+        public const string AzMactaUstte = "Eşitlikte daha az maçta atan üstte";
+        public const string CokDakikaUstte = "Eşitlikte daha çok dakika oynayan üstte";
+        public const string GencUstte = "Eşitlikte genç olan üstte";
 
-        // Bütün şablonların ayarları. Üreticisi henüz olmayan şablonların ayarı da burada durur (Adım 3-5).
+        // Bütün şablonların ayarları. Üreticisi henüz olmayan şablonların ayarı da burada durur (Adım 4-5).
         public static readonly IReadOnlyDictionary<string, SablonAyari> Sablonlar = new[]
         {
             new SablonAyari("T1", EksenTransfer, Sirala, CevapOyuncu, 6, true, false, true, EskiTarihliUstte),
@@ -78,6 +80,21 @@ namespace ScoutIQ.API.Oyunlar
             new SablonAyari("B1", EksenOdul, Sirala, CevapOyuncu, 6, true, false, false, null),
             new SablonAyari("B2", EksenOdul, Sirala, CevapOyuncu, 5, true, true, false, null),
             new SablonAyari("B3", EksenOdul, Sirala, CevapOyuncu, 5, true, true, false, null),
+            // Sezon ekseni (Adım 3, Top10SezonUreticileri). S4 son 10 türüdür, Adım 6'ya kadar yayınlanmaz.
+            new SablonAyari("S1", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("S2", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("S3", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, CokDakikaUstte),
+            new SablonAyari("S4", EksenSezon, Son10, CevapOyuncu, 6, true, false, true, null),
+            new SablonAyari("S5", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("S6", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, CokDakikaUstte),
+            new SablonAyari("S7", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("S8", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, AzMactaUstte),
+            new SablonAyari("S9", EksenSezon, Sirala, CevapOyuncu, 6, true, false, true, CokDakikaUstte),
+            // Piyasa değeri ekseni (Adım 3): "şu an" listeleri, üretimden 30 gün geçerli
+            new SablonAyari("P1", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
+            new SablonAyari("P2", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
+            new SablonAyari("P3", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
+            new SablonAyari("P4", EksenDeger, Sirala, CevapOyuncu, 6, true, false, true, GencUstte),
             new SablonAyari("K4", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMactaUstte),
             new SablonAyari("K5", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, AzMactaUstte),
             new SablonAyari("K6", EksenKaynak, Sirala, CevapOyuncu, 5, false, true, true, null),
@@ -102,9 +119,11 @@ namespace ScoutIQ.API.Oyunlar
 
         // Üreticinin bir listesi (henüz kontrol edilmemiş). RedNedeni doluysa liste kontrol edilmeden reddedilir
         // (ör. Ballon d'Or ilk 10'unda veritabanında olmayan oyuncu). ListeTuru / CevapTipi null ise şablonun ayarı.
+        // AdayNedeni doluysa kontrolden geçen liste kendiliğinden onaylanmaz, aday kalır ve neden durum_nedeni'ne yazılır
+        // (ör. S5'te kulübün eksik sezonları); reddedilen liste yine reddedilir.
         public record ListeAdayi(string Sablon, string Anahtar, string Baslik, string? AltBaslik, List<Kayit> Kayitlar,
             string Kaynak = KaynakVeri, string? KaynakUrl = null, DateTime? GecerlilikBitis = null,
-            string? ListeTuru = null, string? CevapTipi = null, string? RedNedeni = null);
+            string? ListeTuru = null, string? CevapTipi = null, string? RedNedeni = null, string? AdayNedeni = null);
 
         // Kontrol edilmiş, bankaya yazılacak liste
         public record Liste(string Sablon, string Anahtar, string Eksen, string ListeTuru, string CevapTipi,
@@ -157,7 +176,9 @@ namespace ScoutIQ.API.Oyunlar
                     var onBirinci = sirali[ListeBoyu].Ikincil;
                     if (ayar.IkincilOlcut == null || onuncu == null || onBirinci == null || onuncu >= onBirinci)
                         return Sonuc(Red, "10. ile 11. eşit");
-                    altBaslik = string.IsNullOrEmpty(altBaslik) ? ayar.IkincilOlcut : $"{altBaslik} · {ayar.IkincilOlcut}";
+                    // Üretici eşitlik ölçütünü alt başlığa zaten yazdıysa tekrar eklenmez
+                    if (string.IsNullOrEmpty(altBaslik)) altBaslik = ayar.IkincilOlcut;
+                    else if (!altBaslik.Contains(ayar.IkincilOlcut)) altBaslik = $"{altBaslik} · {ayar.IkincilOlcut}";
                 }
 
                 // 3. Tanınırlık
@@ -167,9 +188,10 @@ namespace ScoutIQ.API.Oyunlar
                         new Top10Taninirlik.Ayar(ayar.MinUnlu, ayar.IlkBinSarti));
                     if (!t.Gecti) return Sonuc(Red, t.Neden);
                     if (ayar.HepAday) return Sonuc(Aday, "şablon elle onaylanır");
-                    return t.UnluSayisi >= OnayliUnlu
-                        ? Sonuc(Onayli, null)
-                        : Sonuc(Aday, $"{t.UnluSayisi} ünlü (kendiliğinden onay için {OnayliUnlu})");
+                    if (t.UnluSayisi >= OnayliUnlu)
+                        return aday.AdayNedeni == null ? Sonuc(Onayli, null) : Sonuc(Aday, aday.AdayNedeni);
+                    var unluNedeni = $"{t.UnluSayisi} ünlü (kendiliğinden onay için {OnayliUnlu})";
+                    return Sonuc(Aday, aday.AdayNedeni == null ? unluNedeni : $"{unluNedeni}; {aday.AdayNedeni}");
                 }
                 return Sonuc(Aday, "oyuncu cevaplı değil, elle onaylanır");
             }
@@ -178,7 +200,7 @@ namespace ScoutIQ.API.Oyunlar
             int farkli = ilk10.Select(k => k.CevapId ?? k.Isim).Distinct().Count();
             int enAz = cevapTipi == CevapKulup ? Son10EnAzFarkliKulup : Son10EnAzFarkliCevap;
             if (farkli < enAz) return Sonuc(Red, $"{farkli} farklı cevap (en az {enAz})");
-            return Sonuc(Aday, "son 10 listesi elle onaylanır");
+            return Sonuc(Aday, aday.AdayNedeni == null ? "son 10 listesi elle onaylanır" : $"son 10 listesi elle onaylanır; {aday.AdayNedeni}");
         }
 
         // Satırların özeti: sıra, cevap kimliği, değer ve ipucu. Başlık ve isim girmez: alt başlıktaki ay ya da

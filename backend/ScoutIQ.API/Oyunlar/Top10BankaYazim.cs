@@ -9,6 +9,8 @@ namespace ScoutIQ.API.Oyunlar
     //   - Ekle: yeni satır, elle karar yok.
     //   - Guncelle: yeni içerik ve yeniden hesaplanan durum; elle karar silinir (içerik değiştiği için).
     //   - BaslikGuncelle: sadece başlık ve alt başlık değişir; durum ve elle karar korunur.
+    //   - Degismedi ve BaslikGuncelle'de geçerlilik sonu (P şablonlarında üretimden 30 gün) değiştiyse yenisi yazılır:
+    //     içeriği aynı kalan "şu an" listesi süresi dolup bankadan düşmesin.
     //   - Degismedi / Korunan ve üreticisi olmayan satırlar (elle listeler): sadece geçmişte (top10_sorulari) daha yeni
     //     bir yayın varsa son_yayin_tarihi işaretlenir.
     public static class Top10BankaYazim
@@ -63,6 +65,12 @@ namespace ScoutIQ.API.Oyunlar
                     case Top10Banka.Islem.BaslikGuncelle:
                         m!.Baslik = k.Liste.Baslik;
                         m.AltBaslik = k.Liste.AltBaslik;
+                        m.GecerlilikBitis = k.Liste.GecerlilikBitis;
+                        m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
+                        yazilacak.Add(m);
+                        break;
+                    case Top10Banka.Islem.Degismedi when m!.GecerlilikBitis?.Date != k.Liste.GecerlilikBitis?.Date:
+                        m.GecerlilikBitis = k.Liste.GecerlilikBitis;
                         m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
                         yazilacak.Add(m);
                         break;
