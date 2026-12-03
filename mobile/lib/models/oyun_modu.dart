@@ -141,7 +141,9 @@ const List<OyunModu> oyunModlari = [
       kurallar: [
         'Oyuncunun adını yaz ve listeden seç. Tek kutuya uyan oyuncu oraya kendisi yerleşir; birden fazla kutuya uyuyorsa '
             'uyduğu kutular sarı yanar, koymak istediğine dokunursun.',
-        'Başlıklar kulüp ya da milli takım olabilir. Orta ve Zor tahtada milli takımlar da gelir.',
+        'Başlıklar çoğunlukla kulüptür. Orta ve Zor tahtada milli takım, lig, kıta, başarı ya da 80 M€ üstü transfer '
+            'başlıkları da gelir; başlığın altındaki küçük yazı ne sorulduğunu söyler.',
+        'Örnek: "Şampiyonlar Ligi" başlığı o kupayı kazanmış oyuncular demek. "Afrika" başlığı Afrika ülkelerinden oyuncular demek.',
         'Tahmin hakkın sınırsız. Aynı oyuncuyu iki kez kullanamazsın.',
         'Oyun dokuz kutu dolunca, pes edince ya da süre bitince sona erer.',
       ],
