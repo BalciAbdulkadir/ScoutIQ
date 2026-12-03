@@ -11,9 +11,13 @@ namespace ScoutIQ.API.Oyunlar
     // 3 satır ve 3 sütun başlığı vardır; her hücrenin cevabı, satırdaki ve sütundaki başlığın ikisinde de oynamış bir oyuncudur.
     // Kolay: sadece büyük kulüpler. Orta: büyük ve baş altı kulüpler + çok bilinen milli takımlardan 1-2 tanesi.
     // Zor: büyük ve baş altı kulüpler + diğer milli takımlardan 1-2 tanesi. Kulübün kademesi veritabanından gelir (KulupKademeleri).
-    // Hücrenin kademesi, cevapları arasındaki en bilinen oyuncunun kademesidir; kulüplerde sadece o kulüpte en az
-    // KariyerGecmisi.MinSoruMaci maça çıkmış oyuncular sayılır. 9 hücrenin kademeleri modun dağılımına
+    // Hücrenin kademesi cevap sayısına göredir (2 Aralık 2026 kararı): en az KademeEsigi ünlü cevabı olan hücre ünlü,
+    // en az KademeEsigi ünlü ya da bilinen cevabı olan hücre bilinen, diğerleri diğer hücredir. Kulüplerde sadece o
+    // kulüpte en az KariyerGecmisi.MinSoruMaci maça çıkmış oyuncular sayılır. 9 hücrenin kademeleri modun dağılımına
     // tam uyar (ZorlukDagilimi): kolay 9 ünlü, orta 5 ünlü + 4 bilinen, zor 4 ünlü + 3 bilinen + 2 diğer hücre.
+    // Tekrar kuralı (aynı modda, gün sayımı hedef tarihe göre): aynı hücre (iki başlığın sırasız çifti) HucreTekrarGunu
+    // gün içinde tekrar gelmez, dünkü tahtayla en fazla MaxDunkuOrtakBaslik ortak başlık olur. Kurulamazsa önce
+    // gün sayısı EsnekHucreTekrarGunu'ne iner, sonra kural o gün için kalkar: tahtasız gün olmaz.
     // Milli takımlar hep aynı eksende olur: "Fransa x İspanya" gibi neredeyse çözümsüz hücre oluşmaz.
     // Oyun kuralları (oyuncu tekrarı yok, hücreye yerleştirme, süre) sunucuda, 011_izgara.sql ve 013_izgara_sure.sql'de.
     public class IzgaraSoruSecici
@@ -22,6 +26,16 @@ namespace ScoutIQ.API.Oyunlar
 
         // Her hücrede en az bu kadar doğru cevap olur
         public const int MinCevap = 3;
+
+        // Hücrenin ünlü ya da bilinen sayılması için o kademeden (bilinende ünlü + bilinen) en az bu kadar cevap gerekir
+        public const int KademeEsigi = 3;
+
+        // Tekrar kuralı: aynı hücre bu kadar gün tekrar gelmez; kurulamazsa önce EsnekHucreTekrarGunu'ne iner
+        public const int HucreTekrarGunu = 14;
+        public const int EsnekHucreTekrarGunu = 7;
+
+        // Dünkü tahtayla (aynı mod) en fazla bu kadar ortak başlık
+        public const int MaxDunkuOrtakBaslik = 2;
 
         public const int MaxMilliTakim = 2;
 
@@ -45,8 +59,30 @@ namespace ScoutIQ.API.Oyunlar
         // KulupId: kulübün veritabanı ID'si (milli takımda null). LogoUrl sadece uygulamaya taşınır.
         public record Baslik(BaslikTipi Tip, string? KulupId, string TmId, string Isim, string? LogoUrl = null);
 
-        // CevapSayilari ve HucreKademeleri satır satır: hücre = satır * 3 + sütun
-        public record Izgara(List<Baslik> Satirlar, List<Baslik> Sutunlar, int[] CevapSayilari, Kademe[] HucreKademeleri);
+        // CevapSayilari, HucreKademeleri ve UnluCevapSayilari satır satır: hücre = satır * 3 + sütun.
+        // UnluCevapSayilari sadece önizleme içindir (kademe hesabına giren ünlü cevaplar), tahtaya yazılmaz.
+        public record Izgara(List<Baslik> Satirlar, List<Baslik> Sutunlar, int[] CevapSayilari, Kademe[] HucreKademeleri,
+            int[] UnluCevapSayilari);
+
+        // Aynı modun geçmiş bir tahtası: başlıkların anahtarları (Anahtar)
+        public record Gecmis(DateTime Tarih, IReadOnlyList<string> Satirlar, IReadOnlyList<string> Sutunlar);
+
+        // Tahtadaki başlığın tekrar kuralında kullanılan anahtarı: "kulup:141", "milli:3377"
+        public static string Anahtar(Baslik baslik) => Anahtar(TipMetni(baslik.Tip), baslik.TmId);
+        public static string Anahtar(string tip, string tmId) => $"{tip}:{tmId}";
+
+        // soru_verisi'ndeki tip metni
+        public static string TipMetni(BaslikTipi tip) => tip == BaslikTipi.Kulup ? "kulup" : "milli";
+
+        // Hücrenin kademesi, kademe hesabına giren cevaplarının sayısından
+        public static Kademe HucreKademesi(int unluSayisi, int bilinenSayisi) =>
+            unluSayisi >= KademeEsigi ? Kademe.Unlu
+            : unluSayisi + bilinenSayisi >= KademeEsigi ? Kademe.Bilinen
+            : Kademe.Diger;
+
+        // Son Sec çağrısında tekrar kuralının ne kadar esnetildiği: 0 esnetilmedi, 1 gün sayısı EsnekHucreTekrarGunu'ne indi,
+        // 2 kural kalktı. Geçmiş verilmediyse 0.
+        public int EsnetmeAdimi { get; private set; }
 
         // Arama deneme üst sınırı: veri yetersizse aramayı sonsuza kadar sürdürmesin.
         // Gerçek veride zor tahtaların yaklaşık binde 3'ü dağılıma tam uyuyor; bu sınırla neredeyse her gün tahta bulunur.
@@ -58,18 +94,24 @@ namespace ScoutIQ.API.Oyunlar
         private readonly Random _random;
 
         // İki başlığın ortak oyuncu sayısı ve kademesi, aramada tekrar tekrar sorulduğu için bir kez hesaplanır
-        private readonly Dictionary<(int, int), (int Sayi, Kademe? Kademe)> _hucreler = new();
+        private readonly Dictionary<(int, int), (int Sayi, Kademe Kademe, int UnluSayisi)> _hucreler = new();
         private List<Aday> _adaylar = new();
         private IReadOnlyDictionary<string, Kademe> _kademeler = new Dictionary<string, Kademe>();
+
+        // Tekrar kuralının o anki aşaması: kullanılamayacak hücreler (aday indisleri, küçük önce) ve dünkü başlıklar
+        private HashSet<(int, int)> _yasakHucreler = new();
+        private HashSet<int> _dunkuBasliklar = new();
 
         public IzgaraSoruSecici(Random? random = null)
         {
             _random = random ?? new Random();
         }
 
-        // Kurallara uyan bir tahta ya da bulunamazsa null
+        // Kurallara uyan bir tahta ya da bulunamazsa null.
+        // hedefTarih: tahtanın yayınlanacağı gün; gecmis: aynı modun önceki tahtaları (tekrar kuralı). İkisi de yoksa kural yok.
         public Izgara? Sec(Zorluk zorluk, IEnumerable<Kulup> kulupler, IEnumerable<KariyerGecmisi> kariyer,
-            IEnumerable<MilliTakimKariyeri> milliKariyer, IReadOnlyDictionary<string, Kademe> kademeler)
+            IEnumerable<MilliTakimKariyeri> milliKariyer, IReadOnlyDictionary<string, Kademe> kademeler,
+            DateTime? hedefTarih = null, IEnumerable<Gecmis>? gecmis = null)
         {
             var kayitlar = kariyer.ToList();
             var kulupOyunculari = kayitlar.GroupBy(k => k.KulupId).ToDictionary(g => g.Key, g => g.Select(k => k.OyuncuId).ToHashSet());
@@ -110,32 +152,90 @@ namespace ScoutIQ.API.Oyunlar
             var kulupIndisleri = Enumerable.Range(0, kulupAdaylari.Count).ToList();
             var milliIndisleri = Enumerable.Range(kulupAdaylari.Count, milliAdaylari.Count).ToList();
             var hedef = ZorlukDagilimi.Dagit(zorluk, Boyut * Boyut);
+            // Bütün hücreler ünlü olacaksa (kolay) sütun adayları baştan süzülür: rastgele arama boşa dönmesin
+            bool sadeceUnlu = hedef.Where(h => h.Value > 0).All(h => h.Key == Kademe.Unlu);
 
-            for (int deneme = 0; deneme < MaxDeneme; deneme++)
+            var gecmisListe = hedefTarih == null ? new List<Gecmis>() : (gecmis ?? Enumerable.Empty<Gecmis>()).ToList();
+            // Aşamalar: tam kural, gün sayısı inmiş kural, kural yok. Geçmiş yoksa sadece son aşama.
+            int?[] asamalar = gecmisListe.Count == 0
+                ? new int?[] { null }
+                : new int?[] { HucreTekrarGunu, EsnekHucreTekrarGunu, null };
+
+            for (int a = 0; a < asamalar.Length; a++)
             {
-                // Kolayda milli takım yok; orta ve zorda 1 ya da 2
-                int milliSayisi = zorluk == Zorluk.Kolay ? 0 : _random.Next(1, MaxMilliTakim + 1);
-                var izgara = Dene(kulupIndisleri, milliIndisleri, milliSayisi, hedef);
-                if (izgara != null) return izgara;
+                TekrarKurallariniKur(asamalar[a], hedefTarih ?? default, gecmisListe);
+                for (int deneme = 0; deneme < MaxDeneme; deneme++)
+                {
+                    // Kolayda milli takım yok; orta ve zorda 1 ya da 2
+                    int milliSayisi = zorluk == Zorluk.Kolay ? 0 : _random.Next(1, MaxMilliTakim + 1);
+                    var izgara = Dene(kulupIndisleri, milliIndisleri, milliSayisi, hedef, sadeceUnlu);
+                    if (izgara != null)
+                    {
+                        EsnetmeAdimi = gecmisListe.Count == 0 ? 0 : a;
+                        return izgara;
+                    }
+                }
             }
 
             return null;
         }
 
+        // gun null: kural yok. Yoksa son "gun" günün tahtalarındaki hücreler yasak, dünkü tahtanın başlıkları sayılır.
+        private void TekrarKurallariniKur(int? gun, DateTime hedefTarih, List<Gecmis> gecmis)
+        {
+            _yasakHucreler = new HashSet<(int, int)>();
+            _dunkuBasliklar = new HashSet<int>();
+            if (gun == null) return;
+
+            var indisler = new Dictionary<string, int>();
+            for (int i = 0; i < _adaylar.Count; i++)
+                indisler[Anahtar(_adaylar[i].Baslik)] = i;
+
+            foreach (var g in gecmis)
+            {
+                int fark = (hedefTarih.Date - g.Tarih.Date).Days;
+                if (fark < 1 || fark >= gun.Value) continue;
+
+                foreach (var s in g.Satirlar)
+                {
+                    foreach (var t in g.Sutunlar)
+                    {
+                        if (indisler.TryGetValue(s, out var x) && indisler.TryGetValue(t, out var y))
+                            _yasakHucreler.Add(x < y ? (x, y) : (y, x));
+                    }
+                }
+
+                if (fark == 1)
+                {
+                    foreach (var b in g.Satirlar.Concat(g.Sutunlar))
+                        if (indisler.TryGetValue(b, out var i)) _dunkuBasliklar.Add(i);
+                }
+            }
+        }
+
+        private bool Yasak(int a, int b) => _yasakHucreler.Contains(a < b ? (a, b) : (b, a));
+
         // Rastgele 3 kulüp satıra konur; sütunlar, üç satırla da yeterli ortak oyuncusu olan başlıklardan seçilir.
         // Milli takımlar sütunlara konur, sonra eksenler rastgele yer değiştirir. Hücre kademeleri hedefe uymazsa null.
-        private Izgara? Dene(List<int> kulupler, List<int> milliler, int milliSayisi, Dictionary<Kademe, int> hedef)
+        private Izgara? Dene(List<int> kulupler, List<int> milliler, int milliSayisi, Dictionary<Kademe, int> hedef, bool sadeceUnlu)
         {
             if (kulupler.Count < 2 * Boyut - milliSayisi || milliler.Count < milliSayisi) return null;
 
             var satirlar = RastgeleSec(kulupler, Boyut);
-            bool Uygun(int aday) => satirlar.All(s => Hucre(s, aday).Sayi >= MinCevap);
+            if (satirlar.Count(_dunkuBasliklar.Contains) > MaxDunkuOrtakBaslik) return null;
+
+            bool Uygun(int aday) => satirlar.All(s =>
+            {
+                var hucre = Hucre(s, aday);
+                return hucre.Sayi >= MinCevap && (!sadeceUnlu || hucre.Kademe == Kademe.Unlu) && !Yasak(s, aday);
+            });
 
             var milliAdaylar = milliler.Where(Uygun).ToList();
             var kulupAdaylar = kulupler.Where(k => !satirlar.Contains(k)).Where(Uygun).ToList();
             if (milliAdaylar.Count < milliSayisi || kulupAdaylar.Count < Boyut - milliSayisi) return null;
 
             var sutunlar = RastgeleSec(kulupAdaylar, Boyut - milliSayisi).Concat(RastgeleSec(milliAdaylar, milliSayisi)).ToList();
+            if (satirlar.Concat(sutunlar).Count(_dunkuBasliklar.Contains) > MaxDunkuOrtakBaslik) return null;
 
             var kademeSayilari = new Dictionary<Kademe, int>();
             foreach (var s in satirlar)
@@ -143,8 +243,7 @@ namespace ScoutIQ.API.Oyunlar
                 foreach (var t in sutunlar)
                 {
                     var kademe = Hucre(s, t).Kademe;
-                    if (kademe == null) return null;
-                    kademeSayilari[kademe.Value] = kademeSayilari.GetValueOrDefault(kademe.Value) + 1;
+                    kademeSayilari[kademe] = kademeSayilari.GetValueOrDefault(kademe) + 1;
                 }
             }
             if (!hedef.Where(h => h.Value > 0).OrderBy(h => h.Key).SequenceEqual(kademeSayilari.OrderBy(k => k.Key))) return null;
@@ -157,13 +256,15 @@ namespace ScoutIQ.API.Oyunlar
 
             var cevapSayilari = new int[Boyut * Boyut];
             var hucreKademeleri = new Kademe[Boyut * Boyut];
+            var unluSayilari = new int[Boyut * Boyut];
             for (int s = 0; s < Boyut; s++)
             {
                 for (int t = 0; t < Boyut; t++)
                 {
                     var hucre = Hucre(satirlar[s], sutunlar[t]);
                     cevapSayilari[s * Boyut + t] = hucre.Sayi;
-                    hucreKademeleri[s * Boyut + t] = hucre.Kademe!.Value;
+                    hucreKademeleri[s * Boyut + t] = hucre.Kademe;
+                    unluSayilari[s * Boyut + t] = hucre.UnluSayisi;
                 }
             }
 
@@ -171,10 +272,11 @@ namespace ScoutIQ.API.Oyunlar
                 satirlar.Select(i => _adaylar[i].Baslik).ToList(),
                 sutunlar.Select(i => _adaylar[i].Baslik).ToList(),
                 cevapSayilari,
-                hucreKademeleri);
+                hucreKademeleri,
+                unluSayilari);
         }
 
-        private (int Sayi, Kademe? Kademe) Hucre(int a, int b)
+        private (int Sayi, Kademe Kademe, int UnluSayisi) Hucre(int a, int b)
         {
             var anahtar = a < b ? (a, b) : (b, a);
             if (_hucreler.TryGetValue(anahtar, out var hucre)) return hucre;
@@ -182,10 +284,45 @@ namespace ScoutIQ.API.Oyunlar
             var (x, y) = (_adaylar[a], _adaylar[b]);
             var (kucuk, buyuk) = x.Oyuncular.Count <= y.Oyuncular.Count ? (x.Oyuncular, y.Oyuncular) : (y.Oyuncular, x.Oyuncular);
             int sayi = kucuk.Count(buyuk.Contains);
-            var kademe = sayi == 0 ? null : ZorlukDagilimi.EnBilinen(x.Oynayanlar.Where(y.Oynayanlar.Contains), _kademeler);
 
-            return _hucreler[anahtar] = (sayi, kademe);
+            int unlu = 0, bilinen = 0;
+            foreach (var id in x.Oynayanlar.Where(y.Oynayanlar.Contains))
+            {
+                if (!_kademeler.TryGetValue(id, out var k)) continue;
+                if (k == Kademe.Unlu) unlu++;
+                else if (k == Kademe.Bilinen) bilinen++;
+            }
+
+            return _hucreler[anahtar] = (sayi, HucreKademesi(unlu, bilinen), unlu);
         }
+
+        // Uygulama başlıkları gösterir; cevap sayıları sunucuda, oyuncu birden fazla boş hücreye uyuyorsa
+        // hangisine yerleşeceğini seçmek için kullanılır. Cevapların kendisi tahtada yoktur.
+        public static object SoruVerisi(Izgara izgara)
+        {
+            object Baslik(Baslik b) => new
+            {
+                tip = TipMetni(b.Tip),
+                id = b.KulupId,
+                tm_id = b.TmId,
+                isim = b.Isim,
+                logo = b.LogoUrl
+            };
+
+            return new
+            {
+                satirlar = izgara.Satirlar.Select(Baslik).ToList(),
+                sutunlar = izgara.Sutunlar.Select(Baslik).ToList(),
+                cevap_sayilari = izgara.CevapSayilari,
+                hucre_kademeleri = izgara.HucreKademeleri.Select(ZorlukDagilimi.Metin).ToList()
+            };
+        }
+
+        // gunluk_oyunlar'dan okunan geçmiş tahta
+        public static Gecmis GecmisCoz(DateTime tarih, IzgaraTahtaKaydi tahta) => new(
+            tarih,
+            tahta.Satirlar.Select(b => Anahtar(b.Tip, b.TmId)).ToList(),
+            tahta.Sutunlar.Select(b => Anahtar(b.Tip, b.TmId)).ToList());
 
         private List<T> RastgeleSec<T>(List<T> liste, int adet)
         {

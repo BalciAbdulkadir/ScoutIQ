@@ -464,21 +464,67 @@ namespace ScoutIQ.API.Jobs
             if (eksikler.Count == 0) return;
 
             var veri = await IzgaraVerisiniOku();
+            var gecmis = await IzgaraGecmisiniOku(tarih);
             foreach (var zorluk in eksikler)
             {
-                var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler);
+                var secici = new IzgaraSoruSecici();
+                var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler,
+                    tarih, gecmis.GetValueOrDefault(zorluk, new List<IzgaraSoruSecici.Gecmis>()));
                 if (izgara == null)
                 {
                     Console.WriteLine($"Uyarı: Izgara ({zorluk}) için kurallara uyan tahta kurulamadı.");
                     continue;
                 }
+                IzgaraEsnetmesiniYaz(zorluk, secici.EsnetmeAdimi);
 
-                if (await OyunEkle("izgara", zorluk, tarih, IzgaraSoruVerisi(izgara)) != null)
+                if (await OyunEkle("izgara", zorluk, tarih, IzgaraSoruSecici.SoruVerisi(izgara)) != null)
                     IzgarayiYaz(izgara);
             }
         }
 
-        // Veritabanına yazmadan her moddan bir tahta seçip ekrana basar:
+        private static void IzgaraEsnetmesiniYaz(Zorluk zorluk, int esnetmeAdimi)
+        {
+            if (esnetmeAdimi == 1)
+                Console.WriteLine($"Uyarı: Izgara ({zorluk}): {IzgaraSoruSecici.HucreTekrarGunu} günlük hücre tekrarı kuralı " +
+                                  $"{IzgaraSoruSecici.EsnekHucreTekrarGunu} güne indirildi.");
+            else if (esnetmeAdimi == 2)
+                Console.WriteLine($"Uyarı: Izgara ({zorluk}): tekrar kuralı bugün için kaldırıldı.");
+        }
+
+        // Aynı modun son HucreTekrarGunu günlük tahtaları (hedef tarih hariç), moda göre. Okunamazsa kural uygulanmaz.
+        private async Task<Dictionary<Zorluk, List<IzgaraSoruSecici.Gecmis>>> IzgaraGecmisiniOku(DateTime tarih)
+        {
+            var sonuc = new Dictionary<Zorluk, List<IzgaraSoruSecici.Gecmis>>();
+            try
+            {
+                var tipler = Enum.GetValues<Zorluk>().ToDictionary(z => ZorlukDagilimi.OyunTipi("izgara", z));
+                var baslangic = tarih.AddDays(-IzgaraSoruSecici.HucreTekrarGunu).ToString("yyyy-MM-dd");
+                var bitis = tarih.ToString("yyyy-MM-dd");
+                var kayitlar = await HepsiniOku<IzgaraOyunKaydi>("id, oyun_tipi, tarih, soru_verisi", g => g.Id,
+                    s => s.Filter("oyun_tipi", Operator.In, tipler.Keys.Cast<object>().ToList())
+                          .Filter("tarih", Operator.GreaterThanOrEqual, baslangic)
+                          .Filter("tarih", Operator.LessThan, bitis));
+
+                foreach (var k in kayitlar)
+                {
+                    if (k.SoruVerisi == null || !tipler.TryGetValue(k.OyunTipi, out var zorluk)) continue;
+                    if (!sonuc.TryGetValue(zorluk, out var liste)) sonuc[zorluk] = liste = new();
+                    liste.Add(IzgaraSoruSecici.GecmisCoz(k.Tarih, k.SoruVerisi));
+                }
+                Console.WriteLine($"Izgara: son {IzgaraSoruSecici.HucreTekrarGunu} günde {kayitlar.Count} tahta okundu (tekrar kuralı).");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: geçmiş Izgara tahtaları okunamadı, tekrar kuralı uygulanmayacak: {ex.Message}");
+            }
+            return sonuc;
+        }
+
+        public const int IzgaraOnizlemeDenemesi = 30;
+
+        // Veritabanına yazmadan her moddan IzgaraOnizlemeDenemesi tahta dener (geçmişsiz, sadece eşiğin etkisi görünsün),
+        // kaç denemede kurulamadığını ve hücre başına ünlü cevap sayılarının dağılımını yazar. Sonra aynı sayıda ardışık
+        // günü tekrar kuralıyla dener (her gün öncekilerin geçmişiyle), kaç günde kuralın esnetildiğini yazar.
         // dotnet run -- --izgara-onizleme
         public async Task IzgaraOnizleme()
         {
@@ -486,12 +532,46 @@ namespace ScoutIQ.API.Jobs
             var veri = await IzgaraVerisiniOku(ayrintili: true);
             foreach (var zorluk in Enum.GetValues<Zorluk>())
             {
-                var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler);
                 Console.WriteLine($"\nIzgara ({zorluk}) önizleme (veritabanına yazılmadı):");
-                if (izgara == null)
-                    Console.WriteLine("   Kurallara uyan tahta kurulamadı.");
-                else
-                    IzgarayiYaz(izgara);
+                var tahtalar = new List<IzgaraSoruSecici.Izgara>();
+                int kurulamayan = 0;
+                for (int i = 0; i < IzgaraOnizlemeDenemesi; i++)
+                {
+                    var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler);
+                    if (izgara == null) kurulamayan++;
+                    else tahtalar.Add(izgara);
+                }
+                Console.WriteLine($"   {IzgaraOnizlemeDenemesi} denemede {kurulamayan} kurulamadı.");
+                if (tahtalar.Count > 0)
+                {
+                    IzgarayiYaz(tahtalar[0]);
+                    foreach (var kademe in Enum.GetValues<Kademe>())
+                    {
+                        var unlu = tahtalar.SelectMany(t => t.UnluCevapSayilari.Where((_, i) => t.HucreKademeleri[i] == kademe)).ToList();
+                        if (unlu.Count == 0) continue;
+                        var dagilim = unlu.GroupBy(u => Math.Min(u, 10)).OrderBy(g => g.Key)
+                            .Select(g => $"{(g.Key == 10 ? "10+" : g.Key.ToString())}: {g.Count()}");
+                        Console.WriteLine($"   {ZorlukDagilimi.Metin(kademe)} hücrelerde ünlü cevap sayısı -> hücre sayısı: {string.Join(", ", dagilim)}");
+                    }
+                }
+
+                // Tekrar kuralıyla ardışık günler
+                var gecmis = new List<IzgaraSoruSecici.Gecmis>();
+                var esnetmeler = new int[3];
+                int gunlukKurulamayan = 0;
+                var gun = DateTime.Today.AddDays(1);
+                for (int i = 0; i < IzgaraOnizlemeDenemesi; i++, gun = gun.AddDays(1))
+                {
+                    var secici = new IzgaraSoruSecici();
+                    var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler, gun, gecmis);
+                    if (izgara == null) { gunlukKurulamayan++; continue; }
+                    esnetmeler[secici.EsnetmeAdimi]++;
+                    gecmis.Add(new IzgaraSoruSecici.Gecmis(gun, izgara.Satirlar.Select(IzgaraSoruSecici.Anahtar).ToList(),
+                        izgara.Sutunlar.Select(IzgaraSoruSecici.Anahtar).ToList()));
+                }
+                Console.WriteLine($"   Tekrar kuralıyla {IzgaraOnizlemeDenemesi} ardışık gün: {esnetmeler[0]} kuralla, " +
+                                  $"{esnetmeler[1]} {IzgaraSoruSecici.EsnekHucreTekrarGunu} güne inerek, {esnetmeler[2]} kural kalkarak kuruldu, " +
+                                  $"{gunlukKurulamayan} kurulamadı.");
             }
         }
 
@@ -508,28 +588,6 @@ namespace ScoutIQ.API.Jobs
 
             Console.WriteLine($"Izgara verisi: {kulupIdleri.Count} kulüpte {kariyer.Count} kariyer kaydı, {milliKariyer.Count} milli takım kaydı.");
             return new IzgaraVerisi(kulupler, kariyer, milliKariyer);
-        }
-
-        // Uygulama başlıkları gösterir; cevap sayıları sunucuda, oyuncu birden fazla boş hücreye uyuyorsa
-        // hangisine yerleşeceğini seçmek için kullanılır. Cevapların kendisi tahtada yoktur.
-        private static object IzgaraSoruVerisi(IzgaraSoruSecici.Izgara izgara)
-        {
-            object Baslik(IzgaraSoruSecici.Baslik b) => new
-            {
-                tip = b.Tip == IzgaraSoruSecici.BaslikTipi.Kulup ? "kulup" : "milli",
-                id = b.KulupId,
-                tm_id = b.TmId,
-                isim = b.Isim,
-                logo = b.LogoUrl
-            };
-
-            return new
-            {
-                satirlar = izgara.Satirlar.Select(Baslik).ToList(),
-                sutunlar = izgara.Sutunlar.Select(Baslik).ToList(),
-                cevap_sayilari = izgara.CevapSayilari,
-                hucre_kademeleri = izgara.HucreKademeleri.Select(ZorlukDagilimi.Metin).ToList()
-            };
         }
 
         private static void IzgarayiYaz(IzgaraSoruSecici.Izgara izgara)

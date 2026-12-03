@@ -44,11 +44,33 @@ public class IzgaraSoruSeciciTests
 
         public Izgara? Sec(int tohum, Zorluk zorluk) =>
             new IzgaraSoruSecici(new Random(tohum)).Sec(zorluk, Kulupler, Kariyer, MilliKariyer, Kademeler);
+
+        public (Izgara? Izgara, int Esnetme) Sec(int tohum, Zorluk zorluk, DateTime hedefTarih, IEnumerable<Gecmis> gecmis)
+        {
+            var secici = new IzgaraSoruSecici(new Random(tohum));
+            var izgara = secici.Sec(zorluk, Kulupler, Kariyer, MilliKariyer, Kademeler, hedefTarih, gecmis);
+            return (izgara, secici.EsnetmeAdimi);
+        }
+
+        // Hücrenin beklenen kademesi: kademe hesabına giren (kulüpte yeterince oynamış) cevapların sayısından
+        public Kademe HucreKademesi(Baslik a, Baslik b)
+        {
+            var ortak = Oyunculari(a, true).Intersect(Oyunculari(b, true)).Where(Kademeler.ContainsKey).Select(o => Kademeler[o]).ToList();
+            return IzgaraSoruSecici.HucreKademesi(ortak.Count(k => k == Kademe.Unlu), ortak.Count(k => k == Kademe.Bilinen));
+        }
     }
+
+    private static Gecmis GecmisTahta(DateTime tarih, Izgara izgara) =>
+        new(tarih, izgara.Satirlar.Select(Anahtar).ToList(), izgara.Sutunlar.Select(Anahtar).ToList());
+
+    private static HashSet<(string, string)> Hucreler(Gecmis g) =>
+        (from a in g.Satirlar from b in g.Sutunlar select string.CompareOrdinal(a, b) < 0 ? (a, b) : (b, a)).ToHashSet();
+
+    private static HashSet<(string, string)> Hucreler(Izgara i) => Hucreler(GecmisTahta(default, i));
 
     private const string Fransa = "3377", Ispanya = "3375", Turkiye = "3381", Sirbistan = "3438", Gana = "3441";
 
-    // Hücrenin en bilinen cevabının kademesi, çiftten çifte değişir: ünlü ağırlıklı, arada bilinen ve diğer
+    // Hücrenin kademesi çiftten çifte değişir: ünlü ağırlıklı, arada bilinen ve diğer
     private static Kademe CiftKademesi(int a, int b) => ((a * 31 + b * 17) % 10) switch
     {
         < 6 => Kademe.Unlu,
@@ -72,8 +94,10 @@ public class IzgaraSoruSeciciTests
 
         void UcOyuncu(Kulup kulup, Kademe kademe, Kulup? ikinci = null, string? milli = null, string milliIsim = "")
         {
-            // En bilinen oyuncu verilen kademede, diğer ikisi daha az bilinen ya da havuz dışı
-            v.OyuncuEkle(kulup, 1, kademe, ikinci, milli, milliIsim);
+            // Hücreyi o kademeye taşıyan KademeEsigi oyuncu (ünlü hücrenin 1 tanesi bilinen değil ünlü kalır, bilinen
+            // hücrenin 1 tanesi ünlüdür: kademe sayıyla belirlenir), artı bir daha az bilinen ve bir havuz dışı oyuncu
+            v.OyuncuEkle(kulup, KademeEsigi - 1, kademe, ikinci, milli, milliIsim);
+            v.OyuncuEkle(kulup, 1, kademe == Kademe.Bilinen ? Kademe.Unlu : kademe, ikinci, milli, milliIsim);
             v.OyuncuEkle(kulup, 1, Kademe.Diger, ikinci, milli, milliIsim);
             v.OyuncuEkle(kulup, 1, null, ikinci, milli, milliIsim);
         }
@@ -146,8 +170,7 @@ public class IzgaraSoruSeciciTests
                 Assert.Equal(gercek, izgara.CevapSayilari[s * Boyut + t]);
                 Assert.True(gercek >= MinCevap, $"{satir.Isim} x {sutun.Isim}: {gercek} cevap");
 
-                var gercekKademe = ZorlukDagilimi.EnBilinen(veri.Oyunculari(satir, true).Intersect(veri.Oyunculari(sutun, true)), veri.Kademeler);
-                Assert.Equal(gercekKademe, izgara.HucreKademeleri[s * Boyut + t]);
+                Assert.Equal(veri.HucreKademesi(satir, sutun), izgara.HucreKademeleri[s * Boyut + t]);
             }
         }
 
@@ -290,5 +313,204 @@ public class IzgaraSoruSeciciTests
         veri.MilliKariyer.RemoveAll(m => OrtaMilliTakimlar.ContainsKey(m.MilliTakimTmId));
 
         Assert.Null(veri.Sec(1, Zorluk.Orta));
+    }
+
+    [Theory]
+    [InlineData(3, 0, Kademe.Unlu)]
+    [InlineData(5, 2, Kademe.Unlu)]
+    [InlineData(2, 1, Kademe.Bilinen)]
+    [InlineData(1, 2, Kademe.Bilinen)]
+    [InlineData(0, 3, Kademe.Bilinen)]
+    [InlineData(1, 0, Kademe.Diger)]
+    [InlineData(1, 1, Kademe.Diger)]
+    [InlineData(0, 0, Kademe.Diger)]
+    public void HucreKademesi_CevapSayisinaGore(int unlu, int bilinen, Kademe beklenen)
+    {
+        Assert.Equal(beklenen, IzgaraSoruSecici.HucreKademesi(unlu, bilinen));
+    }
+
+    [Fact]
+    public void Sec_TekUnlusuOlanHucre_UnluSayilmaz()
+    {
+        var v = new TestVerisi();
+        var kulupler = new[]
+        {
+            v.Kulup("141", "Galatasaray"), v.Kulup("36", "Fenerbahce"), v.Kulup("281", "Manchester City"),
+            v.Kulup("418", "Real Madrid"), v.Kulup("131", "FC Barcelona"), v.Kulup("506", "Juventus FC"),
+        };
+        // Her hücrenin 1 ünlü ve 4 diğer cevabı var: eski kurala göre ünlü hücre, yenisine göre diğer
+        for (int i = 0; i < kulupler.Length; i++)
+        {
+            for (int j = i + 1; j < kulupler.Length; j++)
+            {
+                v.OyuncuEkle(kulupler[i], 1, Kademe.Unlu, kulupler[j]);
+                v.OyuncuEkle(kulupler[i], 4, Kademe.Diger, kulupler[j]);
+            }
+        }
+
+        Assert.Null(v.Sec(1, Zorluk.Kolay));
+
+        // Ünlü sayısı eşiğe çıkınca kolay tahta kurulur
+        for (int i = 0; i < kulupler.Length; i++)
+            for (int j = i + 1; j < kulupler.Length; j++)
+                v.OyuncuEkle(kulupler[i], KademeEsigi - 1, Kademe.Unlu, kulupler[j]);
+
+        var izgara = v.Sec(1, Zorluk.Kolay);
+        Assert.NotNull(izgara);
+        Assert.All(izgara!.HucreKademeleri, k => Assert.Equal(Kademe.Unlu, k));
+        Assert.All(izgara.UnluCevapSayilari, u => Assert.Equal(KademeEsigi, u));
+    }
+
+    [Fact]
+    public void Sec_KulupteAzOynamisUnluler_HucreyiUnluYapmaz()
+    {
+        var v = new TestVerisi();
+        var kulupler = new[]
+        {
+            v.Kulup("141", "Galatasaray"), v.Kulup("36", "Fenerbahce"), v.Kulup("281", "Manchester City"),
+            v.Kulup("418", "Real Madrid"), v.Kulup("131", "FC Barcelona"), v.Kulup("506", "Juventus FC"),
+        };
+        // 1 ünlü yeterince oynamış, 5 ünlü kulüpte az oynamış: cevap olarak sayılırlar, kademe hesabına girmezler
+        for (int i = 0; i < kulupler.Length; i++)
+        {
+            for (int j = i + 1; j < kulupler.Length; j++)
+            {
+                v.OyuncuEkle(kulupler[i], 1, Kademe.Unlu, kulupler[j]);
+                v.OyuncuEkle(kulupler[i], 5, Kademe.Unlu, kulupler[j], macSayisi: KariyerGecmisi.MinSoruMaci - 1);
+            }
+        }
+
+        Assert.Null(v.Sec(1, Zorluk.Kolay));
+    }
+
+    private static readonly DateTime Hedef = new(2026, 12, 10);
+
+    // ZenginVeri'de bütün hücreleri ünlü olan kolay tahta az: tekrar kuralı kolayda hemen esnerdi.
+    // Kolay için 10 büyük kulübün her çifti ünlü hücre olan veri kullanılır.
+    private static TestVerisi TekrarVerisi(Zorluk zorluk)
+    {
+        if (zorluk != Zorluk.Kolay) return ZenginVeri();
+
+        var v = new TestVerisi();
+        var kulupler = new[] { "141", "36", "281", "418", "131", "506", "5", "27", "31", "11" }
+            .Select(id => v.Kulup(id, $"Kulup {id}")).ToArray();
+        for (int i = 0; i < kulupler.Length; i++)
+            for (int j = i + 1; j < kulupler.Length; j++)
+                v.OyuncuEkle(kulupler[i], KademeEsigi, Kademe.Unlu, kulupler[j]);
+        return v;
+    }
+
+    public static IEnumerable<object[]> Zorluklar() => Enum.GetValues<Zorluk>().Select(z => new object[] { z });
+
+    [Theory]
+    [MemberData(nameof(Zorluklar))]
+    public void Sec_TekrarKurali_SonOnDortGunduHucreTekrarGelmez(Zorluk zorluk)
+    {
+        var veri = TekrarVerisi(zorluk);
+        // 13 gün önceki ve 3 gün önceki tahtalar
+        var gecmis = new[] { GecmisTahta(Hedef.AddDays(-13), veri.Sec(100, zorluk)!), GecmisTahta(Hedef.AddDays(-3), veri.Sec(101, zorluk)!) };
+        var yasak = gecmis.SelectMany(Hucreler).ToHashSet();
+
+        for (int tohum = 0; tohum < 20; tohum++)
+        {
+            var (izgara, esnetme) = veri.Sec(tohum, zorluk, Hedef, gecmis);
+            Assert.NotNull(izgara);
+            Assert.Equal(0, esnetme);
+            Assert.Empty(Hucreler(izgara!).Intersect(yasak));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Zorluklar))]
+    public void Sec_TekrarKurali_DunkuTahtaylaEnFazlaIkiOrtakBaslik(Zorluk zorluk)
+    {
+        var veri = TekrarVerisi(zorluk);
+        var dun = GecmisTahta(Hedef.AddDays(-1), veri.Sec(200, zorluk)!);
+        var dunkuBasliklar = dun.Satirlar.Concat(dun.Sutunlar).ToHashSet();
+
+        for (int tohum = 0; tohum < 20; tohum++)
+        {
+            var (izgara, esnetme) = veri.Sec(tohum, zorluk, Hedef, new[] { dun });
+            Assert.NotNull(izgara);
+            Assert.Equal(0, esnetme);
+            Assert.True(izgara!.Satirlar.Concat(izgara.Sutunlar).Select(Anahtar).Count(dunkuBasliklar.Contains) <= MaxDunkuOrtakBaslik);
+        }
+    }
+
+    [Fact]
+    public void Sec_TekrarKurali_OnDortGundenEskiTahtaKisitlamaz_GelecekTarihliDe()
+    {
+        var veri = ZenginVeri();
+        var izgara = veri.Sec(7, Zorluk.Kolay)!;
+
+        // Aynı tohumla geçmişsiz seçilen tahta, 14 gün önce ya da hedef günde/sonrasında sorulmuş olsa da aynen çıkar
+        foreach (var tarih in new[] { Hedef.AddDays(-HucreTekrarGunu), Hedef, Hedef.AddDays(1) })
+        {
+            var (tekrar, esnetme) = veri.Sec(7, Zorluk.Kolay, Hedef, new[] { GecmisTahta(tarih, izgara) });
+            Assert.Equal(0, esnetme);
+            Assert.Equal(Hucreler(izgara), Hucreler(tekrar!));
+        }
+    }
+
+    // Altı kulüp, her çift ünlü hücre: kolay tahta kurulur ama her tahta altı kulübü de kullanır
+    private static (TestVerisi Veri, Gecmis Tumu) AltiKulupVerisi()
+    {
+        var v = new TestVerisi();
+        var kulupler = new[]
+        {
+            v.Kulup("141", "Galatasaray"), v.Kulup("36", "Fenerbahce"), v.Kulup("281", "Manchester City"),
+            v.Kulup("418", "Real Madrid"), v.Kulup("131", "FC Barcelona"), v.Kulup("506", "Juventus FC"),
+        };
+        for (int i = 0; i < kulupler.Length; i++)
+            for (int j = i + 1; j < kulupler.Length; j++)
+                v.OyuncuEkle(kulupler[i], KademeEsigi, Kademe.Unlu, kulupler[j]);
+
+        // Bütün kulüpler hem satırda hem sütunda: 15 çiftin hepsi geçmiş hücre olur
+        var anahtarlar = kulupler.Select(k => Anahtar("kulup", k.TransfermarktId)).ToList();
+        return (v, new Gecmis(default, anahtarlar, anahtarlar));
+    }
+
+    [Theory]
+    [InlineData(-10, 1)] // 10 gün önce: 14 günlük kural tutmaz, 7 güne inince kurulur
+    [InlineData(-3, 2)]  // 3 gün önce: 7 günde de tutmaz, kural kalkar
+    [InlineData(-14, 0)] // 14 gün önce: kural kısıtlamaz
+    public void Sec_TekrarKurali_SirayalaEsnetilir_TahtasizGunOlmaz(int gunFarki, int beklenenEsnetme)
+    {
+        var (veri, tumu) = AltiKulupVerisi();
+        var gecmis = new[] { tumu with { Tarih = Hedef.AddDays(gunFarki) } };
+
+        var (izgara, esnetme) = veri.Sec(1, Zorluk.Kolay, Hedef, gecmis);
+
+        Assert.NotNull(izgara);
+        Assert.Equal(beklenenEsnetme, esnetme);
+    }
+
+    [Fact]
+    public void Sec_TekrarKurali_DunkuTahtaTutmazsa_KuralKalkar()
+    {
+        // Dünkü tahta altı kulübün hepsini kullandı (hücreleri değil, başlıkları): her tahta 6 ortak başlık taşır
+        var (veri, tumu) = AltiKulupVerisi();
+        var dun = new Gecmis(Hedef.AddDays(-1), tumu.Satirlar.Take(3).ToList(), tumu.Satirlar.Skip(3).ToList());
+
+        var (izgara, esnetme) = veri.Sec(1, Zorluk.Kolay, Hedef, new[] { dun });
+
+        Assert.NotNull(izgara);
+        Assert.Equal(2, esnetme);
+    }
+
+    [Fact]
+    public void SoruVerisi_GecmisOlarakGeriOkunur()
+    {
+        var veri = ZenginVeri();
+        var izgara = veri.Sec(5, Zorluk.Orta)!;
+
+        // Postgrest soru_verisi'ni System.Text.Json ile çözer
+        var json = System.Text.Json.JsonSerializer.Serialize(SoruVerisi(izgara));
+        var kayit = System.Text.Json.JsonSerializer.Deserialize<IzgaraTahtaKaydi>(json)!;
+        var gecmis = GecmisCoz(Hedef, kayit);
+
+        Assert.Equal(izgara.Satirlar.Select(Anahtar), gecmis.Satirlar);
+        Assert.Equal(izgara.Sutunlar.Select(Anahtar), gecmis.Sutunlar);
+        Assert.Contains(gecmis.Satirlar.Concat(gecmis.Sutunlar), a => a.StartsWith("milli:"));
     }
 }
