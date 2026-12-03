@@ -16,7 +16,8 @@ Havuza girmeyip veritabanındaki bir kulüpte ya da A milli takımda en az 1 ma�
 sadece cevap olarak kabul edilir. Bunların hiçbirinde maçı olmayan oyuncuların kademesi boştur.
 
 Skor: her bileşen havuzdaki yüzdelik sırasına çevrilir ("havuzdakilerin yüzde kaçından yüksek") ve ağırlıklı
-ortalaması alınır. Verisi olmayan bileşen (ör. efsanenin piyasa değeri) o oyuncu için atlanır.
+ortalaması alınır. Verisi olmayan bileşen (ör. efsanenin piyasa değeri) o oyuncu için atlanır. Üst lig maçı 0 olup en
+az EFSANE_WIKI_DIL_ESIGI dilde Wikipedia sayfası olan oyuncuda (6 lig dışında kariyer yapmış efsane) maç bileşeni atlanır.
 """
 import csv
 import random
@@ -33,6 +34,11 @@ MIN_UST_LIG_MAC = 100
 MIN_MILLI_MAC = 20
 UNLU_SAYISI = 500
 BILINEN_SAYISI = 1500
+
+# 6 lig dışında kariyer yapmış efsaneler (Pelé, Yashin, Eusébio): üst lig maçı 0 ama en az bu kadar dilde Wikipedia
+# sayfası var. Onlarda maç bileşeni hesaba katılmaz, ağırlığı diğer bileşenlere orantılı dağılır. Diğer oyuncularda
+# 0 maç gerçek veridir ve sayılır.
+EFSANE_WIKI_DIL_ESIGI = 40
 
 # Türkçe görüntülenme, Türk kullanıcının tanıdığı Süper Lig yıldızlarını yukarı taşımak için en yüksek ağırlıktır
 AGIRLIKLAR = {
@@ -120,7 +126,10 @@ def kademeleri_hesapla(oyuncular, milli_mac, mac_yapanlar):
     siralar = {kolon: yuzdelik_sira({o["id"]: o[kolon] for o in havuz}) for kolon in AGIRLIKLAR}
     for o in havuz:
         toplam = agirlik_toplami = 0.0
+        efsane = o["ust_lig_mac"] == 0 and (o["wiki_dil_sayisi"] or 0) >= EFSANE_WIKI_DIL_ESIGI
         for kolon, agirlik in AGIRLIKLAR.items():
+            if kolon == "ust_lig_mac" and efsane:
+                continue
             if o["id"] in siralar[kolon]:
                 toplam += agirlik * siralar[kolon][o["id"]]
                 agirlik_toplami += agirlik
