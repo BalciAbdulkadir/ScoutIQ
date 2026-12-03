@@ -488,7 +488,9 @@ namespace ScoutIQ.API.Jobs
                 Console.WriteLine($"Uyarı: Izgara ({zorluk}): {IzgaraSoruSecici.HucreTekrarGunu} günlük hücre tekrarı kuralı " +
                                   $"{IzgaraSoruSecici.EsnekHucreTekrarGunu} güne indirildi.");
             else if (esnetmeAdimi == 2)
-                Console.WriteLine($"Uyarı: Izgara ({zorluk}): tekrar kuralı bugün için kaldırıldı.");
+                Console.WriteLine($"Uyarı: Izgara ({zorluk}): hücre tekrarı kuralı bugün için kaldırıldı (dünkü tahta kuralı uygulandı).");
+            else if (esnetmeAdimi == 3)
+                Console.WriteLine($"Uyarı: Izgara ({zorluk}): tekrar kuralı bugün için tamamen kaldırıldı.");
         }
 
         // Aynı modun son HucreTekrarGunu günlük tahtaları (hedef tarih hariç), moda göre. Okunamazsa kural uygulanmaz.
@@ -565,7 +567,7 @@ namespace ScoutIQ.API.Jobs
 
                 // Tekrar kuralıyla ardışık günler
                 var gecmis = okunan.ToList();
-                var esnetmeler = new int[3];
+                var esnetmeler = new int[4];
                 int gunlukKurulamayan = 0;
                 var gun = ilkGun;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++, gun = gun.AddDays(1))
@@ -578,7 +580,8 @@ namespace ScoutIQ.API.Jobs
                         izgara.Sutunlar.Select(IzgaraSoruSecici.Anahtar).ToList()));
                 }
                 Console.WriteLine($"   Tekrar kuralıyla {IzgaraOnizlemeDenemesi} ardışık gün: {esnetmeler[0]} kuralla, " +
-                                  $"{esnetmeler[1]} {IzgaraSoruSecici.EsnekHucreTekrarGunu} güne inerek, {esnetmeler[2]} kural kalkarak kuruldu, " +
+                                  $"{esnetmeler[1]} {IzgaraSoruSecici.EsnekHucreTekrarGunu} güne inerek, {esnetmeler[2]} hücre kuralı kalkarak, " +
+                                  $"{esnetmeler[3]} kural tamamen kalkarak kuruldu, " +
                                   $"{gunlukKurulamayan} kurulamadı.");
             }
         }

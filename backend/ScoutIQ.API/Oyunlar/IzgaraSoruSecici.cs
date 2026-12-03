@@ -17,7 +17,8 @@ namespace ScoutIQ.API.Oyunlar
     // tam uyar (ZorlukDagilimi): kolay 9 ünlü, orta 5 ünlü + 4 bilinen, zor 4 ünlü + 3 bilinen + 2 diğer hücre.
     // Tekrar kuralı (aynı modda, gün sayımı hedef tarihe göre): aynı hücre (iki başlığın sırasız çifti) HucreTekrarGunu
     // gün içinde tekrar gelmez, dünkü tahtayla en fazla MaxDunkuOrtakBaslik ortak başlık olur. Kurulamazsa önce
-    // gün sayısı EsnekHucreTekrarGunu'ne iner, sonra kural o gün için kalkar: tahtasız gün olmaz.
+    // gün sayısı EsnekHucreTekrarGunu'ne iner, sonra hücre kuralı kalkar (dünkü tahta kuralı kalır, 3 Aralık 2026 kararı),
+    // o da tutmazsa dünkü tahta kuralı da kalkar: tahtasız gün olmaz.
     // Milli takımlar hep aynı eksende olur: "Fransa x İspanya" gibi neredeyse çözümsüz hücre oluşmaz.
     // Oyun kuralları (oyuncu tekrarı yok, hücreye yerleştirme, süre) sunucuda, 011_izgara.sql ve 013_izgara_sure.sql'de.
     public class IzgaraSoruSecici
@@ -81,7 +82,7 @@ namespace ScoutIQ.API.Oyunlar
             : Kademe.Diger;
 
         // Son Sec çağrısında tekrar kuralının ne kadar esnetildiği: 0 esnetilmedi, 1 gün sayısı EsnekHucreTekrarGunu'ne indi,
-        // 2 kural kalktı. Geçmiş verilmediyse 0.
+        // 2 hücre kuralı kalktı (dünkü tahta kuralı duruyor), 3 iki kural da kalktı. Geçmiş verilmediyse 0.
         public int EsnetmeAdimi { get; private set; }
 
         // Arama deneme üst sınırı: veri yetersizse aramayı sonsuza kadar sürdürmesin.
@@ -156,14 +157,15 @@ namespace ScoutIQ.API.Oyunlar
             bool sadeceUnlu = hedef.Where(h => h.Value > 0).All(h => h.Key == Kademe.Unlu);
 
             var gecmisListe = hedefTarih == null ? new List<Gecmis>() : (gecmis ?? Enumerable.Empty<Gecmis>()).ToList();
-            // Aşamalar: tam kural, gün sayısı inmiş kural, kural yok. Geçmiş yoksa sadece son aşama.
-            int?[] asamalar = gecmisListe.Count == 0
-                ? new int?[] { null }
-                : new int?[] { HucreTekrarGunu, EsnekHucreTekrarGunu, null };
+            // Aşamalar (hücre tekrar günü, dünkü tahta kuralı): tam kural, gün sayısı inmiş, hücre kuralı yok, kural yok.
+            // Geçmiş yoksa sadece son aşama.
+            var asamalar = gecmisListe.Count == 0
+                ? new[] { (0, false) }
+                : new[] { (HucreTekrarGunu, true), (EsnekHucreTekrarGunu, true), (0, true), (0, false) };
 
             for (int a = 0; a < asamalar.Length; a++)
             {
-                TekrarKurallariniKur(asamalar[a], hedefTarih ?? default, gecmisListe);
+                TekrarKurallariniKur(asamalar[a].Item1, asamalar[a].Item2, hedefTarih ?? default, gecmisListe);
                 for (int deneme = 0; deneme < MaxDeneme; deneme++)
                 {
                     // Kolayda milli takım yok; orta ve zorda 1 ya da 2
@@ -180,12 +182,12 @@ namespace ScoutIQ.API.Oyunlar
             return null;
         }
 
-        // gun null: kural yok. Yoksa son "gun" günün tahtalarındaki hücreler yasak, dünkü tahtanın başlıkları sayılır.
-        private void TekrarKurallariniKur(int? gun, DateTime hedefTarih, List<Gecmis> gecmis)
+        // Son hucreGunu günün tahtalarındaki hücreler yasak (0: hücre kuralı yok); dunku ise dünkü tahtanın başlıkları sayılır.
+        private void TekrarKurallariniKur(int hucreGunu, bool dunku, DateTime hedefTarih, List<Gecmis> gecmis)
         {
             _yasakHucreler = new HashSet<(int, int)>();
             _dunkuBasliklar = new HashSet<int>();
-            if (gun == null) return;
+            if (hucreGunu == 0 && !dunku) return;
 
             var indisler = new Dictionary<string, int>();
             for (int i = 0; i < _adaylar.Count; i++)
@@ -194,18 +196,21 @@ namespace ScoutIQ.API.Oyunlar
             foreach (var g in gecmis)
             {
                 int fark = (hedefTarih.Date - g.Tarih.Date).Days;
-                if (fark < 1 || fark >= gun.Value) continue;
+                if (fark < 1) continue;
 
-                foreach (var s in g.Satirlar)
+                if (fark < hucreGunu)
                 {
-                    foreach (var t in g.Sutunlar)
+                    foreach (var s in g.Satirlar)
                     {
-                        if (indisler.TryGetValue(s, out var x) && indisler.TryGetValue(t, out var y))
-                            _yasakHucreler.Add(x < y ? (x, y) : (y, x));
+                        foreach (var t in g.Sutunlar)
+                        {
+                            if (indisler.TryGetValue(s, out var x) && indisler.TryGetValue(t, out var y))
+                                _yasakHucreler.Add(x < y ? (x, y) : (y, x));
+                        }
                     }
                 }
 
-                if (fark == 1)
+                if (dunku && fark == 1)
                 {
                     foreach (var b in g.Satirlar.Concat(g.Sutunlar))
                         if (indisler.TryGetValue(b, out var i)) _dunkuBasliklar.Add(i);

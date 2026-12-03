@@ -472,7 +472,7 @@ public class IzgaraSoruSeciciTests
 
     [Theory]
     [InlineData(-10, 1)] // 10 gün önce: 14 günlük kural tutmaz, 7 güne inince kurulur
-    [InlineData(-3, 2)]  // 3 gün önce: 7 günde de tutmaz, kural kalkar
+    [InlineData(-3, 2)]  // 3 gün önce: 7 günde de tutmaz, hücre kuralı kalkar
     [InlineData(-14, 0)] // 14 gün önce: kural kısıtlamaz
     public void Sec_TekrarKurali_SirayalaEsnetilir_TahtasizGunOlmaz(int gunFarki, int beklenenEsnetme)
     {
@@ -486,7 +486,7 @@ public class IzgaraSoruSeciciTests
     }
 
     [Fact]
-    public void Sec_TekrarKurali_DunkuTahtaTutmazsa_KuralKalkar()
+    public void Sec_TekrarKurali_DunkuTahtaDaTutmazsa_KuralTamamenKalkar()
     {
         // Dünkü tahta altı kulübün hepsini kullandı (hücreleri değil, başlıkları): her tahta 6 ortak başlık taşır
         var (veri, tumu) = AltiKulupVerisi();
@@ -495,7 +495,26 @@ public class IzgaraSoruSeciciTests
         var (izgara, esnetme) = veri.Sec(1, Zorluk.Kolay, Hedef, new[] { dun });
 
         Assert.NotNull(izgara);
-        Assert.Equal(2, esnetme);
+        Assert.Equal(3, esnetme);
+    }
+
+    [Fact]
+    public void Sec_TekrarKurali_HucreKuraliKalkincaDunkuTahtaKuraliKalir()
+    {
+        // 10 kulübün 45 çiftinin hepsi 3 gün önce sorulmuş: hücre kuralı 14 ve 7 günde tutmaz
+        var veri = TekrarVerisi(Zorluk.Kolay);
+        var anahtarlar = veri.Kulupler.Select(k => Anahtar("kulup", k.TransfermarktId)).ToList();
+        var ucGunOnce = new Gecmis(Hedef.AddDays(-3), anahtarlar, anahtarlar);
+        var dun = new Gecmis(Hedef.AddDays(-1), anahtarlar.Take(3).ToList(), anahtarlar.Skip(3).Take(3).ToList());
+        var dunkuBasliklar = dun.Satirlar.Concat(dun.Sutunlar).ToHashSet();
+
+        for (int tohum = 0; tohum < 20; tohum++)
+        {
+            var (izgara, esnetme) = veri.Sec(tohum, Zorluk.Kolay, Hedef, new[] { ucGunOnce, dun });
+            Assert.NotNull(izgara);
+            Assert.Equal(2, esnetme);
+            Assert.True(izgara!.Satirlar.Concat(izgara.Sutunlar).Select(Anahtar).Count(dunkuBasliklar.Contains) <= MaxDunkuOrtakBaslik);
+        }
     }
 
     [Fact]
