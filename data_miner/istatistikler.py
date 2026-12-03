@@ -1,11 +1,14 @@
 """
 Oyuncuların 6 ligdeki (Süper Lig + 5 büyük lig) toplam lig maçını Transfermarkt API'den çekip oyuncular.ust_lig_mac'a yazar.
+Bu liglerin Transfermarkt'ta ayrı turnuva olarak geçen eski hâlleri de sayılır (ESKI_UST_LIGLER).
 Oyuncu havuzuna girme şartlarından biridir (kademeler.py). Oyuncu başına tek istek atılır: /stats.
 Kupa ve Avrupa maçları sayılmaz; kulüp başına tüm resmi maçlar onem_verileri.py ile ayrıca tutulur.
 
 Kullanım:
     python istatistikler.py          # sadece istatistiği henüz çekilmemiş oyuncular
     python istatistikler.py --hepsi  # tüm oyuncular baştan
+    python istatistikler.py --eski   # 1975'ten önce doğmuş ya da doğum tarihi bilinmeyen oyuncular baştan
+                                     # (ESKI_UST_LIGLER değişince: eski liglerde sadece onların maçı olabilir)
     python istatistikler.py --is 8   # API'ye aynı anda atılan istek sayısı (varsayılan 4)
 
 Önce supabase/migrations/017_oyuncu_havuzu.sql çalıştırılmış olmalıdır.
@@ -20,10 +23,20 @@ from datetime import datetime, timezone
 from main import LIGLER, api_istek_at, supabase
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
+# 6 ligin Transfermarkt'ta ayrı turnuva olarak geçen eski hâlleri: 1992 öncesi İngiliz birinci ligi, Bundesliga öncesi
+# (1963'e kadar) bölgesel birinci ligler olan Oberliga'lar, Serie A öncesi Divisione Nazionale (1926–29).
+# İspanya, Fransa ve Türkiye'de eski yıllar da aynı lig kimliğiyle gelir.
+ESKI_UST_LIGLER = [
+    "EFD1",                                     # First Division (- 91/92)
+    "OLN1", "OLS1", "OLW1", "OSW1", "OLSB",     # Oberliga Nord, Süd, West, Südwest, Berlin (- 62/63)
+    "DivN", "DiNF",                             # Divisione Nazionale, Girone finale
+]
+UST_LIGLER = set(LIGLER) | set(ESKI_UST_LIGLER)
+ESKI_DOGUM_SINIRI = "1975-01-01"  # --eski: bu tarihten önce doğanlar eski liglerde oynamış olabilir
 VARSAYILAN_IS_SAYISI = 4
 
 
-def oyunculari_oku(hepsi):
+def oyunculari_oku(hepsi, eski=False):
     oyuncular = []
     bas = 0
     while True:
@@ -33,7 +46,9 @@ def oyunculari_oku(hepsi):
             .order("id")
             .range(bas, bas + SAYFA_BOYUTU - 1)
         )
-        if not hepsi:
+        if eski:
+            sorgu = sorgu.or_(f"dogum_tarihi.lt.{ESKI_DOGUM_SINIRI},dogum_tarihi.is.null")
+        elif not hepsi:
             sorgu = sorgu.is_("istatistik_cekim_tarihi", "null")
         sayfa = sorgu.execute().data
         oyuncular.extend(sayfa)
@@ -50,7 +65,7 @@ def istatistik_getir(oyuncu):
 
 
 def ust_lig_maci(istatistikler):
-    return sum(s.get("appearances") or 0 for s in istatistikler if s.get("competitionId") in LIGLER)
+    return sum(s.get("appearances") or 0 for s in istatistikler if s.get("competitionId") in UST_LIGLER)
 
 
 def kaydet(oyuncu_id, ust_lig_mac):
@@ -66,14 +81,14 @@ def is_sayisini_oku():
     try:
         return max(1, int(sys.argv[sys.argv.index("--is") + 1]))
     except (IndexError, ValueError):
-        print("Kullanım: python istatistikler.py [--hepsi] [--is SAYI]   örn: python istatistikler.py --is 8")
+        print("Kullanım: python istatistikler.py [--hepsi | --eski] [--is SAYI]   örn: python istatistikler.py --is 8")
         exit(1)
 
 
 if __name__ == "__main__":
     hepsi = "--hepsi" in sys.argv
     is_sayisi = is_sayisini_oku()
-    oyuncular = oyunculari_oku(hepsi)
+    oyuncular = oyunculari_oku(hepsi, "--eski" in sys.argv)
     toplam = len(oyuncular)
     print(f"İstatistik çekimi başlatılıyor. İşlenecek oyuncu: {toplam}, aynı anda istek: {is_sayisi}")
 
