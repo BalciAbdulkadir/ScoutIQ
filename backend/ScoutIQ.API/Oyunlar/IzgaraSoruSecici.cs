@@ -20,6 +20,11 @@ namespace ScoutIQ.API.Oyunlar
     // gün sayısı EsnekHucreTekrarGunu'ne iner, sonra hücre kuralı kalkar (dünkü tahta kuralı kalır, 3 Aralık 2026 kararı),
     // o da tutmazsa dünkü tahta kuralı da kalkar: tahtasız gün olmaz.
     // Milli takımlar hep aynı eksende olur: "Fransa x İspanya" gibi neredeyse çözümsüz hücre oluşmaz.
+    // Yeni başlık türleri (2 Aralık 2026 kararı, IzgaraYeniBasliklarAcik ile açılır): Orta ve Zor'da milli takımın yanında
+    // lig, kıta (Avrupa hariç), başarı ve 80 M€ üstü transfer de kulüp dışı başlık olabilir. Bir tahtada en fazla
+    // MaxKulupDisiBaslik kulüp dışı başlık olur, hepsi aynı eksende durur; milli takım dışındaki türlerden en fazla 1'er tane.
+    // Kapsayan çiftler (kulüp x kulübün ligi; kesişimi küçük başlığın sayılan oyuncularının yarısından fazlası olan çift)
+    // aynı tahtaya konmaz. Kolay değişmez: sadece büyük kulüpler.
     // Oyun kuralları (oyuncu tekrarı yok, hücreye yerleştirme, süre) sunucuda, 011_izgara.sql ve 013_izgara_sure.sql'de.
     public class IzgaraSoruSecici
     {
@@ -40,6 +45,33 @@ namespace ScoutIQ.API.Oyunlar
 
         public const int MaxMilliTakim = 2;
 
+        // Bir tahtada en fazla bu kadar kulüp dışı başlık (milli takım, lig, kıta, başarı, transfer)
+        public const int MaxKulupDisiBaslik = 2;
+
+        // Lig başlığında oyuncu, o ligde en az bu kadar lig maçı yaptıysa hücre kademesine girer
+        public const int MinLigMaci = KariyerGecmisi.MinSoruMaci;
+
+        // Izgara'da çıkan başarılar (basari_kategorileri anahtarları). Lig şampiyonlukları çıkmaz: kulüple neredeyse aynı küme.
+        public static readonly IReadOnlyList<string> Basarilar = new[]
+        {
+            "sampiyonlar_ligi", "avrupa_ligi", "dunya_kupasi", "avrupa_sampiyonasi", "copa_america", "ballon_dor"
+        };
+
+        // Izgara'da çıkan kıtalar (ulke_kitalari.kita). Avrupa çıkmaz: oyuncuların çoğu Avrupalı, başlık bir şey sormaz.
+        public static readonly IReadOnlyList<string> Kitalar = new[]
+        {
+            "Afrika", "Güney Amerika", "Kuzey ve Orta Amerika", "Asya ve Okyanusya"
+        };
+
+        // 80 M€ üstü transfer başlığı (054_izgara_yeni_basliklar.sql'deki eşikle aynı)
+        public const string TransferAnahtari = "transfer_80m";
+        public const long TransferEsigi = 80_000_000;
+        public const string TransferIsmi = "80 M€ üstü transfer";
+
+        // Yeni başlık türleri açık mı (Cloud Run ortam değişkeni IzgaraYeniBasliklarAcik, varsayılan kapalı)
+        public static bool YeniBasliklarAcik(string? ayar) =>
+            ayar != null && (ayar.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) || ayar.Trim() == "1");
+
         // Başlık olabilecek kulüplerin ekranda görünen isimleri: Kesişim'in kulüpleri. Transfermarkt ID'si ile eşleştirilir.
         // Bir kulübün hangi modda başlık olabileceğini kademesi belirler (KulupKademeleri.IzgaradaCikar).
         public static readonly IReadOnlyDictionary<string, string> Kulupler = KesisimSoruSecici.Kulupler;
@@ -55,10 +87,27 @@ namespace ScoutIQ.API.Oyunlar
             ["3435"] = "Japonya", ["3499"] = "Senegal", ["3440"] = "Norveç", ["3449"] = "Uruguay",
         };
 
-        public enum BaslikTipi { Kulup, Milli }
+        public enum BaslikTipi { Kulup, Milli, Lig, Kita, Basari, Transfer }
 
-        // KulupId: kulübün veritabanı ID'si (milli takımda null). LogoUrl sadece uygulamaya taşınır.
-        public record Baslik(BaslikTipi Tip, string? KulupId, string TmId, string Isim, string? LogoUrl = null);
+        // KulupId: kulübün veritabanı ID'si (kulüp dışında null). TmId: kulüp ve milli takımda Transfermarkt ID'si, ligde
+        // turnuva kimliği (GB1), kıtada kıta adı, başarıda basari_kategorileri anahtarı, transferde TransferAnahtari.
+        // LogoUrl sadece uygulamaya taşınır. Lig: kulübün ligi (kulüp x kendi ligi çifti yasak).
+        public record Baslik(BaslikTipi Tip, string? KulupId, string TmId, string Isim, string? LogoUrl = null, string? Lig = null);
+
+        // Kulüp ve milli takım dışındaki başlıklar, gece işinin okuduğu veriden kurulur (EkBasliklariKur).
+        // Oyuncular: cevap olarak kabul edilenler; Oynayanlar: hücre kademesine girenler.
+        public record EkBaslik(Baslik Baslik, HashSet<string> Oyuncular, HashSet<string> Oynayanlar);
+
+        // Başlığın altında uygulamada görünen küçük açıklama
+        public static string Aciklama(BaslikTipi tip) => tip switch
+        {
+            BaslikTipi.Kulup => "kulübünde oynadı",
+            BaslikTipi.Milli => "milli takımında oynadı",
+            BaslikTipi.Lig => "liginde oynadı",
+            BaslikTipi.Kita => "uyruklu",
+            BaslikTipi.Basari => "kazandı",
+            _ => "bedelle transfer oldu"
+        };
 
         // CevapSayilari, HucreKademeleri ve UnluCevapSayilari satır satır: hücre = satır * 3 + sütun.
         // UnluCevapSayilari sadece önizleme içindir (kademe hesabına giren ünlü cevaplar), tahtaya yazılmaz.
@@ -73,7 +122,50 @@ namespace ScoutIQ.API.Oyunlar
         public static string Anahtar(string tip, string tmId) => $"{tip}:{tmId}";
 
         // soru_verisi'ndeki tip metni
-        public static string TipMetni(BaslikTipi tip) => tip == BaslikTipi.Kulup ? "kulup" : "milli";
+        public static string TipMetni(BaslikTipi tip) => tip switch
+        {
+            BaslikTipi.Kulup => "kulup",
+            BaslikTipi.Milli => "milli",
+            BaslikTipi.Lig => "lig",
+            BaslikTipi.Kita => "kita",
+            BaslikTipi.Basari => "basari",
+            _ => "transfer"
+        };
+
+        // Gece işinin okuduğu veriden kulüp dışı yeni başlıklar. Veri boşsa o tür hiç çıkmaz (ör. sezon tablosu boşken lig).
+        //   ligler   : lig kodu -> (en az 1 lig maçı olanlar, en az MinLigMaci lig maçı olanlar)
+        //   uyruklar : oyuncu -> uyruk; kitalar: uyruk -> kıta
+        //   basarilar: anahtar -> (isim, kazananlar); sadece Basarilar listesindekiler kullanılır
+        //   transferler: TransferEsigi'nden pahalı transferi olan oyuncular
+        public static List<EkBaslik> EkBasliklariKur(
+            IReadOnlyDictionary<string, (HashSet<string> Oyuncular, HashSet<string> Oynayanlar)> ligler,
+            IReadOnlyDictionary<string, string> uyruklar, IReadOnlyDictionary<string, string> kitalar,
+            IReadOnlyDictionary<string, (string Isim, HashSet<string> Oyuncular)> basarilar, HashSet<string> transferler)
+        {
+            var sonuc = new List<EkBaslik>();
+            foreach (var (kod, isim) in BingoSoruSecici.Ligler)
+            {
+                if (ligler.TryGetValue(kod, out var lig) && lig.Oyuncular.Count > 0)
+                    sonuc.Add(new(new Baslik(BaslikTipi.Lig, null, kod, isim, Logolar.Lig(kod)), lig.Oyuncular, lig.Oynayanlar));
+            }
+
+            foreach (var kita in Kitalar)
+            {
+                var oyuncular = uyruklar.Where(u => kitalar.TryGetValue(u.Value, out var k) && k == kita).Select(u => u.Key).ToHashSet();
+                if (oyuncular.Count > 0) sonuc.Add(new(new Baslik(BaslikTipi.Kita, null, kita, kita), oyuncular, oyuncular));
+            }
+
+            foreach (var anahtar in Basarilar)
+            {
+                if (basarilar.TryGetValue(anahtar, out var b) && b.Oyuncular.Count > 0)
+                    sonuc.Add(new(new Baslik(BaslikTipi.Basari, null, anahtar, b.Isim), b.Oyuncular, b.Oyuncular));
+            }
+
+            if (transferler.Count > 0)
+                sonuc.Add(new(new Baslik(BaslikTipi.Transfer, null, TransferAnahtari, TransferIsmi), transferler, transferler));
+
+            return sonuc;
+        }
 
         // Hücrenin kademesi, kademe hesabına giren cevaplarının sayısından
         public static Kademe HucreKademesi(int unluSayisi, int bilinenSayisi) =>
@@ -94,8 +186,8 @@ namespace ScoutIQ.API.Oyunlar
 
         private readonly Random _random;
 
-        // İki başlığın ortak oyuncu sayısı ve kademesi, aramada tekrar tekrar sorulduğu için bir kez hesaplanır
-        private readonly Dictionary<(int, int), (int Sayi, Kademe Kademe, int UnluSayisi)> _hucreler = new();
+        // İki başlığın ortak oyuncu sayısı, kademesi ve kapsayan çift olup olmadığı; aramada tekrar tekrar sorulduğu için bir kez hesaplanır
+        private readonly Dictionary<(int, int), (int Sayi, Kademe Kademe, int UnluSayisi, bool Kapsayan)> _hucreler = new();
         private List<Aday> _adaylar = new();
         private IReadOnlyDictionary<string, Kademe> _kademeler = new Dictionary<string, Kademe>();
 
@@ -112,7 +204,7 @@ namespace ScoutIQ.API.Oyunlar
         // hedefTarih: tahtanın yayınlanacağı gün; gecmis: aynı modun önceki tahtaları (tekrar kuralı). İkisi de yoksa kural yok.
         public Izgara? Sec(Zorluk zorluk, IEnumerable<Kulup> kulupler, IEnumerable<KariyerGecmisi> kariyer,
             IEnumerable<MilliTakimKariyeri> milliKariyer, IReadOnlyDictionary<string, Kademe> kademeler,
-            DateTime? hedefTarih = null, IEnumerable<Gecmis>? gecmis = null)
+            DateTime? hedefTarih = null, IEnumerable<Gecmis>? gecmis = null, IEnumerable<EkBaslik>? ekBasliklar = null)
         {
             var kayitlar = kariyer.ToList();
             var kulupOyunculari = kayitlar.GroupBy(k => k.KulupId).ToDictionary(g => g.Key, g => g.Select(k => k.OyuncuId).ToHashSet());
@@ -125,7 +217,7 @@ namespace ScoutIQ.API.Oyunlar
                 .Where(k => KulupKademeleri.IzgaradaCikar(k.Kademe, zorluk))
                 .OrderBy(k => k.TransfermarktId, StringComparer.Ordinal)
                 .Select(k => new Aday(
-                    new Baslik(BaslikTipi.Kulup, k.Id, k.TransfermarktId, Kulupler[k.TransfermarktId], k.LogoUrl),
+                    new Baslik(BaslikTipi.Kulup, k.Id, k.TransfermarktId, Kulupler[k.TransfermarktId], k.LogoUrl, k.Lig),
                     kulupOyunculari[k.Id],
                     kulupOynayanlari.GetValueOrDefault(k.Id, new HashSet<string>())))
                 .ToList();
@@ -146,12 +238,21 @@ namespace ScoutIQ.API.Oyunlar
                     })
                     .ToList();
 
-            _adaylar = kulupAdaylari.Concat(milliAdaylari).ToList();
+            // Yeni başlık türleri sadece orta ve zorda; tür ve kimliğe göre sıralı (aynı tohumla aynı tahta)
+            var ekAdaylari = zorluk == Zorluk.Kolay || ekBasliklar == null
+                ? new List<Aday>()
+                : ekBasliklar
+                    .Where(e => e.Baslik.Tip is not (BaslikTipi.Kulup or BaslikTipi.Milli))
+                    .OrderBy(e => e.Baslik.Tip).ThenBy(e => e.Baslik.TmId, StringComparer.Ordinal)
+                    .Select(e => new Aday(e.Baslik, e.Oyuncular, e.Oynayanlar))
+                    .ToList();
+
+            _adaylar = kulupAdaylari.Concat(milliAdaylari).Concat(ekAdaylari).ToList();
             _kademeler = kademeler;
             _hucreler.Clear();
 
             var kulupIndisleri = Enumerable.Range(0, kulupAdaylari.Count).ToList();
-            var milliIndisleri = Enumerable.Range(kulupAdaylari.Count, milliAdaylari.Count).ToList();
+            var kulupDisiIndisler = Enumerable.Range(kulupAdaylari.Count, milliAdaylari.Count + ekAdaylari.Count).ToList();
             var hedef = ZorlukDagilimi.Dagit(zorluk, Boyut * Boyut);
             // Bütün hücreler ünlü olacaksa (kolay) sütun adayları baştan süzülür: rastgele arama boşa dönmesin
             bool sadeceUnlu = hedef.Where(h => h.Value > 0).All(h => h.Key == Kademe.Unlu);
@@ -168,9 +269,9 @@ namespace ScoutIQ.API.Oyunlar
                 TekrarKurallariniKur(asamalar[a].Item1, asamalar[a].Item2, hedefTarih ?? default, gecmisListe);
                 for (int deneme = 0; deneme < MaxDeneme; deneme++)
                 {
-                    // Kolayda milli takım yok; orta ve zorda 1 ya da 2
-                    int milliSayisi = zorluk == Zorluk.Kolay ? 0 : _random.Next(1, MaxMilliTakim + 1);
-                    var izgara = Dene(kulupIndisleri, milliIndisleri, milliSayisi, hedef, sadeceUnlu);
+                    // Kolayda kulüp dışı başlık yok; orta ve zorda 1 ya da 2
+                    int kulupDisiSayisi = zorluk == Zorluk.Kolay ? 0 : _random.Next(1, MaxKulupDisiBaslik + 1);
+                    var izgara = Dene(kulupIndisleri, kulupDisiIndisler, kulupDisiSayisi, hedef, sadeceUnlu);
                     if (izgara != null)
                     {
                         EsnetmeAdimi = gecmisListe.Count == 0 ? 0 : a;
@@ -221,10 +322,10 @@ namespace ScoutIQ.API.Oyunlar
         private bool Yasak(int a, int b) => _yasakHucreler.Contains(a < b ? (a, b) : (b, a));
 
         // Rastgele 3 kulüp satıra konur; sütunlar, üç satırla da yeterli ortak oyuncusu olan başlıklardan seçilir.
-        // Milli takımlar sütunlara konur, sonra eksenler rastgele yer değiştirir. Hücre kademeleri hedefe uymazsa null.
-        private Izgara? Dene(List<int> kulupler, List<int> milliler, int milliSayisi, Dictionary<Kademe, int> hedef, bool sadeceUnlu)
+        // Kulüp dışı başlıklar sütunlara konur, sonra eksenler rastgele yer değiştirir. Hücre kademeleri hedefe uymazsa null.
+        private Izgara? Dene(List<int> kulupler, List<int> kulupDisi, int kulupDisiSayisi, Dictionary<Kademe, int> hedef, bool sadeceUnlu)
         {
-            if (kulupler.Count < 2 * Boyut - milliSayisi || milliler.Count < milliSayisi) return null;
+            if (kulupler.Count < 2 * Boyut - kulupDisiSayisi || kulupDisi.Count < kulupDisiSayisi) return null;
 
             var satirlar = RastgeleSec(kulupler, Boyut);
             if (satirlar.Count(_dunkuBasliklar.Contains) > MaxDunkuOrtakBaslik) return null;
@@ -232,14 +333,15 @@ namespace ScoutIQ.API.Oyunlar
             bool Uygun(int aday) => satirlar.All(s =>
             {
                 var hucre = Hucre(s, aday);
-                return hucre.Sayi >= MinCevap && (!sadeceUnlu || hucre.Kademe == Kademe.Unlu) && !Yasak(s, aday);
+                return hucre.Sayi >= MinCevap && (!sadeceUnlu || hucre.Kademe == Kademe.Unlu) && !hucre.Kapsayan && !Yasak(s, aday);
             });
 
-            var milliAdaylar = milliler.Where(Uygun).ToList();
             var kulupAdaylar = kulupler.Where(k => !satirlar.Contains(k)).Where(Uygun).ToList();
-            if (milliAdaylar.Count < milliSayisi || kulupAdaylar.Count < Boyut - milliSayisi) return null;
+            if (kulupAdaylar.Count < Boyut - kulupDisiSayisi) return null;
+            var kulupDisiSecilen = KulupDisiSec(kulupDisi.Where(Uygun).ToList(), kulupDisiSayisi);
+            if (kulupDisiSecilen == null) return null;
 
-            var sutunlar = RastgeleSec(kulupAdaylar, Boyut - milliSayisi).Concat(RastgeleSec(milliAdaylar, milliSayisi)).ToList();
+            var sutunlar = RastgeleSec(kulupAdaylar, Boyut - kulupDisiSayisi).Concat(kulupDisiSecilen).ToList();
             if (satirlar.Concat(sutunlar).Count(_dunkuBasliklar.Contains) > MaxDunkuOrtakBaslik) return null;
 
             var kademeSayilari = new Dictionary<Kademe, int>();
@@ -281,7 +383,28 @@ namespace ScoutIQ.API.Oyunlar
                 unluSayilari);
         }
 
-        private (int Sayi, Kademe Kademe, int UnluSayisi) Hucre(int a, int b)
+        // Kulüp dışı başlıklar: her seferinde önce tür rastgele seçilir (kotası dolmamış türlerden), sonra o türden bir başlık.
+        // Böylece sayıca çok olan milli takımlar yeni türleri ezmez. Milli takım en fazla MaxMilliTakim, diğer türler 1'er.
+        private List<int>? KulupDisiSec(List<int> adaylar, int adet)
+        {
+            var secilen = new List<int>();
+            for (int i = 0; i < adet; i++)
+            {
+                var turler = adaylar
+                    .Where(a => !secilen.Contains(a))
+                    .GroupBy(a => _adaylar[a].Baslik.Tip)
+                    .Where(g => secilen.Count(x => _adaylar[x].Baslik.Tip == g.Key) < (g.Key == BaslikTipi.Milli ? MaxMilliTakim : 1))
+                    .OrderBy(g => g.Key)
+                    .ToList();
+                if (turler.Count == 0) return null;
+
+                var tur = turler[_random.Next(turler.Count)].ToList();
+                secilen.Add(tur[_random.Next(tur.Count)]);
+            }
+            return secilen;
+        }
+
+        private (int Sayi, Kademe Kademe, int UnluSayisi, bool Kapsayan) Hucre(int a, int b)
         {
             var anahtar = a < b ? (a, b) : (b, a);
             if (_hucreler.TryGetValue(anahtar, out var hucre)) return hucre;
@@ -298,8 +421,25 @@ namespace ScoutIQ.API.Oyunlar
                 else if (k == Kademe.Bilinen) bilinen++;
             }
 
-            return _hucreler[anahtar] = (sayi, HucreKademesi(unlu, bilinen), unlu);
+            return _hucreler[anahtar] = (sayi, HucreKademesi(unlu, bilinen), unlu, Kapsayan(x, y));
         }
+
+        private static bool YeniTip(BaslikTipi tip) => tip is not (BaslikTipi.Kulup or BaslikTipi.Milli);
+
+        // Cevap kümesi neredeyse aynı olan çift aynı tahtaya konmaz (sadece yeni başlık türlerinde; kulüp ve milli takım
+        // çiftleri bugünkü gibi): kulüp x kulübün ligi, ya da kesişimi küçük başlığın sayılan oyuncularının yarısından fazlası.
+        private static bool Kapsayan(Aday x, Aday y)
+        {
+            if (!YeniTip(x.Baslik.Tip) && !YeniTip(y.Baslik.Tip)) return false;
+            if (KulupVeLigi(x.Baslik, y.Baslik) || KulupVeLigi(y.Baslik, x.Baslik)) return true;
+
+            var (kucuk, buyuk) = x.Oynayanlar.Count <= y.Oynayanlar.Count ? (x.Oynayanlar, y.Oynayanlar) : (y.Oynayanlar, x.Oynayanlar);
+            if (kucuk.Count == 0) return false;
+            return 2 * kucuk.Count(buyuk.Contains) > kucuk.Count;
+        }
+
+        private static bool KulupVeLigi(Baslik kulup, Baslik lig) =>
+            kulup.Tip == BaslikTipi.Kulup && lig.Tip == BaslikTipi.Lig && kulup.Lig == lig.TmId;
 
         // Uygulama başlıkları gösterir; cevap sayıları sunucuda, oyuncu birden fazla boş hücreye uyuyorsa
         // hangisine yerleşeceğini seçmek için kullanılır. Cevapların kendisi tahtada yoktur.
@@ -311,7 +451,8 @@ namespace ScoutIQ.API.Oyunlar
                 id = b.KulupId,
                 tm_id = b.TmId,
                 isim = b.Isim,
-                logo = b.LogoUrl
+                logo = b.LogoUrl,
+                aciklama = Aciklama(b.Tip)
             };
 
             return new
