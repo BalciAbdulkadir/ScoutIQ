@@ -1,0 +1,939 @@
+{
+ "aciklama": [
+  "kaynakli_listeler.py'nin okuduğu sayfalar. Her ailede ortak ayarlar ve listeler vardır; listenin kendi ayarı ortak ayarı ezer.",
+  "sayfa: Wikipedia sayfa adı (liste olabilir: ilk bulunan alınır). bolum: başlığı bu düzenli ifadeye uyan bölüm (yoksa bütün sayfa).",
+  "tablo: bölümde istenen sütunların hepsi olan tablolardan kaçıncısı (0'dan). *_sutunu: sütun başlığına uyan düzenli ifade (küçük harf).",
+  "gecici: hoca satırında geçici hocayı belirten ifade; italik_gecici: italik yazılan hoca geçicidir.",
+  "sezonlar / yillar: listeler sezona ya da yıla göre üretilir; ozel: o anahtarın ayarlarını ezer (ör. {\"2003\": {\"tablo\": 1}}).",
+  "Bir liste okunamıyorsa sayfa, bolum ya da tablo değiştirilip 'python kaynakli_listeler.py --kod K4' ile tekrar çekilir."
+ ],
+ "aileler": {
+  "K1": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "goalscorers|top scorers",
+   "isim_sutunu": "player|name",
+   "deger_sutunu": "^goals",
+   "sezonlar": [
+    {
+     "ilk": 2000,
+     "sayfa": "{sezon}–{sezon2} UEFA Champions League"
+    }
+   ]
+  },
+  "K2": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "goalscorers|top scorers",
+   "isim_sutunu": "player|name",
+   "deger_sutunu": "^goals",
+   "sezonlar": [
+    {
+     "ilk": 2000,
+     "son": 2008,
+     "sayfa": "{sezon}–{sezon2} UEFA Cup"
+    },
+    {
+     "ilk": 2009,
+     "sayfa": "{sezon}–{sezon2} UEFA Europa League"
+    }
+   ]
+  },
+  "K3": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "gruplu",
+   "bolum": "^(goal ?scorers|goals)$",
+   "listeler": [
+    {
+     "anahtar": "DK2002",
+     "baslik": "2002 Dünya Kupası",
+     "sayfa": "2002 FIFA World Cup"
+    },
+    {
+     "anahtar": "DK2006",
+     "baslik": "2006 Dünya Kupası",
+     "sayfa": "2006 FIFA World Cup"
+    },
+    {
+     "anahtar": "DK2010",
+     "baslik": "2010 Dünya Kupası",
+     "sayfa": "2010 FIFA World Cup"
+    },
+    {
+     "anahtar": "DK2014",
+     "baslik": "2014 Dünya Kupası",
+     "sayfa": "2014 FIFA World Cup"
+    },
+    {
+     "anahtar": "DK2018",
+     "baslik": "2018 Dünya Kupası",
+     "sayfa": "2018 FIFA World Cup"
+    },
+    {
+     "anahtar": "DK2022",
+     "baslik": "2022 Dünya Kupası",
+     "sayfa": "2022 FIFA World Cup"
+    },
+    {
+     "anahtar": "EURO2004",
+     "baslik": "EURO 2004",
+     "sayfa": "UEFA Euro 2004"
+    },
+    {
+     "anahtar": "EURO2008",
+     "baslik": "EURO 2008",
+     "sayfa": "UEFA Euro 2008"
+    },
+    {
+     "anahtar": "EURO2012",
+     "baslik": "EURO 2012",
+     "sayfa": "UEFA Euro 2012"
+    },
+    {
+     "anahtar": "EURO2016",
+     "baslik": "EURO 2016",
+     "sayfa": "UEFA Euro 2016"
+    },
+    {
+     "anahtar": "EURO2020",
+     "baslik": "EURO 2020",
+     "sayfa": "UEFA Euro 2020"
+    },
+    {
+     "anahtar": "EURO2024",
+     "baslik": "EURO 2024",
+     "sayfa": "UEFA Euro 2024"
+    }
+   ]
+  },
+  "K4": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "isim_sutunu": "player|name",
+   "deger_sutunu": "^(total )?goals|^total$",
+   "listeler": [
+    {
+     "anahtar": "985",
+     "baslik": "Manchester United",
+     "sayfa": "List of Manchester United F.C. records and statistics",
+     "bolum": "^Overall scorers$"
+    },
+    {
+     "anahtar": "281",
+     "baslik": "Manchester City",
+     "sayfa": "List of Manchester City F.C. records and statistics",
+     "bolum": "^All-time top goalscorers$"
+    },
+    {
+     "anahtar": "31",
+     "baslik": "Liverpool",
+     "sayfa": "List of Liverpool F.C. records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "11",
+     "baslik": "Arsenal",
+     "sayfa": "List of Arsenal F.C. records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "631",
+     "baslik": "Chelsea",
+     "sayfa": "List of Chelsea F.C. records and statistics",
+     "bolum": "^Overall scorers$"
+    },
+    {
+     "anahtar": "148",
+     "baslik": "Tottenham",
+     "sayfa": "List of Tottenham Hotspur F.C. records and statistics",
+     "bolum": "^Top 10 all-time scorers$"
+    },
+    {
+     "anahtar": "405",
+     "baslik": "Aston Villa",
+     "sayfa": "List of Aston Villa F.C. records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "762",
+     "baslik": "Newcastle",
+     "sayfa": "List of Newcastle United F.C. records and statistics",
+     "bolum": "^Goals scorers \\(most\\)$"
+    },
+    {
+     "anahtar": "418",
+     "baslik": "Real Madrid",
+     "sayfa": "List of Real Madrid CF records and statistics",
+     "bolum": "^Most goals$"
+    },
+    {
+     "anahtar": "131",
+     "baslik": "Barcelona",
+     "sayfa": "List of FC Barcelona records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "13",
+     "baslik": "Atlético Madrid",
+     "sayfa": "Atlético Madrid"
+    },
+    {
+     "anahtar": "368",
+     "baslik": "Sevilla",
+     "sayfa": "Sevilla FC"
+    },
+    {
+     "anahtar": "1049",
+     "baslik": "Valencia",
+     "sayfa": "List of Valencia CF records and statistics",
+     "bolum": "^Goalscoring records$"
+    },
+    {
+     "anahtar": "506",
+     "baslik": "Juventus",
+     "sayfa": "List of Juventus FC records and statistics",
+     "bolum": "^All-time top 10 goalscorers$"
+    },
+    {
+     "anahtar": "5",
+     "baslik": "Milan",
+     "sayfa": "List of AC Milan records and statistics",
+     "bolum": "^Most goals$"
+    },
+    {
+     "anahtar": "46",
+     "baslik": "Inter",
+     "sayfa": "List of Inter Milan records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "12",
+     "baslik": "Roma",
+     "sayfa": "List of AS Roma records and statistics",
+     "bolum": "^Top all-time goalscorers$"
+    },
+    {
+     "anahtar": "6195",
+     "baslik": "Napoli",
+     "sayfa": "List of SSC Napoli records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "398",
+     "baslik": "Lazio",
+     "sayfa": "List of SS Lazio records and statistics",
+     "bolum": "^Total goals$"
+    },
+    {
+     "anahtar": "27",
+     "baslik": "Bayern Münih",
+     "sayfa": "List of FC Bayern Munich records and statistics",
+     "bolum": "^Goalscorers$"
+    },
+    {
+     "anahtar": "16",
+     "baslik": "Borussia Dortmund",
+     "sayfa": "List of Borussia Dortmund records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "15",
+     "baslik": "Leverkusen",
+     "sayfa": "Bayer 04 Leverkusen",
+     "bolum": "^Records$"
+    },
+    {
+     "anahtar": "583",
+     "baslik": "PSG",
+     "sayfa": "List of Paris Saint-Germain FC records and statistics",
+     "bolum": "^Most goals$"
+    },
+    {
+     "anahtar": "162",
+     "baslik": "Monaco",
+     "sayfa": "AS Monaco FC",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "1041",
+     "baslik": "Lyon",
+     "sayfa": "Olympique Lyonnais",
+     "bolum": "^Statistics and records$"
+    },
+    {
+     "anahtar": "141",
+     "baslik": "Galatasaray",
+     "sayfa": "List of Galatasaray S.K. records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "36",
+     "baslik": "Fenerbahçe",
+     "sayfa": "List of Fenerbahçe S.K. records and statistics",
+     "bolum": "^Top goalscorers$"
+    },
+    {
+     "anahtar": "114",
+     "baslik": "Beşiktaş",
+     "sayfa": "Beşiktaş J.K."
+    },
+    {
+     "anahtar": "449",
+     "baslik": "Trabzonspor",
+     "sayfa": "List of Trabzonspor records and statistics"
+    }
+   ],
+   "ozel": {
+    "11": {
+     "deger_sutunu": "^total",
+     "deger_parca": 1
+    },
+    "6195": {
+     "deger_sutunu": "^total"
+    },
+    "36": {
+     "deger_sutun_no": 4
+    },
+    "141": {
+     "mac_parca": 1
+    }
+   },
+   "mac_sutunu": "^(total )?(apps|appearances|matches|games|caps)$"
+  },
+  "K5": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "^(top |most |all-time )?(goal ?scorers|goals|scorers)$",
+   "isim_sutunu": "player|name",
+   "deger_sutunu": "^goals",
+   "listeler": [
+    {
+     "anahtar": "Türkiye",
+     "baslik": "Türkiye",
+     "sayfa": "Turkey national football team records and statistics"
+    },
+    {
+     "anahtar": "Brezilya",
+     "baslik": "Brezilya",
+     "sayfa": "Brazil national football team records and statistics"
+    },
+    {
+     "anahtar": "Arjantin",
+     "baslik": "Arjantin",
+     "sayfa": "Argentina national football team records and statistics"
+    },
+    {
+     "anahtar": "Fransa",
+     "baslik": "Fransa",
+     "sayfa": "France national football team records and statistics"
+    },
+    {
+     "anahtar": "İngiltere",
+     "baslik": "İngiltere",
+     "sayfa": "England national football team records and statistics"
+    },
+    {
+     "anahtar": "İspanya",
+     "baslik": "İspanya",
+     "sayfa": "Spain national football team records and statistics"
+    },
+    {
+     "anahtar": "Almanya",
+     "baslik": "Almanya",
+     "sayfa": "Germany national football team records and statistics"
+    },
+    {
+     "anahtar": "İtalya",
+     "baslik": "İtalya",
+     "sayfa": "Italy national football team records and statistics"
+    },
+    {
+     "anahtar": "Portekiz",
+     "baslik": "Portekiz",
+     "sayfa": "Portugal national football team records and statistics"
+    },
+    {
+     "anahtar": "Hollanda",
+     "baslik": "Hollanda",
+     "sayfa": "Netherlands national football team records and statistics"
+    },
+    {
+     "anahtar": "Belçika",
+     "baslik": "Belçika",
+     "sayfa": "Belgium national football team records and statistics"
+    },
+    {
+     "anahtar": "Hırvatistan",
+     "baslik": "Hırvatistan",
+     "sayfa": "Croatia national football team records and statistics"
+    },
+    {
+     "anahtar": "Kolombiya",
+     "baslik": "Kolombiya",
+     "sayfa": "Colombia national football team records and statistics"
+    },
+    {
+     "anahtar": "Uruguay",
+     "baslik": "Uruguay",
+     "sayfa": "Uruguay national football team records and statistics"
+    },
+    {
+     "anahtar": "Fas",
+     "baslik": "Fas",
+     "sayfa": "Morocco national football team records and statistics"
+    }
+   ],
+   "ozel": {
+    "Fransa": {
+     "sayfa": "France national football team",
+     "bolum": "^Top goalscorers$"
+    },
+    "Belçika": {
+     "bolum": "^Goals$",
+     "bolum_sira": 1
+    },
+    "Fas": {
+     "sayfa": "Morocco national football team",
+     "bolum": "^Top goalscorers$"
+    }
+   }
+  },
+  "K6": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "^(most[ -])?(appearances|capped players|caps)$",
+   "isim_sutunu": "player|name",
+   "deger_sutunu": "^(caps|apps|appearances|matches)",
+   "listeler": [
+    {
+     "anahtar": "Türkiye",
+     "baslik": "Türkiye",
+     "sayfa": "Turkey national football team records and statistics"
+    },
+    {
+     "anahtar": "Brezilya",
+     "baslik": "Brezilya",
+     "sayfa": "Brazil national football team records and statistics"
+    },
+    {
+     "anahtar": "Arjantin",
+     "baslik": "Arjantin",
+     "sayfa": "Argentina national football team records and statistics"
+    },
+    {
+     "anahtar": "Fransa",
+     "baslik": "Fransa",
+     "sayfa": "France national football team records and statistics"
+    },
+    {
+     "anahtar": "İngiltere",
+     "baslik": "İngiltere",
+     "sayfa": "England national football team records and statistics"
+    },
+    {
+     "anahtar": "İspanya",
+     "baslik": "İspanya",
+     "sayfa": "Spain national football team records and statistics"
+    },
+    {
+     "anahtar": "Almanya",
+     "baslik": "Almanya",
+     "sayfa": "Germany national football team records and statistics"
+    },
+    {
+     "anahtar": "İtalya",
+     "baslik": "İtalya",
+     "sayfa": "Italy national football team records and statistics"
+    },
+    {
+     "anahtar": "Portekiz",
+     "baslik": "Portekiz",
+     "sayfa": "Portugal national football team records and statistics"
+    },
+    {
+     "anahtar": "Hollanda",
+     "baslik": "Hollanda",
+     "sayfa": "Netherlands national football team records and statistics"
+    },
+    {
+     "anahtar": "Belçika",
+     "baslik": "Belçika",
+     "sayfa": "Belgium national football team records and statistics"
+    },
+    {
+     "anahtar": "Hırvatistan",
+     "baslik": "Hırvatistan",
+     "sayfa": "Croatia national football team records and statistics"
+    },
+    {
+     "anahtar": "Kolombiya",
+     "baslik": "Kolombiya",
+     "sayfa": "Colombia national football team records and statistics"
+    },
+    {
+     "anahtar": "Uruguay",
+     "baslik": "Uruguay",
+     "sayfa": "Uruguay national football team records and statistics"
+    },
+    {
+     "anahtar": "Fas",
+     "baslik": "Fas",
+     "sayfa": "Morocco national football team records and statistics"
+    }
+   ],
+   "ozel": {
+    "Fransa": {
+     "sayfa": "France national football team",
+     "bolum": "^Most appearances$"
+    },
+    "Almanya": {
+     "sayfa": "Germany national football team",
+     "bolum": "^Most (appearances|capped)"
+    }
+   }
+  },
+  "K7": {
+   "tur": "son10",
+   "cevap": "teknik_direktor",
+   "bicim": "hoca",
+   "isim_sutunu": "manager|name|coach",
+   "bas_sutunu": "from|start|appointed",
+   "bit_sutunu": "^to\\b|until|end|left|departed",
+   "donem_sutunu": "period|tenure|years|dates|season|career|reign",
+   "not_sutunu": "note|role|position",
+   "gecici": "caretaker|interim|\\bint\\b|\\bacting\\b|temporary|\\((c|i|a)\\)|\\bc/t\\b",
+   "listeler": [
+    {
+     "anahtar": "985",
+     "baslik": "Manchester United",
+     "sayfa": "List of Manchester United F.C. managers"
+    },
+    {
+     "anahtar": "281",
+     "baslik": "Manchester City",
+     "sayfa": "List of Manchester City F.C. managers"
+    },
+    {
+     "anahtar": "31",
+     "baslik": "Liverpool",
+     "sayfa": "List of Liverpool F.C. managers"
+    },
+    {
+     "anahtar": "11",
+     "baslik": "Arsenal",
+     "sayfa": "List of Arsenal F.C. managers"
+    },
+    {
+     "anahtar": "631",
+     "baslik": "Chelsea",
+     "sayfa": "List of Chelsea F.C. managers"
+    },
+    {
+     "anahtar": "148",
+     "baslik": "Tottenham",
+     "sayfa": "List of Tottenham Hotspur F.C. managers"
+    },
+    {
+     "anahtar": "405",
+     "baslik": "Aston Villa",
+     "sayfa": "List of Aston Villa F.C. managers"
+    },
+    {
+     "anahtar": "762",
+     "baslik": "Newcastle",
+     "sayfa": "List of Newcastle United F.C. managers"
+    },
+    {
+     "anahtar": "418",
+     "baslik": "Real Madrid",
+     "sayfa": "List of Real Madrid CF managers"
+    },
+    {
+     "anahtar": "131",
+     "baslik": "Barcelona",
+     "sayfa": "List of FC Barcelona managers"
+    },
+    {
+     "anahtar": "13",
+     "baslik": "Atlético Madrid",
+     "sayfa": "List of Atlético Madrid managers"
+    },
+    {
+     "anahtar": "368",
+     "baslik": "Sevilla",
+     "sayfa": "Sevilla FC",
+     "bolum": "^Former coaches$"
+    },
+    {
+     "anahtar": "1049",
+     "baslik": "Valencia",
+     "sayfa": "List of Valencia CF managers"
+    },
+    {
+     "anahtar": "506",
+     "baslik": "Juventus",
+     "sayfa": "List of Juventus FC managers"
+    },
+    {
+     "anahtar": "5",
+     "baslik": "Milan",
+     "sayfa": "List of AC Milan managers"
+    },
+    {
+     "anahtar": "46",
+     "baslik": "Inter",
+     "sayfa": "List of Inter Milan managers"
+    },
+    {
+     "anahtar": "12",
+     "baslik": "Roma",
+     "sayfa": "List of AS Roma managers"
+    },
+    {
+     "anahtar": "6195",
+     "baslik": "Napoli",
+     "sayfa": "SSC Napoli",
+     "bolum": "^Managers$"
+    },
+    {
+     "anahtar": "398",
+     "baslik": "Lazio",
+     "sayfa": "List of SS Lazio managers"
+    },
+    {
+     "anahtar": "27",
+     "baslik": "Bayern Münih",
+     "sayfa": "FC Bayern Munich",
+     "bolum": "^Coaches since 1963$"
+    },
+    {
+     "anahtar": "16",
+     "baslik": "Borussia Dortmund",
+     "sayfa": "Borussia Dortmund",
+     "bolum": "^Head coaches$"
+    },
+    {
+     "anahtar": "15",
+     "baslik": "Leverkusen",
+     "sayfa": "Bayer 04 Leverkusen",
+     "bolum": "^Coaching history$"
+    },
+    {
+     "anahtar": "583",
+     "baslik": "PSG",
+     "sayfa": "List of Paris Saint-Germain FC managers"
+    },
+    {
+     "anahtar": "162",
+     "baslik": "Monaco",
+     "sayfa": "AS Monaco FC",
+     "bolum": "^Coaching history$"
+    },
+    {
+     "anahtar": "1041",
+     "baslik": "Lyon",
+     "sayfa": "List of Olympique Lyonnais managers"
+    },
+    {
+     "anahtar": "141",
+     "baslik": "Galatasaray",
+     "sayfa": "List of Galatasaray S.K. managers"
+    },
+    {
+     "anahtar": "36",
+     "baslik": "Fenerbahçe",
+     "sayfa": "List of Fenerbahçe S.K. managers"
+    },
+    {
+     "anahtar": "114",
+     "baslik": "Beşiktaş",
+     "sayfa": "Beşiktaş J.K.",
+     "bolum": "^Coaching history$"
+    },
+    {
+     "anahtar": "449",
+     "baslik": "Trabzonspor",
+     "sayfa": "List of Trabzonspor (football team) managers"
+    }
+   ],
+   "italik_gecici": true,
+   "renkli_gecici": false,
+   "ozel": {
+    "148": {
+     "her_tablo": true,
+     "bolum": "^Managers$",
+     "donem_sutunu": "^year$",
+     "blok_genislik": 3,
+     "sadece_baslangic": true
+    },
+    "5": {
+     "donem_sutunu": "^season"
+    },
+    "46": {
+     "tablo_adet": 2,
+     "gecici_isimler": [
+      "Stefano Vecchi"
+     ]
+    },
+    "6195": {
+     "tablo_adet": 2
+    },
+    "398": {
+     "tablo_adet": 2,
+     "gecici_isimler": [
+      [
+       "Simone Inzaghi",
+       2016,
+       2016
+      ]
+     ]
+    },
+    "114": {
+     "tablo_adet": 2
+    },
+    "368": {
+     "tablo_adet": 3
+    },
+    "15": {
+     "liste_bicimi": true
+    },
+    "449": {
+     "donem_sutunu": "^trabzonspor$"
+    },
+    "11": {
+     "renkli_gecici": true
+    },
+    "1049": {
+     "gecici_isimler": [
+      "Salvador González \"Voro\""
+     ]
+    }
+   },
+   "kisa_donem_gun": 60
+  },
+  "K8": {
+   "tur": "son10",
+   "cevap": "teknik_direktor",
+   "bicim": "hoca",
+   "isim_sutunu": "manager|name|coach",
+   "bas_sutunu": "from|start|appointed|first match",
+   "bit_sutunu": "^to\b|until|end|left|departed|last match",
+   "donem_sutunu": "period|tenure|years|dates|season|career|reign",
+   "not_sutunu": "note|role|position",
+   "gecici": "caretaker|interim|\\bint\\b|\\bacting\\b|temporary|\\((c|i|a)\\)|\\bc/t\\b",
+   "listeler": [
+    {
+     "anahtar": "Türkiye",
+     "baslik": "Türkiye",
+     "sayfa": "List of Turkey national football team managers"
+    },
+    {
+     "anahtar": "Brezilya",
+     "baslik": "Brezilya",
+     "sayfa": "List of Brazil national football team managers"
+    },
+    {
+     "anahtar": "Arjantin",
+     "baslik": "Arjantin",
+     "sayfa": "List of Argentina national football team managers",
+     "her_tablo": true
+    },
+    {
+     "anahtar": "Fransa",
+     "baslik": "Fransa",
+     "sayfa": "List of France national football team managers",
+     "bolum": "^Official managers$"
+    },
+    {
+     "anahtar": "İngiltere",
+     "baslik": "İngiltere",
+     "sayfa": "List of England national football team managers"
+    },
+    {
+     "anahtar": "İspanya",
+     "baslik": "İspanya",
+     "sayfa": "List of Spain national football team managers"
+    },
+    {
+     "anahtar": "Almanya",
+     "baslik": "Almanya",
+     "sayfa": "List of Germany national football team managers"
+    },
+    {
+     "anahtar": "İtalya",
+     "baslik": "İtalya",
+     "sayfa": "List of Italy national football team managers"
+    },
+    {
+     "anahtar": "Portekiz",
+     "baslik": "Portekiz",
+     "sayfa": "List of Portugal national football team managers"
+    },
+    {
+     "anahtar": "Hollanda",
+     "baslik": "Hollanda",
+     "sayfa": "List of Netherlands national football team managers"
+    },
+    {
+     "anahtar": "Belçika",
+     "baslik": "Belçika",
+     "sayfa": "List of Belgium national football team managers"
+    },
+    {
+     "anahtar": "Hırvatistan",
+     "baslik": "Hırvatistan",
+     "sayfa": "List of Croatia national football team managers"
+    },
+    {
+     "anahtar": "Kolombiya",
+     "baslik": "Kolombiya",
+     "sayfa": "List of Colombia national football team managers"
+    },
+    {
+     "anahtar": "Uruguay",
+     "baslik": "Uruguay",
+     "sayfa": "Template:Uruguay national football team managers",
+     "liste_bicimi": true,
+     "gecici_isimler": [
+      "Ferrín"
+     ]
+    },
+    {
+     "anahtar": "Fas",
+     "baslik": "Fas",
+     "sayfa": "Morocco national football team",
+     "bolum": "^Coaching history$"
+    }
+   ],
+   "italik_gecici": true,
+   "renkli_gecici": false,
+   "kisa_donem_gun": 60
+  },
+  "K9": {
+   "tur": "son10",
+   "cevap": "kulup",
+   "bicim": "kupa",
+   "sezon_sutunu": "season|year|date|final",
+   "kazanan_sutunu": "winner|champion",
+   "ikinci_sutunu": "runner|finalist",
+   "listeler": [
+    {
+     "anahtar": "TRP",
+     "baslik": "Türkiye Kupası",
+     "sayfa": "Turkish Cup",
+     "bolum": "^Single-legged finals$"
+    },
+    {
+     "anahtar": "FAC",
+     "baslik": "FA Cup",
+     "sayfa": "List of FA Cup finals"
+    },
+    {
+     "anahtar": "CDR",
+     "baslik": "Copa del Rey",
+     "sayfa": "List of Copa del Rey finals"
+    },
+    {
+     "anahtar": "CIT",
+     "baslik": "Coppa Italia",
+     "sayfa": "List of Coppa Italia finals"
+    },
+    {
+     "anahtar": "DFB",
+     "baslik": "DFB-Pokal",
+     "sayfa": "List of DFB-Pokal finals"
+    },
+    {
+     "anahtar": "FRC",
+     "baslik": "Coupe de France",
+     "sayfa": "List of Coupe de France finals"
+    }
+   ]
+  },
+  "K10": {
+   "tur": "son10",
+   "cevap": "kulup",
+   "bicim": "kupa",
+   "sezon_sutunu": "season|year|date|final",
+   "kazanan_sutunu": "winner|champion",
+   "ikinci_sutunu": "runner|finalist",
+   "listeler": [
+    {
+     "anahtar": "TRP",
+     "baslik": "Türkiye Kupası",
+     "sayfa": "Turkish Cup",
+     "bolum": "^Single-legged finals$"
+    },
+    {
+     "anahtar": "FAC",
+     "baslik": "FA Cup",
+     "sayfa": "List of FA Cup finals"
+    },
+    {
+     "anahtar": "CDR",
+     "baslik": "Copa del Rey",
+     "sayfa": "List of Copa del Rey finals"
+    },
+    {
+     "anahtar": "CIT",
+     "baslik": "Coppa Italia",
+     "sayfa": "List of Coppa Italia finals"
+    },
+    {
+     "anahtar": "DFB",
+     "baslik": "DFB-Pokal",
+     "sayfa": "List of DFB-Pokal finals"
+    },
+    {
+     "anahtar": "FRC",
+     "baslik": "Coupe de France",
+     "sayfa": "List of Coupe de France finals"
+    }
+   ]
+  },
+  "B2": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "kopa",
+   "isim_sutunu": "player",
+   "sira_sutunu": "rank",
+   "deger_sutunu": "point",
+   "yillar": {
+    "ilk": 2018,
+    "haric": [
+     2020
+    ],
+    "sayfa": [
+     "{yil} Ballon d'Or",
+     "{yil} Men's Ballon d'Or"
+    ]
+   }
+  },
+  "B3": {
+   "tur": "siralama",
+   "cevap": "oyuncu",
+   "bicim": "tablo",
+   "bolum": "yashin",
+   "isim_sutunu": "player",
+   "sira_sutunu": "rank",
+   "deger_sutunu": "point",
+   "yillar": {
+    "ilk": 2019,
+    "haric": [
+     2020
+    ],
+    "sayfa": [
+     "{yil} Ballon d'Or",
+     "{yil} Men's Ballon d'Or"
+    ]
+   }
+  }
+ }
+}
