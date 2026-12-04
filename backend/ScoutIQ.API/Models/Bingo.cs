@@ -12,6 +12,10 @@ namespace ScoutIQ.API.Models
 
         [Column("baslik")]
         public string Baslik { get; set; } = string.Empty;
+
+        // Başlığın kazanıldığı kulüp; kulüpsüz başlıklarda '' (birincil anahtarın parçası)
+        [Column("kulup_tm_id")]
+        public string KulupTmId { get; set; } = string.Empty;
     }
 
     // Bingo destesindeki bir oyuncunun uyduğu kutular (020_bingo.sql). Uygulamaya kapalıdır:
