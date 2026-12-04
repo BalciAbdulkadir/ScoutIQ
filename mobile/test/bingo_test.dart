@@ -22,6 +22,23 @@ final ornekKart = {
   ],
 };
 
+// Yeni kategorili kart (BingoYeniKategorilerAcik): 2 milli takım + 1 kıta, başarılardan biri 80 M€+ transfer.
+// Sunucu her kutuya açıklama yazar.
+final yeniKategorililerKart = {
+  'hucreler': [
+    for (var i = 0; i < 4; i++)
+      {'tip': 'kulup', 'anahtar': 'k$i', 'isim': 'Kulüp $i', 'id': 'kulup-$i', 'logo': null, 'aciklama': 'kulübünde oynadı'},
+    {'tip': 'kita', 'anahtar': 'Afrika', 'isim': 'Afrika', 'id': null, 'logo': null, 'aciklama': 'uyruklu'},
+    for (var i = 0; i < 2; i++) {'tip': 'milli', 'anahtar': 'm$i', 'isim': 'Ülke $i', 'aciklama': 'milli takımında oynadı'},
+    for (var i = 0; i < 2; i++) {'tip': 'lig', 'anahtar': 'l$i', 'isim': 'Lig $i', 'aciklama': 'liginde oynadı'},
+    {'tip': 'transfer', 'anahtar': 'transfer_80m', 'isim': '80 M€+', 'id': null, 'logo': null, 'aciklama': 'bedelle transfer oldu'},
+    for (var i = 0; i < 2; i++) {'tip': 'basari', 'anahtar': 'b$i', 'isim': 'Kupa $i', 'aciklama': 'kazandı'},
+  ],
+  'oyuncular': [
+    for (var i = 1; i <= 16; i++) {'id': 'o-$i', 'isim': 'Oyuncu $i', 'foto': null},
+  ],
+};
+
 const testOyunTipi = 'bingo';
 
 SahteOyunDeposu bingoDeposu() => SahteOyunDeposu()..oyun = {'id': 'bingo-1', 'soru_verisi': ornekKart};
@@ -71,6 +88,36 @@ void main() {
       expect(kart.hucreler.first.tip, BingoKategoriTipi.kulup);
       expect(kart.hucreler.last.tip, BingoKategoriTipi.basari);
       expect(kart.hucreler.last.aciklama, 'kazandı');
+    });
+
+    test('kıta ve transfer kutuları okunur, açıklama soru verisinden gelir', () {
+      final kart = BingoKarti.oku(yeniKategorililerKart)!;
+      final kita = kart.hucreler[4];
+      final transfer = kart.hucreler[9];
+
+      expect(kita.tip, BingoKategoriTipi.kita);
+      expect(kita.isim, 'Afrika');
+      expect(kita.aciklama, 'uyruklu');
+      expect(kita.logoUrl, isNull);
+      expect(transfer.tip, BingoKategoriTipi.transfer);
+      expect(transfer.isim, '80 M€+');
+      expect(transfer.aciklama, 'bedelle transfer oldu');
+    });
+
+    test('açıklama yoksa tipin sabit metni, varsa sunucunun metni yazılır', () {
+      BingoKategorisi oku(Map<String, dynamic> json) => BingoKategorisi.fromJson({'isim': 'X', ...json});
+
+      // Eski kartlar: açıklama yok
+      expect(oku({'tip': 'kulup'}).aciklama, 'kulübünde oynadı');
+      expect(oku({'tip': 'basari'}).aciklama, 'kazandı');
+      expect(oku({'tip': 'kita'}).aciklama, 'uyruklu');
+      expect(oku({'tip': 'transfer'}).aciklama, 'bedelle transfer oldu');
+      expect(oku({'tip': 'lig', 'aciklama': '  '}).aciklama, 'liginde oynadı');
+      // Sunucunun metni önce gelir; uygulamanın tanımadığı yeni bir tür de doğru açıklamayla görünür
+      expect(oku({'tip': 'milli', 'aciklama': 'formasını giydi'}).aciklama, 'formasını giydi');
+      final yeniTur = oku({'tip': 'forma_no', 'aciklama': 'numarasını giydi'});
+      expect(yeniTur.tip, BingoKategoriTipi.basari);
+      expect(yeniTur.aciklama, 'numarasını giydi');
     });
 
     test('eksik ya da bozuk kart okunmaz', () {
@@ -379,12 +426,13 @@ void main() {
   });
 
   group('Ekran', () {
-    Future<SahteOyunDeposu> ekraniAc(WidgetTester tester) async {
+    Future<SahteOyunDeposu> ekraniAc(WidgetTester tester, [Map<String, Object> kart = const {}]) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       final depo = bingoDeposu();
+      if (kart.isNotEmpty) depo.oyun = {'id': 'bingo-1', 'soru_verisi': kart};
       await tester.pumpWidget(ProviderScope(
         overrides: [oyunDeposuProvider.overrideWithValue(depo)],
         child: const MaterialApp(home: BingoScreen()),
@@ -402,6 +450,18 @@ void main() {
       expect(find.text('Kupa 2'), findsOneWidget);
       expect(find.text('0/12 kutu'), findsOneWidget);
       expect(find.textContaining('oyuncu kaldı'), findsNothing);
+    });
+
+    testWidgets('kıta ve transfer kutuları açıklama ve simgeyle görünür', (tester) async {
+      await ekraniAc(tester, yeniKategorililerKart);
+
+      expect(find.text('Afrika'), findsOneWidget);
+      expect(find.text('uyruklu'), findsOneWidget);
+      expect(find.text('80 M€+'), findsOneWidget);
+      expect(find.text('bedelle transfer oldu'), findsOneWidget);
+      expect(find.byIcon(Icons.public_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.euro_rounded), findsOneWidget);
+      expect(find.text('0/12 kutu'), findsOneWidget);
     });
 
     testWidgets('yanlış kutuya dokununca oyuncu ekranda kalır', (tester) async {
