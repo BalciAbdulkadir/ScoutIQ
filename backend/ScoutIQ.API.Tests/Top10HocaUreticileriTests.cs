@@ -262,3 +262,28 @@ public class Top10HocaUreticileriTests
         Assert.Empty(Top10Ureticiler.Hepsi.Single(u => u.Sablon == "H1").Uret(veri, Bugun));
     }
 }
+
+// Gece işinin okuduğu yol: top10_kaynak_listeleri satırı Supabase istemcisinin (System.Text.Json) ayarlarıyla açılır
+public class Top10HocaDonemiJsonTests
+{
+    [Fact]
+    public void KaynakSatiri_TarihAlanlariOkunur()
+    {
+        const string json = """
+            [{"id":"x","kod":"HOCA_DONEMLERI","anahtar":"985","baslik_degiskeni":"Manchester United",
+              "kaynak_url":"u","cekim_tarihi":"2026-12-05T09:00:00+00:00","durum":"tamam",
+              "satirlar":[{"sira":1,"cevap_tipi":"teknik_direktor","cevap_id":"h1","kaynak_isim":"José Mourinho",
+                           "deger":null,"ipucu":"2016–2018","bas_tarih":"2016-05-27","bit_tarih":"2018-12-18"},
+                          {"sira":2,"cevap_tipi":"teknik_direktor","cevap_id":"h2","kaynak_isim":"Ruben Amorim",
+                           "deger":null,"ipucu":"2024–","bas_tarih":"2024-11-11","bit_tarih":null}]}]
+            """;
+        var kayit = System.Text.Json.JsonSerializer.Deserialize<List<Top10KaynakListesiKaydi>>(json,
+            Supabase.Postgrest.Client.SerializerSettings())!.Single();
+
+        Assert.Equal("h1", kayit.Satirlar[0].CevapId);
+        Assert.Equal("José Mourinho", kayit.Satirlar[0].KaynakIsim);
+        Assert.Equal(new DateTime(2016, 5, 27), HocaDonemiUretici.Tarih(kayit.Satirlar[0].BasTarih));
+        Assert.Equal(new DateTime(2018, 12, 18), HocaDonemiUretici.Tarih(kayit.Satirlar[0].BitTarih));
+        Assert.Null(HocaDonemiUretici.Tarih(kayit.Satirlar[1].BitTarih));
+    }
+}
