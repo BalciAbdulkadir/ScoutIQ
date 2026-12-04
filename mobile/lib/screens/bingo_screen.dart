@@ -14,6 +14,7 @@ import '../widgets/tebesir.dart';
 import '../widgets/oyun_kurallari.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
+import '../widgets/cevap_bildirimi.dart';
 
 // Bingo: destedeki oyuncular sırayla gelir; kullanıcı her oyuncuyu uyduğu kutuya koyar ya da pas geçer.
 // Yanlış kutuya konan oyuncu gitmez, başka kutu denenebilir; oyuncu sadece pas geçilince gider. Amaç 12 kutuyu doldurmak.
@@ -209,6 +210,17 @@ class BingoScreen extends ConsumerWidget {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Ana menüye dön'),
         ),
+        if (state.oyunId case final oyunId?) ...[
+          const SizedBox(height: 8),
+          CevapBildirDugmesi(
+            oyunId: oyunId,
+            metin: 'Eksik oyuncu mu var? Bildir',
+            yerler: [
+              for (var i = 0; i < kutuSayisi; i++) BildirimYeri(i, state.kart!.hucreler[i].isim),
+            ],
+            sutunSayisi: state.kart!.sutunSayisi,
+          ),
+        ],
       ],
     );
   }

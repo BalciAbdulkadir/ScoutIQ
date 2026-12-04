@@ -15,6 +15,22 @@ class BaskaModOynandi implements Exception {}
 // Cevap gönderilen oyunun kaydı açık değil (başka bir cihazda bitirilmiş ya da kapatılmış)
 class OyunAcikDegil implements Exception {}
 
+// Eksik oyuncu bildirimi gönderilemedi (056_cevap_bildirimleri.sql); mesaj kullanıcıya gösterilir
+class CevapBildirimHatasi implements Exception {
+  final String mesaj;
+  const CevapBildirimHatasi(this.mesaj);
+}
+
+// cevap_bildir'in hata ipucuna göre kullanıcı mesajı
+String cevapBildirimHataMesaji(String? hint) => switch (hint) {
+      'bildirim_siniri' => 'Bugün en fazla 10 bildirim yapabilirsin. Yarın tekrar dene.',
+      'bildirim_oyun_bitmedi' => 'Bildirim sadece bitmiş oyunda yapılabilir.',
+      'bildirim_uzun' => 'Yazdığın metin çok uzun.',
+      'bildirim_bos' => 'Bir oyuncu seç ya da ismini yaz.',
+      'bildirim_yer_gecersiz' => 'Bir kutu seç.',
+      _ => 'Gönderilemedi. Bağlantını kontrol et.',
+    };
+
 // Oyunların veritabanı işlemleri. Oyun mantığı bu arayüz üzerinden çalışır,
 // böylece testlerde Supabase yerine sahte bir depo verilebilir.
 abstract class OyunDeposu {
@@ -124,6 +140,17 @@ abstract class OyunDeposu {
   // Başkasının takma adını uygunsuz diye bildirir (041). Farklı 3 kişi aynı adı bildirince sunucu adı sıfırlar
   // (kullanıcı tabloda varsayılan adla kalır). Sunucu reddederse TakmaAdHatasi fırlatır.
   Future<void> takmaAdBildir(String kullaniciId);
+
+  // Bitmiş Izgara, Bingo ya da Top 10'da eksik oyuncu / hatalı liste bildirir (056). yer: Izgara'da hücre, Bingo'da kutu,
+  // Top 10'da null. oyuncuId (aramadan seçildiyse) ya da serbestMetin (bulunamadıysa) dolu olmalı.
+  // Sunucu reddederse CevapBildirimHatasi fırlatır. Aynı bildirim ikinci kez gönderilirse sunucu sessizce kabul eder.
+  Future<void> cevapBildir({
+    required String oyunId,
+    int? yer,
+    String? oyuncuId,
+    String? serbestMetin,
+    String? not,
+  });
 }
 
 class SupabaseOyunDeposu implements OyunDeposu {
@@ -418,6 +445,29 @@ class SupabaseOyunDeposu implements OyunDeposu {
       await _supabase.rpc('takma_ad_bildir', params: {'p_kullanici': kullaniciId});
     } on PostgrestException catch (e) {
       throw TakmaAdHatasi(bildirimHataMesaji(e.hint));
+    }
+  }
+
+  @override
+  Future<void> cevapBildir({
+    required String oyunId,
+    int? yer,
+    String? oyuncuId,
+    String? serbestMetin,
+    String? not,
+  }) async {
+    try {
+      await _supabase.rpc('cevap_bildir', params: {
+        'p_oyun_id': oyunId,
+        'p_yer': yer,
+        'p_oyuncu_id': oyuncuId,
+        'p_serbest_metin': serbestMetin,
+        'p_not': not,
+      });
+    } on PostgrestException catch (e) {
+      throw CevapBildirimHatasi(cevapBildirimHataMesaji(e.hint));
+    } catch (_) {
+      throw CevapBildirimHatasi(cevapBildirimHataMesaji(null));
     }
   }
 }

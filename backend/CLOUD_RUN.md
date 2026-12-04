@@ -35,6 +35,8 @@ Aşağıda şu yer tutucular geçer:
 | `--top10-banka-rapor` | Banka raporu + `top10_adaylar.csv` (yerelde çalıştırılır) |
 | `--top10-onay top10_adaylar.csv` | CSV'deki `onay` / `red` kararlarını bankaya yazar (yerelde) |
 | `--top10-elle listeler.csv` | Elle listeleri bankaya aday olarak ekler (yerelde) |
+| `--bildirim-raporu` | Eksik oyuncu bildirimleri raporu + `bildirimler.csv` (yerelde, aşağıda "Eksik oyuncu bildirimleri") |
+| `--bildirim-karar bildirimler.csv` | CSV'deki `kabul` / `red` kararlarını ve notları yazar (yerelde) |
 
 **Çıkış kodu:**
 - Hedef günün 11 oyununun hepsi veritabanındaysa `0`: Kesişim, Bonservis ve Izgara'nın kolay/orta/zor modları, Bingo ve Top 10.
@@ -254,6 +256,21 @@ Eski uygulama sürümü bu listeleri oynayamaz. Bu yüzden sıra önemlidir:
 4. Ancak ondan sonra ayar açılır: Cloud Run → Jobs → `scoutiq-uretim` → **Edit** → Variables & Secrets → **Add variable**: ad `Top10__YeniTurlerAcik`, değer `true` (iki alt çizgi `Top10:YeniTurlerAcik` demektir). Ertesi günün sorusundan itibaren bu listeler de seçilebilir.
 
 Geri almak için değişken `false` yapılır ya da silinir.
+
+---
+
+## Eksik oyuncu bildirimleri
+
+Kullanıcılar Izgara, Bingo ve Top 10'un bitiş ekranından "doğru bildim, kabul etmedi" ya da "listede hata var" bildirimi yapar (`056_cevap_bildirimleri.sql`, günde en fazla 10). Haftada bir **yerelde** (`backend/ScoutIQ.API` klasöründe):
+
+```bash
+dotnet run -- --bildirim-raporu                    # bildirimler.csv bu klasöre yazılır (başka dosya: --cikti yol.csv)
+dotnet run -- --bildirim-karar bildirimler.csv     # karar ve not sütunlarını yazar
+```
+
+- Rapor durumu `yeni` olan bildirimleri (oyun, yer, oyuncu) gruplarına ayırır; çok bildirilen üstte. Her grubun ön kontrolü sunucuda hesaplanır: Izgara'da oyuncu iki başlığa da uyuyor mu (uymuyorsa bizdeki kulüpleri ve milli takımı), Bingo'da o kutuyla eşleşmesi var mı, Top 10'da listenin şablonu ve kaynağı.
+- `bildirimler.csv`'de `karar` sütununa `kabul` ya da `red`, istenirse `not` sütununa karar notu yazılır. Boş karar atlanır.
+- Kabul edilen veri eksikleri ayda bir "veri düzeltmeleri" SQL dosyasında toplanır (CLAUDE.md G bölümü); eksik kaynağın Transfermarkt mı yoksa bizim çekim mi olduğu dosyanın yorumuna yazılır. Geçmiş oyunların skoru değişmez.
 
 ---
 
