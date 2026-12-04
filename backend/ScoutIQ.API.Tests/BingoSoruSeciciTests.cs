@@ -14,9 +14,9 @@ public class BingoSoruSeciciTests
         public HashSet<string> EkBilinenler { get; } = new();
         private int _oyuncuNo;
 
-        public Kategori Kategori(KategoriTipi tip, string anahtar, bool basAlti = false)
+        public Kategori Kategori(KategoriTipi tip, string anahtar, bool basAlti = false, string? lig = null)
         {
-            var k = new Kategori(tip, anahtar, $"{tip} {anahtar}", BasAlti: basAlti);
+            var k = new Kategori(tip, anahtar, $"{tip} {anahtar}", BasAlti: basAlti, Lig: lig);
             Kategoriler[k] = (new HashSet<string>(), new HashSet<string>());
             return k;
         }
@@ -271,6 +271,204 @@ public class BingoSoruSeciciTests
         v.OyuncuEkle(20, Kademe.Bilinen, true, kategoriler.ToArray());
 
         Assert.Null(v.Sec(1));
+    }
+
+    // ---------------- Lig kutusu ve kapsama kuralı (2 Aralık 2026 kararı) ----------------
+
+    [Fact]
+    public void LigAdaylari_KumeDusmusKulupteOynayan_LigKutusunaUymaz()
+    {
+        // izgara_lig_oyunculari maçları turnuvaya göre sayar: bugün Premier Lig'de olan ama oyuncu oradayken ikinci ligde
+        // olan kulüpte oynanan maçlar GB2'dedir, GB1'in oyuncuları arasında yoktur. Kulübün bugünkü ligine bakılmaz.
+        var ligOyunculari = new Dictionary<string, (HashSet<string> Oyuncular, HashSet<string> Oynayanlar)>
+        {
+            ["GB1"] = (new() { "pl-25-mac", "pl-1-mac" }, new() { "pl-25-mac" }),
+            ["GB2"] = (new() { "dusen-kulupte" }, new() { "dusen-kulupte" }),
+        };
+
+        var adaylar = LigAdaylari(ligOyunculari);
+
+        // Sadece Bingo'nun ligleri kategori olur, verisi olmayan lig çıkmaz
+        var gb1 = Assert.Single(adaylar);
+        Assert.Equal(KategoriTipi.Lig, gb1.Kategori.Tip);
+        Assert.Equal("GB1", gb1.Kategori.Anahtar);
+        Assert.DoesNotContain("dusen-kulupte", gb1.Oyuncular);
+        // 1 lig maçı cevap olarak yeter ama desteye girmez; MinLigMaci ve üstü desteye girer
+        Assert.Contains("pl-1-mac", gb1.Oyuncular);
+        Assert.DoesNotContain("pl-1-mac", gb1.Oynayanlar);
+        Assert.Contains("pl-25-mac", gb1.Oynayanlar);
+        Assert.Equal(20, MinLigMaci);
+    }
+
+    // 6 lig; her ligde 2 büyük kulüp, 2 ligde birer baş altı kulüp; 6 milli takım; 6 lig şampiyonluğu ve 3 başka başarı.
+    // Kategorilerin oyuncuları ortak değil: genel kesişim kuralı hiç devreye girmez, sadece lig kuralı denenir.
+    private static TestVerisi LigliVeri()
+    {
+        var v = new TestVerisi();
+        var kategoriler = new List<Kategori>();
+        string[] ligler = { "TR1", "GB1", "ES1", "IT1", "L1", "FR1" };
+        foreach (var lig in ligler)
+        {
+            kategoriler.Add(v.Kategori(KategoriTipi.Lig, lig));
+            for (int i = 0; i < 2; i++) kategoriler.Add(v.Kategori(KategoriTipi.Kulup, $"{lig}-k{i}", lig: lig));
+        }
+        kategoriler.Add(v.Kategori(KategoriTipi.Kulup, "GB1-basalti", basAlti: true, lig: "GB1"));
+        kategoriler.Add(v.Kategori(KategoriTipi.Kulup, "ES1-basalti", basAlti: true, lig: "ES1"));
+        for (int i = 0; i < 6; i++) kategoriler.Add(v.Kategori(KategoriTipi.Milli, $"m{i}"));
+        foreach (var anahtar in LigSampiyonluklari.Keys.Concat(new[] { "sampiyonlar_ligi", "dunya_kupasi", "ballon_dor" }))
+            kategoriler.Add(v.Kategori(KategoriTipi.Basari, anahtar));
+
+        foreach (var k in kategoriler)
+        {
+            v.OyuncuEkle(4, Kademe.Unlu, true, k);
+            v.OyuncuEkle(2, Kademe.Bilinen, true, k);
+        }
+        return v;
+    }
+
+    private static bool LigKurali(Kategori a, Kategori b) =>
+        a.Tip != b.Tip && KategoriLigi(a) != null && KategoriLigi(a) == KategoriLigi(b);
+
+    [Fact]
+    public void KategoriLigi_KulupLigVeLigSampiyonlugu()
+    {
+        Assert.Equal("GB1", KategoriLigi(new Kategori(KategoriTipi.Lig, "GB1", "Premier Lig")));
+        Assert.Equal("GB1", KategoriLigi(new Kategori(KategoriTipi.Kulup, "631", "Chelsea", Lig: "GB1")));
+        Assert.Equal("GB1", KategoriLigi(new Kategori(KategoriTipi.Basari, "premier_lig_sampiyonu", "Premier Lig şampiyonu")));
+        Assert.Null(KategoriLigi(new Kategori(KategoriTipi.Basari, "sampiyonlar_ligi", "Şampiyonlar Ligi")));
+        Assert.Null(KategoriLigi(new Kategori(KategoriTipi.Milli, "3299", "İngiltere")));
+    }
+
+    [Fact]
+    public void Kapsayan_LigKurali()
+    {
+        var bos = new HashSet<string>();
+        var chelsea = new Kategori(KategoriTipi.Kulup, "631", "Chelsea", Lig: "GB1");
+        var arsenal = new Kategori(KategoriTipi.Kulup, "11", "Arsenal", Lig: "GB1");
+        var real = new Kategori(KategoriTipi.Kulup, "418", "Real Madrid", Lig: "ES1");
+        var premierLig = new Kategori(KategoriTipi.Lig, "GB1", "Premier Lig");
+        var laLiga = new Kategori(KategoriTipi.Lig, "ES1", "La Liga");
+        var plSampiyonu = new Kategori(KategoriTipi.Basari, "premier_lig_sampiyonu", "Premier Lig şampiyonu");
+        var cl = new Kategori(KategoriTipi.Basari, "sampiyonlar_ligi", "Şampiyonlar Ligi");
+
+        Assert.True(Kapsayan(chelsea, premierLig, bos, bos));     // kulüp x kulübün ligi
+        Assert.True(Kapsayan(plSampiyonu, premierLig, bos, bos)); // lig şampiyonluğu x o lig
+        Assert.True(Kapsayan(plSampiyonu, chelsea, bos, bos));    // lig şampiyonluğu x o ligin kulübü
+        Assert.False(Kapsayan(chelsea, arsenal, bos, bos));       // aynı ligden iki kulüp olabilir
+        Assert.False(Kapsayan(real, premierLig, bos, bos));
+        Assert.False(Kapsayan(plSampiyonu, laLiga, bos, bos));
+        Assert.False(Kapsayan(cl, real, bos, bos));
+        Assert.False(Kapsayan(premierLig, laLiga, bos, bos));
+    }
+
+    [Fact]
+    public void Kapsayan_KesisimKucukHavuzunYarisindanFazlaysa()
+    {
+        var a = new Kategori(KategoriTipi.Basari, "ballon_dor", "Ballon d'Or");
+        var b = new Kategori(KategoriTipi.Kulup, "418", "Real Madrid");
+        var kucuk = new HashSet<string> { "1", "2", "3", "4" };
+
+        // 4 kişilik havuzun 3'ü ortak: kapsar; 2'si ortak (tam yarısı): kapsamaz
+        Assert.True(Kapsayan(a, b, kucuk, new HashSet<string> { "1", "2", "3", "9", "10", "11" }));
+        Assert.False(Kapsayan(a, b, kucuk, new HashSet<string> { "1", "2", "9", "10", "11" }));
+        Assert.Equal(0.75, KesisimOrani(kucuk, new HashSet<string> { "1", "2", "3", "9" }));
+        Assert.False(Kapsayan(a, b, new HashSet<string>(), kucuk));
+    }
+
+    public static IEnumerable<object[]> LigTohumlari() => Enumerable.Range(0, 40).Select(t => new object[] { t });
+
+    [Theory]
+    [MemberData(nameof(LigTohumlari))]
+    public void Sec_KapsayanCift_AyniKartaKonmaz_KartYineDoldurulur(int tohum)
+    {
+        var v = LigliVeri();
+
+        var kart = v.Sec(tohum);
+
+        Assert.NotNull(kart);
+        var h = kart!.Hucreler;
+        for (int i = 0; i < h.Count; i++)
+            for (int j = i + 1; j < h.Count; j++)
+                Assert.False(LigKurali(h[i], h[j]), $"Kapsayan çift aynı kartta: {h[i].Isim} x {h[j].Isim}");
+
+        // Bugünkü kurallar korunur: dağılım, baş altı sınırı, kart desteden doldurulabilir
+        foreach (var (tip, adet) in KartDagilimi)
+            Assert.Equal(adet, h.Count(x => x.Tip == tip));
+        Assert.True(h.Count(x => x.BasAlti) <= MaxBasAltiKulup);
+        Assert.Equal(DesteBoyutu, kart.Deste.Count);
+        Assert.True(TamEslesmeVar(kart), "Kart desteden doldurulamıyor");
+        Assert.True(TamEslesmeVar(kart, o => v.Kademeler[kart.Deste[o]] == Kademe.Unlu), "Kart ünlü oyuncularla doldurulamıyor");
+    }
+
+    [Fact]
+    public void Sec_AyniLigdenIkiKulup_AyniKartaGirebilir()
+    {
+        var v = LigliVeri();
+
+        bool goruldu = Enumerable.Range(0, 60).Any(t => v.Sec(t)!.Hucreler
+            .Where(x => x.Tip == KategoriTipi.Kulup).GroupBy(x => x.Lig).Any(g => g.Count() > 1));
+
+        Assert.True(goruldu, "Aynı ligden iki kulüp hiç aynı karta girmedi: lig kuralı kulüp çiftlerini de engelliyor olabilir");
+    }
+
+    [Fact]
+    public void Sec_DesteHavuzuCokOrtakCift_AyniKartaKonmaz_HavuzDisiOrtaklikEngellemez()
+    {
+        var v = ZenginVeri();
+        // Ballon d'Or kazananlarının çoğu bu kulüpte oynamış: deste havuzunda 11 kişinin 10'u ortak
+        var ballon = v.Kategori(KategoriTipi.Basari, "ballon");
+        var dev = v.Kategori(KategoriTipi.Kulup, "dev");
+        v.OyuncuEkle(10, Kademe.Unlu, true, ballon, dev);
+        v.OyuncuEkle(1, Kademe.Unlu, true, ballon);
+        v.OyuncuEkle(10, Kademe.Unlu, true, dev);
+        // Bu çiftin ortak oyuncuları desteye giremeyen oyuncular (diğer kademe, alt sıradaki bilinen, maçı az ünlü)
+        var milli = v.Kategori(KategoriTipi.Milli, "mx");
+        var kulup = v.Kategori(KategoriTipi.Kulup, "kx");
+        v.OyuncuEkle(10, Kademe.Diger, true, milli, kulup);
+        v.OyuncuEkle(5, Kademe.Bilinen, true, true, milli, kulup);
+        v.OyuncuEkle(5, Kademe.Unlu, false, milli, kulup);
+        v.OyuncuEkle(4, Kademe.Unlu, true, milli);
+        v.OyuncuEkle(4, Kademe.Unlu, true, kulup);
+
+        var kartlar = Enumerable.Range(0, 150).Select(t => v.Sec(t)!).ToList();
+
+        Assert.DoesNotContain(kartlar, k => k.Hucreler.Contains(ballon) && k.Hucreler.Contains(dev));
+        Assert.Contains(kartlar, k => k.Hucreler.Contains(ballon));
+        Assert.Contains(kartlar, k => k.Hucreler.Contains(dev));
+        Assert.Contains(kartlar, k => k.Hucreler.Contains(milli) && k.Hucreler.Contains(kulup));
+    }
+
+    [Fact]
+    public void KulupLigleri_EnCokSezonGecirdigiLig()
+    {
+        var satirlar = new List<(string, int, string)>();
+        void Sezonlar(string kulup, string lig, int ilk, int son, int oyuncu = 3)
+        {
+            for (int s = ilk; s <= son; s++)
+                for (int o = 0; o < oyuncu; o++) satirlar.Add((kulup, s, lig));
+        }
+        // Kulüp 1: 15 sezon Premier Lig, 3 sezon ikinci lig (sayılmaz), bugün kayıtta yanlışlıkla ikinci ligde
+        Sezonlar("1", "GB1", 2000, 2014);
+        Sezonlar("1", "GB2", 2015, 2017, oyuncu: 30);
+        // Kulüp 2: bugün Süper Lig'de ama sezonlarının çoğu La Liga'da (satır sayısı değil sezon sayısı önemli)
+        Sezonlar("2", "ES1", 2000, 2009, oyuncu: 1);
+        Sezonlar("2", "TR1", 2010, 2014, oyuncu: 30);
+        // Kulüp 3: eşit sezon: bugünkü ligi seçilir
+        Sezonlar("3", "IT1", 2000, 2004);
+        Sezonlar("3", "FR1", 2005, 2009);
+        // Kulüp 4: eşit sezon, bugünkü ligi eşitlerden biri değil: kod sırasıyla ilki
+        Sezonlar("4", "IT1", 2000, 2004);
+        Sezonlar("4", "FR1", 2005, 2009);
+
+        var bugunku = new Dictionary<string, string?> { ["1"] = "GB2", ["2"] = "TR1", ["3"] = "FR1", ["4"] = null, ["5"] = "L1" };
+
+        var ligler = KulupLigleri(satirlar, bugunku);
+
+        Assert.Equal("GB1", ligler["1"]);
+        Assert.Equal("ES1", ligler["2"]);
+        Assert.Equal("FR1", ligler["3"]);
+        Assert.Equal("FR1", ligler["4"]);
+        Assert.Equal("L1", ligler["5"]); // sezon satırı yok: bugünkü ligi
     }
 
     [Fact]

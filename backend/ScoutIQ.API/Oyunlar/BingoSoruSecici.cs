@@ -16,8 +16,13 @@ namespace ScoutIQ.API.Oyunlar
     // en az bir kutuya uyan EkUyanSayisi oyuncu (kutulara dengeli dağıtılır: en az oyuncusu olan kutuya önce) ve hiçbir
     // kutuya uymayan UymayanSayisi oyuncu. Ek oyuncuların çoğu
     // ünlüdür (EkUyanUnluSayisi, UymayanUnluSayisi); kalanı bilinen kademesinin üst sıralarındandır (EkOyuncuSiraSiniri).
-    // Kulüp ve lig kategorilerinde oyuncu, kulüpte en az KariyerGecmisi.MinSoruMaci maça çıkmışsa desteye girer.
+    // Kulüp kategorisinde oyuncu, kulüpte en az KariyerGecmisi.MinSoruMaci maça çıkmışsa desteye girer.
+    // Lig kategorisi (2 Aralık 2026 kararı) sezon istatistiklerinden kurulur: oyuncu o ligde en az 1 lig maçı yaptıysa kutuya
+    // uyar, en az MinLigMaci lig maçı yaptıysa desteye girer (kulübün bugünkü ligine bakılmaz; LigAdaylari).
     // Hepsi karıştırılır.
+    // Kapsama kuralı (2 Aralık 2026 kararı): birbirini kapsayan iki kategori aynı karta konmaz (Kapsayan): kulüp ve kulübün
+    // ligi, lig şampiyonluğu ve o lig, lig şampiyonluğu ve o ligin kulübü; ayrıca deste havuzundaki (ünlü + üst sıralardaki
+    // bilinen) kesişimi küçük kategorinin havuzunun yarısından fazlası olan her çift.
     // Oyun kuralları (sıra, yanlış kutu, pas, süre) sunucuda: 020_bingo.sql, 021_bingo_tek_mod.sql, 023_bingo_sinirsiz_pas.sql.
     public class BingoSoruSecici
     {
@@ -59,13 +64,32 @@ namespace ScoutIQ.API.Oyunlar
             ["IT1"] = "Serie A", ["L1"] = "Bundesliga", ["FR1"] = "Ligue 1",
         };
 
+        // Lig kategorisinde oyuncu, o ligde toplam en az bu kadar lig maçı yaptıysa desteye girer (Izgara'nın lig başlığıyla aynı)
+        public const int MinLigMaci = IzgaraSoruSecici.MinLigMaci;
+
         // Başarı kategorileri basari_kategorileri tablosundadır (054_izgara_yeni_basliklar.sql), gece işi oradan okur.
+        // Lig şampiyonluğu başarıları: basari_kategorileri anahtarı -> lig kodu (kapsama kuralı)
+        public static readonly IReadOnlyDictionary<string, string> LigSampiyonluklari = new Dictionary<string, string>
+        {
+            ["super_lig_sampiyonu"] = "TR1", ["premier_lig_sampiyonu"] = "GB1", ["la_liga_sampiyonu"] = "ES1",
+            ["serie_a_sampiyonu"] = "IT1", ["bundesliga_sampiyonu"] = "L1", ["ligue_1_sampiyonu"] = "FR1",
+        };
 
         // Anahtar: kulüp ve milli takımda Transfermarkt ID'si, ligde lig kodu, başarıda basari_kategorileri'ndeki anahtar.
         // KulupId sadece kulüpte doludur. LogoUrl: kulüp logosu, bayrak, lig ya da kupa logosu (Logolar); uygulamaya taşınır.
         // BasAlti: baş altı kulüp (kartta sayısı sınırlıdır); diğer kategorilerde false.
+        // Lig: sadece kulüpte, kulübün ligi (KulupLigleri); kapsama kuralında kullanılır, uygulamaya taşınmaz.
         public record Kategori(KategoriTipi Tip, string Anahtar, string Isim, string? KulupId = null, string? LogoUrl = null,
-            bool BasAlti = false);
+            bool BasAlti = false, string? Lig = null);
+
+        // Kategorinin bağlı olduğu lig: ligde kendisi, kulüpte kulübün ligi, lig şampiyonluğunda o lig; diğerlerinde null
+        public static string? KategoriLigi(Kategori k) => k.Tip switch
+        {
+            KategoriTipi.Lig => k.Anahtar,
+            KategoriTipi.Kulup => k.Lig,
+            KategoriTipi.Basari => LigSampiyonluklari.GetValueOrDefault(k.Anahtar),
+            _ => null
+        };
 
         // Oyuncular: kategoriye uyan bütün oyuncular (cevap olarak kabul edilenler).
         // Oynayanlar: kartı kurarken kullanılanlar; kulüp ve ligde sadece kulüpte yeterince maça çıkmış oyuncular.
@@ -110,12 +134,105 @@ namespace ScoutIQ.API.Oyunlar
             var havuzUnlu = Sirali(unluler.Values.SelectMany(o => o).Distinct());
             var havuzBilinen = Sirali(bilinenler.Values.SelectMany(o => o).Distinct());
 
+            // Kapsayan çiftler bir kez hesaplanır: aynı karta konmazlar
+            var desteHavuzu = adaylar.ToDictionary(a => a, a => unluler[a].Concat(bilinenler[a]).ToHashSet());
+            var kapsayanlar = new HashSet<(Aday, Aday)>();
+            for (int i = 0; i < adaylar.Count; i++)
+                for (int j = i + 1; j < adaylar.Count; j++)
+                    if (Kapsayan(adaylar[i].Kategori, adaylar[j].Kategori, desteHavuzu[adaylar[i]], desteHavuzu[adaylar[j]]))
+                    {
+                        kapsayanlar.Add((adaylar[i], adaylar[j]));
+                        kapsayanlar.Add((adaylar[j], adaylar[i]));
+                    }
+
             for (int deneme = 0; deneme < MaxDeneme; deneme++)
             {
-                var kart = Dene(tipler, unluler, bilinenler, havuzUnlu, havuzBilinen);
+                var kart = Dene(tipler, unluler, bilinenler, havuzUnlu, havuzBilinen, kapsayanlar);
                 if (kart != null) return kart;
             }
             return null;
+        }
+
+        // Birbirini kapsayan iki kategori: farklı tipte olup aynı lige bağlı olanlar (kulüp ve ligi, lig şampiyonluğu ve
+        // o lig, lig şampiyonluğu ve o ligin kulübü; iki kulüp aynı ligde olabilir) ya da deste havuzlarının kesişimi küçük
+        // havuzun yarısından fazlası olanlar.
+        public static bool Kapsayan(Kategori x, Kategori y, IReadOnlySet<string> xHavuzu, IReadOnlySet<string> yHavuzu)
+        {
+            if (x.Tip != y.Tip)
+            {
+                var lig = KategoriLigi(x);
+                if (lig != null && lig == KategoriLigi(y)) return true;
+            }
+            var (kucuk, buyuk) = xHavuzu.Count <= yHavuzu.Count ? (xHavuzu, yHavuzu) : (yHavuzu, xHavuzu);
+            return kucuk.Count > 0 && 2 * kucuk.Count(buyuk.Contains) > kucuk.Count;
+        }
+
+        // Deste havuzundaki kesişimin küçük havuza oranı (önizleme için)
+        public static double KesisimOrani(IReadOnlySet<string> xHavuzu, IReadOnlySet<string> yHavuzu)
+        {
+            var (kucuk, buyuk) = xHavuzu.Count <= yHavuzu.Count ? (xHavuzu, yHavuzu) : (yHavuzu, xHavuzu);
+            return kucuk.Count == 0 ? 0 : (double)kucuk.Count(buyuk.Contains) / kucuk.Count;
+        }
+
+        // Kategorinin deste havuzu: desteye girebilen oyuncular (yeterince maça çıkmış ünlüler ve üst sıralardaki bilinenler)
+        public static HashSet<string> DesteHavuzu(Aday aday, IReadOnlyDictionary<string, Kademe> kademeler, IReadOnlySet<string> ekBilinenler) =>
+            aday.Oynayanlar.Where(o => kademeler.TryGetValue(o, out var k)
+                                       && (k == Kademe.Unlu || (k == Kademe.Bilinen && ekBilinenler.Contains(o)))).ToHashSet();
+
+        // Lig kategorileri, gece işinin sezon istatistiklerinden okuduğu veriden (izgara_lig_oyunculari, 054):
+        // lig kodu -> (o ligde en az 1 lig maçı olanlar, en az MinLigMaci lig maçı olanlar). Maçlar turnuvaya göre sayıldığı
+        // için oyuncu, kulübü o sırada o ligdeyse sayılır; küme düşmüş kulüpte ikinci ligde oynanan maç üst lige sayılmaz.
+        public static List<Aday> LigAdaylari(
+            IReadOnlyDictionary<string, (HashSet<string> Oyuncular, HashSet<string> Oynayanlar)> ligOyunculari,
+            Func<string, string?>? logo = null)
+        {
+            var sonuc = new List<Aday>();
+            foreach (var (kod, isim) in Ligler)
+            {
+                if (ligOyunculari.TryGetValue(kod, out var lig) && lig.Oyuncular.Count > 0)
+                    sonuc.Add(new(new Kategori(KategoriTipi.Lig, kod, isim, LogoUrl: logo?.Invoke(kod)), lig.Oyuncular, lig.Oynayanlar));
+            }
+            return sonuc;
+        }
+
+        // Kulübün ligi: kulübün sezon tablosunda en çok sezon geçirdiği lig (sadece Ligler'dekiler). Eşitlikte kulübün bugünkü
+        // ligi, o da eşitlerden biri değilse kod sırasıyla ilki. Sezon satırı olmayan kulüpte bugünkü ligi.
+        //   satirlar: (kulüp Transfermarkt ID'si, sezon, turnuva kimliği); bugunkuLigler: kulüp Transfermarkt ID'si -> kulupler.lig
+        public static Dictionary<string, string?> KulupLigleri(IEnumerable<(string KulupTmId, int Sezon, string TurnuvaId)> satirlar,
+            IReadOnlyDictionary<string, string?> bugunkuLigler)
+        {
+            var sezonlar = satirlar.Where(s => Ligler.ContainsKey(s.TurnuvaId))
+                .GroupBy(s => s.KulupTmId)
+                .ToDictionary(g => g.Key, g => g.GroupBy(s => s.TurnuvaId).ToDictionary(l => l.Key, l => l.Select(s => s.Sezon).Distinct().Count()));
+
+            var sonuc = new Dictionary<string, string?>();
+            foreach (var (kulup, bugunku) in bugunkuLigler)
+            {
+                if (!sezonlar.TryGetValue(kulup, out var ligler) || ligler.Count == 0)
+                {
+                    sonuc[kulup] = bugunku;
+                    continue;
+                }
+                int enCok = ligler.Values.Max();
+                var esitler = ligler.Where(l => l.Value == enCok).Select(l => l.Key).OrderBy(l => l, StringComparer.Ordinal).ToList();
+                sonuc[kulup] = bugunku != null && esitler.Contains(bugunku) ? bugunku : esitler[0];
+            }
+            return sonuc;
+        }
+
+        // Kartta deste havuzu kesişimi en yüksek çift ve oranı (önizleme için)
+        public static (double Oran, Kategori? A, Kategori? B) EnYuksekKesisim(BingoKarti kart, IEnumerable<Aday> adaylar,
+            IReadOnlyDictionary<string, Kademe> kademeler, IReadOnlySet<string> ekBilinenler)
+        {
+            var havuzlar = adaylar.GroupBy(a => a.Kategori).ToDictionary(g => g.Key, g => DesteHavuzu(g.First(), kademeler, ekBilinenler));
+            (double, Kategori?, Kategori?) enYuksek = (0, null, null);
+            for (int i = 0; i < kart.Hucreler.Count; i++)
+                for (int j = i + 1; j < kart.Hucreler.Count; j++)
+                {
+                    double oran = KesisimOrani(havuzlar[kart.Hucreler[i]], havuzlar[kart.Hucreler[j]]);
+                    if (oran > enYuksek.Item1) enYuksek = (oran, kart.Hucreler[i], kart.Hucreler[j]);
+                }
+            return enYuksek;
         }
 
         private BingoKarti? Dene(
@@ -123,12 +240,11 @@ namespace ScoutIQ.API.Oyunlar
             Dictionary<Aday, List<string>> unluler,
             Dictionary<Aday, List<string>> bilinenler,
             List<string> havuzUnlu,
-            List<string> havuzBilinen)
+            List<string> havuzBilinen,
+            HashSet<(Aday, Aday)> kapsayanlar)
         {
-            var hucreler = KartDagilimi.SelectMany(k => k.Key == KategoriTipi.Kulup
-                ? KulupleriSec(tipler[k.Key], k.Value)
-                : RastgeleSec(tipler[k.Key], k.Value)).ToList();
-            if (hucreler.Count < HucreSayisi) return null;
+            var hucreler = KutulariSec(tipler, kapsayanlar);
+            if (hucreler == null) return null;
             Karistir(hucreler);
 
             var kullanilan = new HashSet<string>();
@@ -214,20 +330,32 @@ namespace ScoutIQ.API.Oyunlar
             return bos.Count == 0 ? null : bos[_random.Next(bos.Count)];
         }
 
-        // Kartın kulüpleri: en fazla MaxBasAltiKulup baş altı kulüp, kalanı büyük kulüp
-        private List<Aday> KulupleriSec(List<Aday> kulupler, int adet)
+        // Kartın kategorileri: KartDagilimi kadar her tipten, kulüplerin en fazla MaxBasAltiKulup tanesi baş altı, kapsayan
+        // çift yok. Kutular karışık sırayla doldurulur ki hep aynı tip (ör. kulüpler) önce seçilip diğerlerini daraltmasın.
+        // Kapsayan çift yüzünden bir kutu doldurulamazsa null (yeni deneme).
+        private List<Aday>? KutulariSec(Dictionary<KategoriTipi, List<Aday>> tipler, HashSet<(Aday, Aday)> kapsayanlar)
         {
-            var basAltilar = kulupler.Where(k => k.Kategori.BasAlti).ToList();
-            var buyukler = kulupler.Where(k => !k.Kategori.BasAlti).ToList();
-            int basAltiAdedi = _random.Next(Math.Min(MaxBasAltiKulup, basAltilar.Count) + 1);
-            return RastgeleSec(buyukler, adet - basAltiAdedi).Concat(RastgeleSec(basAltilar, basAltiAdedi)).ToList();
-        }
+            int basAltiSayisi = tipler[KategoriTipi.Kulup].Count(k => k.Kategori.BasAlti);
+            int basAltiAdedi = _random.Next(Math.Min(MaxBasAltiKulup, basAltiSayisi) + 1);
 
-        private List<T> RastgeleSec<T>(List<T> liste, int adet)
-        {
-            var kopya = liste.ToList();
-            Karistir(kopya);
-            return kopya.Take(adet).ToList();
+            // Kutu istekleri: tip ve (kulüpte) baş altı olup olmadığı
+            var istekler = new List<(KategoriTipi Tip, bool BasAlti)>();
+            foreach (var (tip, adet) in KartDagilimi)
+                for (int i = 0; i < adet; i++)
+                    istekler.Add((tip, tip == KategoriTipi.Kulup && i < basAltiAdedi));
+            Karistir(istekler);
+
+            var secilen = new List<Aday>();
+            foreach (var (tip, basAlti) in istekler)
+            {
+                var uygun = tipler[tip]
+                    .Where(a => a.Kategori.BasAlti == basAlti && !secilen.Contains(a)
+                                && secilen.All(s => !kapsayanlar.Contains((a, s))))
+                    .ToList();
+                if (uygun.Count == 0) return null;
+                secilen.Add(uygun[_random.Next(uygun.Count)]);
+            }
+            return secilen;
         }
 
         private void Karistir<T>(List<T> liste)

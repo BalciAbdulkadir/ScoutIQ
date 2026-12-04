@@ -311,19 +311,35 @@ namespace ScoutIQ.API.Jobs
             BingoKartiniYaz(kart, kademeler);
         }
 
-        // Veritabanına yazmadan bir Bingo kartı seçip ekrana basar:
+        public const int BingoOnizlemeDenemesi = 30;
+
+        // Veritabanına yazmadan BingoOnizlemeDenemesi kart dener; kaç tanesinin kurulamadığını, kartlardaki en yüksek
+        // deste havuzu kesişim oranını ve ilk kartı yazar:
         // dotnet run -- --bingo-onizleme
         public async Task BingoOnizleme()
         {
             var kademeler = await KademeleriOku();
             var adaylar = await BingoAdaylari();
             var ekBilinenler = await BingoEkBilinenleri(kademeler);
-            Console.WriteLine("\nBingo önizleme (veritabanına yazılmadı):");
-            var kart = new BingoSoruSecici().Sec(adaylar, kademeler, ekBilinenler);
-            if (kart == null)
-                Console.WriteLine("   Kurallara uyan kart kurulamadı.");
-            else
-                BingoKartiniYaz(kart, kademeler);
+            Console.WriteLine($"\nBingo önizleme (veritabanına yazılmadı), {BingoOnizlemeDenemesi} deneme:");
+
+            var kartlar = new List<BingoSoruSecici.BingoKarti>();
+            for (int i = 0; i < BingoOnizlemeDenemesi; i++)
+            {
+                var kart = new BingoSoruSecici().Sec(adaylar, kademeler, ekBilinenler);
+                if (kart != null) kartlar.Add(kart);
+            }
+            Console.WriteLine($"   {BingoOnizlemeDenemesi} denemede {BingoOnizlemeDenemesi - kartlar.Count} kart kurulamadı.");
+            if (kartlar.Count == 0) return;
+
+            var kesisimler = kartlar.Select(k => BingoSoruSecici.EnYuksekKesisim(k, adaylar, kademeler, ekBilinenler)).ToList();
+            var enYuksek = kesisimler.MaxBy(k => k.Oran);
+            Console.WriteLine($"   Kartlardaki en yüksek kesişim oranı: %{enYuksek.Oran * 100:0} ({enYuksek.A?.Isim} x {enYuksek.B?.Isim}); " +
+                              $"kart başına en yüksek oranların ortalaması %{kesisimler.Average(k => k.Oran) * 100:0}.");
+            var cikanlar = kartlar.SelectMany(k => k.Hucreler).GroupBy(h => h.Tip).OrderBy(g => g.Key)
+                .Select(g => $"{g.Key}: {g.Select(h => h.Anahtar).Distinct().Count()} farklı");
+            Console.WriteLine($"   Kartlarda çıkan kategoriler: {string.Join(", ", cikanlar)}.");
+            BingoKartiniYaz(kartlar[0], kademeler);
         }
 
         // Desteye ek oyuncu olarak girebilen bilinen oyuncular: bilinirlik sırasında ilk EkOyuncuSiraSiniri oyuncunun
@@ -339,35 +355,34 @@ namespace ScoutIQ.API.Jobs
             return ekBilinenler;
         }
 
-        // Bütün kategoriler, kendilerine uyan oyuncularla. Kulüp ve ligde oyuncu, kulüpte yeterince maça çıkmışsa
-        // kartı kurarken kullanılır (KariyerGecmisi.SoruyaUygun); cevap olarak bütün kayıtlar kabul edilir.
+        // Bütün kategoriler, kendilerine uyan oyuncularla. Kulüpte oyuncu, kulüpte yeterince maça çıkmışsa kartı kurarken
+        // kullanılır (KariyerGecmisi.SoruyaUygun); ligde o ligde en az BingoSoruSecici.MinLigMaci lig maçı yapmışsa
+        // (sezon istatistikleri). Cevap olarak bütün kayıtlar kabul edilir.
         private async Task<List<BingoSoruSecici.Aday>> BingoAdaylari()
         {
             var kulupler = await KulupleriOku();
-            var kariyer = await HepsiniOku<KariyerGecmisi>("id, oyuncu_id, kulup_id, mac_sayisi", k => k.Id);
+            var bingoKulupleri = kulupler.Where(k => KesisimSoruSecici.Kulupler.ContainsKey(k.TransfermarktId)
+                                                     && KulupKademeleri.BingodaCikar(k.Kademe)).ToList();
+            var kariyer = await KulupKariyerleri(bingoKulupleri.Select(k => k.Id).ToHashSet());
             var milliKariyer = await TumMilliTakimKariyeri();
+            var kulupLigleri = await BingoKulupLigleriniOku(bingoKulupleri);
 
             var adaylar = new List<BingoSoruSecici.Aday>();
             var kulupKayitlari = kariyer.GroupBy(k => k.KulupId).ToDictionary(g => g.Key, g => g.ToList());
-            (HashSet<string>, HashSet<string>) Oyunculari(IEnumerable<KariyerGecmisi> kayitlar) =>
-                (kayitlar.Select(k => k.OyuncuId).ToHashSet(), kayitlar.Where(k => k.SoruyaUygun).Select(k => k.OyuncuId).ToHashSet());
 
             // Büyük ve baş altı kulüpler; kartta baş altı kulüp sayısı sınırlıdır (BingoSoruSecici.MaxBasAltiKulup)
-            foreach (var kulup in kulupler.Where(k => KesisimSoruSecici.Kulupler.ContainsKey(k.TransfermarktId)
-                         && KulupKademeleri.BingodaCikar(k.Kademe) && kulupKayitlari.ContainsKey(k.Id)))
+            foreach (var kulup in bingoKulupleri.Where(k => kulupKayitlari.ContainsKey(k.Id)))
             {
-                var (hepsi, oynayanlar) = Oyunculari(kulupKayitlari[kulup.Id]);
+                var kayitlar = kulupKayitlari[kulup.Id];
                 adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Kulup, kulup.TransfermarktId,
-                    KesisimSoruSecici.Kulupler[kulup.TransfermarktId], kulup.Id, kulup.LogoUrl,
-                    BasAlti: kulup.Kademe == KulupKademeleri.BasAlti), hepsi, oynayanlar));
+                        KesisimSoruSecici.Kulupler[kulup.TransfermarktId], kulup.Id, kulup.LogoUrl,
+                        BasAlti: kulup.Kademe == KulupKademeleri.BasAlti, Lig: kulupLigleri.GetValueOrDefault(kulup.TransfermarktId)),
+                    kayitlar.Select(k => k.OyuncuId).ToHashSet(), kayitlar.Where(k => k.SoruyaUygun).Select(k => k.OyuncuId).ToHashSet()));
             }
 
-            foreach (var (kod, isim) in BingoSoruSecici.Ligler)
-            {
-                var ligKulupleri = kulupler.Where(k => k.Lig == kod).Select(k => k.Id).ToHashSet();
-                var (hepsi, oynayanlar) = Oyunculari(kariyer.Where(k => ligKulupleri.Contains(k.KulupId)));
-                adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Lig, kod, isim, LogoUrl: Logolar.Lig(kod)), hepsi, oynayanlar));
-            }
+            // Lig: sezon istatistiklerinden (kulübün bugünkü ligine bakılmaz). Okunamazsa ya da tablo boşsa kart kurulmaz;
+            // eksik oyun çalışmanın sonundaki kontrolde yakalanır (UretimCalismasi).
+            adaylar.AddRange(BingoSoruSecici.LigAdaylari(await LigOyunculariniOku(BingoSoruSecici.MinLigMaci), Logolar.Lig));
 
             foreach (var g in milliKariyer.GroupBy(m => m.MilliTakimTmId).Where(g => IzgaraSoruSecici.OrtaMilliTakimlar.ContainsKey(g.Key)))
             {
@@ -383,6 +398,71 @@ namespace ScoutIQ.API.Jobs
 
             Console.WriteLine($"Bingo kategorileri: {adaylar.GroupBy(a => a.Kategori.Tip).Select(g => $"{g.Count()} {g.Key}").Aggregate((a, b) => $"{a}, {b}")}.");
             return adaylar;
+        }
+
+        // Liglerin oyuncuları, sezon istatistiklerinden (izgara_lig_oyunculari, 054; Izgara ve Bingo ortak):
+        // lig kodu -> (o ligde en az 1 lig maçı olanlar, en az minMac lig maçı olanlar). Tablo boşsa satır gelmez.
+        private async Task<Dictionary<string, (HashSet<string> Oyuncular, HashSet<string> Oynayanlar)>> LigOyunculariniOku(int minMac)
+        {
+            var ligler = new Dictionary<string, (HashSet<string>, HashSet<string>)>();
+            var cevap = await _supabaseClient.Rpc("izgara_lig_oyunculari", new Dictionary<string, object>
+            {
+                ["p_ligler"] = BingoSoruSecici.Ligler.Keys.ToArray(),
+                ["p_min_mac"] = minMac
+            });
+            using var json = System.Text.Json.JsonDocument.Parse(cevap.Content ?? "[]");
+            HashSet<string> Idler(System.Text.Json.JsonElement e) => e.ValueKind == System.Text.Json.JsonValueKind.Array
+                ? e.EnumerateArray().Select(x => x.GetString()!).ToHashSet()
+                : new HashSet<string>();
+            foreach (var satir in json.RootElement.EnumerateArray())
+                ligler[satir.GetProperty("turnuva_id").GetString()!] = (Idler(satir.GetProperty("oyuncular")), Idler(satir.GetProperty("oynayanlar")));
+            return ligler;
+        }
+
+        // Bingo kulüplerinin ligi (kapsama kuralı): kulübün sezon tablosunda en çok sezon geçirdiği lig
+        // (BingoSoruSecici.KulupLigleri). Sadece bu kulüplerin üst lig satırları okunur; birincil anahtar dört kolonlu olduğu
+        // için sayfalar birincil anahtar sırasıyla okunur ve okunan satır sayısı veritabanındaki sayıyla karşılaştırılır.
+        // Okunamazsa kulübün bugünkü ligi (kulupler.lig) kullanılır.
+        private async Task<Dictionary<string, string?>> BingoKulupLigleriniOku(List<Kulup> bingoKulupleri)
+        {
+            var bugunku = bingoKulupleri.GroupBy(k => k.TransfermarktId).ToDictionary(g => g.Key, g => g.First().Lig);
+            try
+            {
+                var ligler = BingoSoruSecici.Ligler.Keys.Cast<object>().ToList();
+                var satirlar = new List<(string, int, string)>();
+                // Kulüp kulüp okunur: büyük offset'li sorgu (bütün kulüpler tek seferde) PostgREST'te satır kaçırıyordu
+                foreach (var kulup in bugunku.Keys)
+                {
+                    IPostgrestTable<SezonIstatistigi> Filtre(IPostgrestTable<SezonIstatistigi> s) =>
+                        s.Filter("kulup_tm_id", Operator.Equals, kulup).Filter("turnuva_id", Operator.In, ligler);
+
+                    int beklenen = await Filtre(_supabaseClient.From<SezonIstatistigi>()).Count(CountType.Exact);
+                    int okunan = 0;
+                    while (okunan < beklenen)
+                    {
+                        var sayfa = (await Filtre(_supabaseClient.From<SezonIstatistigi>().Select("kulup_tm_id, sezon, turnuva_id"))
+                            .Order("oyuncu_id", Ordering.Ascending).Order("sezon", Ordering.Ascending)
+                            .Order("turnuva_id", Ordering.Ascending)
+                            .Range(okunan, okunan + SayfaBoyutu - 1).Get()).Models;
+                        if (sayfa.Count == 0) break;
+                        okunan += sayfa.Count;
+                        satirlar.AddRange(sayfa.Select(r => (r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.Sezon, r.TurnuvaId)));
+                    }
+                    if (okunan != beklenen)
+                        throw new InvalidOperationException($"{kulup} kulübünde {beklenen} satır var, {okunan} okundu (veri o sırada değişiyor olabilir)");
+                }
+
+                var sonuc = BingoSoruSecici.KulupLigleri(satirlar, bugunku);
+                var farkli = sonuc.Where(k => k.Value != bugunku[k.Key]).Select(k => $"{KesisimSoruSecici.Kulupler[k.Key]} ({bugunku[k.Key]} -> {k.Value})").ToList();
+                Console.WriteLine($"Bingo: {bugunku.Count} kulübün ligi {satirlar.Count} sezon satırından bulundu" +
+                                  (farkli.Count == 0 ? "." : $"; bugünkü liginden farklı olanlar: {string.Join(", ", farkli)}."));
+                return sonuc;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Bingo kulüplerinin sezon satırları okunamadı, kapsama kuralında kulübün bugünkü ligi kullanılacak: {ex.Message}");
+                return bugunku;
+            }
         }
 
         private record BasariVerisi(string Anahtar, string Isim, HashSet<string> Oyuncular);
@@ -521,20 +601,7 @@ namespace ScoutIQ.API.Jobs
             try
             {
                 // Lig: sezon istatistiklerinden. Tablo boşsa satır gelmez, lig başlığı çıkmaz.
-                var ligler = new Dictionary<string, (HashSet<string>, HashSet<string>)>();
-                var cevap = await _supabaseClient.Rpc("izgara_lig_oyunculari", new Dictionary<string, object>
-                {
-                    ["p_ligler"] = BingoSoruSecici.Ligler.Keys.ToArray(),
-                    ["p_min_mac"] = IzgaraSoruSecici.MinLigMaci
-                });
-                using (var json = System.Text.Json.JsonDocument.Parse(cevap.Content ?? "[]"))
-                {
-                    HashSet<string> Idler(System.Text.Json.JsonElement e) => e.ValueKind == System.Text.Json.JsonValueKind.Array
-                        ? e.EnumerateArray().Select(x => x.GetString()!).ToHashSet()
-                        : new HashSet<string>();
-                    foreach (var satir in json.RootElement.EnumerateArray())
-                        ligler[satir.GetProperty("turnuva_id").GetString()!] = (Idler(satir.GetProperty("oyuncular")), Idler(satir.GetProperty("oynayanlar")));
-                }
+                var ligler = await LigOyunculariniOku(IzgaraSoruSecici.MinLigMaci);
 
                 var uyruklar = (await HepsiniOku<Oyuncu>("id, uyruk", o => o.Id))
                     .Where(o => !string.IsNullOrEmpty(o.Uyruk)).ToDictionary(o => o.Id, o => o.Uyruk!);

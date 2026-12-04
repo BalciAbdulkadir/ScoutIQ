@@ -12,7 +12,7 @@ using Supabase;
 //   dotnet run -- --kesisim-onizleme            Her moddan bir soru seti seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --bonservis-onizleme          Her moddan bir Bonservis soru seti seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --izgara-onizleme             Her moddan bir Izgara tahtası seçip ekrana basar, veritabanına yazmaz
-//   dotnet run -- --bingo-onizleme              Bir Bingo kartı seçip ekrana basar, veritabanına yazmaz
+//   dotnet run -- --bingo-onizleme              30 Bingo kartı dener, kurulamayanları ve en yüksek kesişimi yazar, veritabanına yazmaz
 //   dotnet run -- --top10-onizleme              Top 10 sorusunu bankadan seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-takvim 30             Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar,
 //                                               veritabanına yazmaz (varsayılan 30 gün)
