@@ -4,13 +4,14 @@ oyuncu_forma_numaralari tablosuna yazar (057_forma_numaralari.sql). Listeler gec
 
 Kulüp numaraları (F1 / F2): Transfermarkt API GET /clubs/{id}/players?season_id=YYYY, her oyuncunun shirtNumber alanı.
   Katalogdaki 19 kulüp (yıldızlılar hariç) × 2000/01'den son biten sezona (~494 istek). Kadrodaki bütün numaralar yazılır:
-  gece işi "sezon ortası numara eksik olabilir" kontrolü için numarası olmayan oyuncuyu kadronun tamamından bulur.
+  gece işi "sezon ortası numara eksik olabilir" kontrolü için numarası olmayan oyuncuyu kadronun tamamından bulur
+  (numaranın boş kaldığı ya da el değiştirdiği sezonlarda).
   Oyuncu Transfermarkt kimliğiyle eşleştirilir; wd: kimlikli oyuncular (tm_cekilebilir) eşleşmeye girmez. Veritabanında
   olmayan oyuncu 7 ya da 10 numara giydiyse Transfermarkt'tan eklenir (kaynakli_listeler.py ile aynı yol); diğer
   numaralarda ya da eklenemezse satır oyuncu_id'siz yazılır, liste gece işinde reddedilir (numarayı giyen sessizce düşmesin).
 
 Milli takım numaraları (F3 / F4): İngilizce Wikipedia turnuva kadro sayfaları ("2022 FIFA World Cup squads"): Dünya
-  Kupası 2002–2022, EURO 2004–2024, Copa América 2001–2024 (Konfederasyonlar Kupası sayılmaz). 12 milli takım (katalogda
+  Kupası 2002–2026, EURO 2004–2024, Copa América 2001–2024 (Konfederasyonlar Kupası sayılmaz). 12 milli takım (katalogda
   yıldızlılar hariç). Sadece 7 ve 10 numaralar yazılır. Eşleştirme Adım 4'teki gibi bağlantıyla: Wikipedia sayfası ->
   Wikidata -> Transfermarkt kimliği -> oyuncular; bizde olmayan oyuncu Transfermarkt'tan eklenir.
 
@@ -66,7 +67,7 @@ MILLI_TAKIMLAR = {
 
 # Büyük turnuvalar: (turnuva kodu, adındaki yıl, Wikipedia sayfası). Konfederasyonlar Kupası sayılmaz.
 TURNUVALAR = (
-    [("DK", y, f"{y} FIFA World Cup squads") for y in range(2002, 2023, 4)]
+    [("DK", y, f"{y} FIFA World Cup squads") for y in range(2002, 2027, 4)]
     + [("EURO", y, f"UEFA Euro {y} squads") for y in range(2004, 2025, 4)]
     + [("COPA", y, f"{y} Copa América squads") for y in (2001, 2004, 2007, 2011, 2015, 2019, 2021, 2024)]
     + [("COPA", 2016, "Copa América Centenario squads")]
