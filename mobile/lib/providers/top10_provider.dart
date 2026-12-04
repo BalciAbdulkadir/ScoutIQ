@@ -30,8 +30,8 @@ class Top10State {
   final Top10Durumu durum;
   final Top10Sorusu? soru;
   final String? oyunId;
-  final Map<int, Top10Oyuncusu> bulunanlar; // Bulunan satırlar: sıra (1-10) -> oyuncu
-  final Set<String> denenenler; // Doğru ya da yanlış denenmiş oyuncu isimleri
+  final Map<int, Top10Oyuncusu> bulunanlar; // Dolan satırlar: sıra (1-10) -> cevap. Son 10'da bir cevap birden çok satırda.
+  final Set<String> denenenler; // Doğru ya da yanlış denenmiş cevap isimleri
   final int yanlisSayisi; // Listede olmayan oyuncu tahminleri; her biri bir can götürür
   final bool gonderiliyor; // Tahmin ya da pes etme sunucuda işlenirken ikinci isteği engeller
   final String? hataMesaji; // durum 'hata' iken gösterilir
@@ -53,7 +53,7 @@ class Top10State {
     this.cansiz = false,
   });
 
-  // Her bulunan oyuncu 1 puan
+  // Her dolan satır 1 puan (055: son 10'da bir doğru tahmin birden fazla satırı doldurabilir)
   int get skor => bulunanlar.length;
 
   // Cansız oyunda kullanılmaz
@@ -170,15 +170,21 @@ class Top10Notifier extends Notifier<Top10State> {
 
       final tahminler = await _depo.top10Tahminleri(oyunId);
       if (!ref.mounted) return;
+      // Tahminin sira'sı doldurduğu ilk satırdır, null ise yanlış tahmin (055)
       final yanlisSayisi = tahminler.where((t) => t.sira == null).length;
-      final bitti = paket.bitti ||
-          tahminler.where((t) => t.sira != null).length >= top10Boyu ||
-          (!paket.cansiz && yanlisSayisi >= top10Can);
 
-      // Bulunanların değerleri (ve oyun bittiyse bütün liste) sunucudan gelir
-      final cevaplar = tahminler.any((t) => t.sira != null) || bitti ? await _depo.top10Cevaplar(oyunId) : <int, Top10Oyuncusu>{};
+      // Dolan satırlar (ve oyun bittiyse bütün liste) sunucudan gelir. Son 10'da bir tahmin birden çok satırı doldurur:
+      // hangi satırların dolduğunu top10_cevaplar'ın bulundu alanı söyler. Alanı göndermeyen eski sunucuda tahminlerin
+      // sırası kullanılır (orada bir tahmin tek satır doldurur).
+      final canBitti = !paket.cansiz && yanlisSayisi >= top10Can;
+      final cevaplar = tahminler.any((t) => t.sira != null) || paket.bitti || canBitti
+          ? await _depo.top10Cevaplar(oyunId)
+          : <int, Top10Oyuncusu>{};
       if (!ref.mounted) return;
-      final bulunanSiralar = {for (final t in tahminler) ?t.sira};
+      final bulunanSiralar = cevaplar.values.any((c) => c.bulundu != null)
+          ? {for (final e in cevaplar.entries) if (e.value.bulundu == true) e.key}
+          : {for (final t in tahminler) ?t.sira};
+      final bitti = paket.bitti || bulunanSiralar.length >= top10Boyu || canBitti;
 
       state = state.copyWith(
         durum: bitti ? Top10Durumu.bitti : Top10Durumu.oynaniyor,
@@ -200,16 +206,22 @@ class Top10Notifier extends Notifier<Top10State> {
     }
   }
 
-  Future<List<OyuncuOneri>> oyuncuAra(String metin) => _depo.oyuncuAra(metin);
+  // Listenin cevap tipine göre oyuncu, teknik direktör ya da kulüp arar (055)
+  Future<List<OyuncuOneri>> ara(String metin) =>
+      _depo.top10Ara(state.soru?.cevapTipi ?? Top10CevapTipi.oyuncu, metin);
 
-  // Seçilen oyuncuyu sunucuya gönderir. Hata olursa mesajını döndürür, başarılıysa null.
+  // Seçilen cevabı sunucuya gönderir. Hata olursa mesajını döndürür, başarılıysa null.
   Future<String?> tahminEt(OyuncuOneri oyuncu) async {
     if (state.durum != Top10Durumu.oynaniyor || state.gonderiliyor) return null;
     state = state.copyWith(gonderiliyor: true);
 
     Top10TahminSonucu sonuc;
     try {
-      sonuc = await _depo.top10Tahmin(oyunId: state.oyunId!, oyuncuId: oyuncu.id);
+      sonuc = await _depo.top10Tahmin(
+        oyunId: state.oyunId!,
+        cevapTipi: state.soru?.cevapTipi ?? Top10CevapTipi.oyuncu,
+        cevapId: oyuncu.id,
+      );
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.hamle);
       if (!ref.mounted) return null;
@@ -218,9 +230,17 @@ class Top10Notifier extends Notifier<Top10State> {
     }
     if (!ref.mounted) return null;
 
+    // Doğru tahmin cevabın dolmamış bütün satırlarını doldurur
     final bulunanlar = {...state.bulunanlar};
-    if (sonuc.dogru && sonuc.sira != null) {
-      bulunanlar[sonuc.sira!] = Top10Oyuncusu(isim: sonuc.oyuncuIsim, fotoUrl: sonuc.fotoUrl ?? oyuncu.fotoUrl, deger: sonuc.deger);
+    if (sonuc.dogru) {
+      for (final sira in sonuc.siralar) {
+        bulunanlar[sira] = Top10Oyuncusu(
+          isim: sonuc.oyuncuIsim,
+          fotoUrl: sonuc.fotoUrl ?? oyuncu.fotoUrl,
+          deger: sonuc.degerler[sira],
+          bulundu: true,
+        );
+      }
     }
 
     // Kalan can sunucudan gelir; göndermeyen eski sunucuda ve cansız oyunda yanlış tahmin burada sayılır

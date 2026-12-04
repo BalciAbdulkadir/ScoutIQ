@@ -88,7 +88,8 @@ namespace ScoutIQ.API.Models
         public string? BankaId { get; set; }
     }
 
-    // Top 10'un bir günkü cevap listesindeki bir satır (029_top10.sql). Uygulamaya kapalıdır.
+    // Top 10'un bir günkü cevap listesindeki bir satır (029_top10.sql, 055). Uygulamaya kapalıdır.
+    // Cevabın kimliği cevap tipine göre tek kolonda durur: oyuncu_id, teknik_direktor_id ya da kulup_id (055 kısıtı).
     [Table("top10_cevaplari")]
     public class Top10Cevabi : BaseModel
     {
@@ -98,14 +99,30 @@ namespace ScoutIQ.API.Models
         [Column("sira")]
         public int Sira { get; set; }
 
-        [Column("oyuncu_id")]
-        public string OyuncuId { get; set; } = string.Empty;
+        // oyuncu, teknik_direktor ya da kulup (Top10Banka.CevapOyuncu / CevapHoca / CevapKulup)
+        [Column("cevap_tipi")]
+        public string CevapTipi { get; set; } = Top10Banka.CevapOyuncu;
 
+        [Column("oyuncu_id")]
+        public string? OyuncuId { get; set; }
+
+        [Column("teknik_direktor_id")]
+        public string? TeknikDirektorId { get; set; }
+
+        [Column("kulup_id")]
+        public string? KulupId { get; set; }
+
+        // Cevabın görünen ismi (oyuncu, hoca ya da kulüp); kolon adı 029'dan kaldı
         [Column("oyuncu_isim")]
         public string OyuncuIsim { get; set; } = string.Empty;
 
+        // Hoca ve kulüp listelerinde boş
         [Column("deger")]
         public string Deger { get; set; } = string.Empty;
+
+        // Son 10'da satırın sezonu ya da yıl aralığı: "2024/25 · 31 gol", "2021–2024"
+        [Column("satir_ipucu")]
+        public string? SatirIpucu { get; set; }
     }
 
     // Top 10 soru bankasının bir listesi (053_top10_bankasi.sql). Uygulamaya kapalıdır.

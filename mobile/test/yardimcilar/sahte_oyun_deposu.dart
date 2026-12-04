@@ -108,14 +108,25 @@ class SahteOyunDeposu implements OyunDeposu {
     for (var i = 0; i < 12; i++) i: BingoOyuncusu(isim: 'Örnek Oyuncu $i'),
   };
 
-  // Top 10: listedeki oyuncular, sıra -> (oyuncu ID'si, oyuncu). Listede olmayan oyuncu yanlış sayılır.
+  // Top 10: listedeki cevaplar, sıra -> (cevap ID'si, cevap). Listede olmayan cevap yanlış sayılır. Son 10'da aynı
+  // cevap birden fazla satırda olabilir (055).
   Map<int, (String, Top10Oyuncusu)> top10Listesi = {
     3: ('o-1', const Top10Oyuncusu(isim: 'Arda Güler', deger: '30 M€')),
     for (var i = 1; i <= 10; i++)
       if (i != 3) i: ('liste-$i', Top10Oyuncusu(isim: 'Liste Oyuncusu $i', deger: '${20 - i} M€')),
   };
-  // Sunucudaki tahminler (uygulama yeniden açılınca okunur)
+  // Sunucudaki tahminler (uygulama yeniden açılınca okunur). sira: tahminin doldurduğu ilk satır, null ise yanlış.
   List<Top10Tahmini> top10TahminListesi = [];
+  // Bir tahminin ilk satırından sonra doldurduğu satırlar (055, top10_tahmin_siralari). Dolan satırlar = bunlar +
+  // tahminlerin sira'ları.
+  Set<int> top10EkSiralar = {};
+  // 055'ten önceki sunucu: top10_cevaplar bulundu alanını göndermez
+  bool top10EskiSunucu = false;
+  // Teknik direktör ve kulüp aramalarının sonuçları (teknik_direktor_ara, kulup_ara)
+  List<OyuncuOneri> hocaOnerileri = const [];
+  List<OyuncuOneri> kulupOnerileri = const [];
+  final List<(Top10CevapTipi, String)> top10AramaIstekleri = [];
+  final List<(Top10CevapTipi, String)> top10TahminIstekleri = [];
   bool top10TahminHataVerir = false;
   int top10PesSayisi = 0;
   // Kayıt cansız açıldı (045): yanlış tahmin can götürmez, kalan can null döner. oyunAc yeni kayıtta yazar.
@@ -507,33 +518,63 @@ class SahteOyunDeposu implements OyunDeposu {
     return {for (final e in bingoOrnekleri.entries) if (!dolular.contains(e.key)) e.key: e.value};
   }
 
-  int get _top10Skoru => top10TahminListesi.where((t) => t.sira != null).length;
+  Set<int> get _top10Dolanlar => {...top10EkSiralar, for (final t in top10TahminListesi) ?t.sira};
+  int get _top10Skoru => _top10Dolanlar.length;
 
   @override
   Future<List<Top10Tahmini>> top10Tahminleri(String oyunId) async => List.of(top10TahminListesi);
 
+  @override
+  Future<List<OyuncuOneri>> top10Ara(Top10CevapTipi cevapTipi, String metin) async {
+    top10AramaIstekleri.add((cevapTipi, metin));
+    return switch (cevapTipi) {
+      Top10CevapTipi.oyuncu => oyuncuAra(metin),
+      Top10CevapTipi.teknikDirektor => hocaOnerileri,
+      Top10CevapTipi.kulup => kulupOnerileri,
+    };
+  }
+
   int get _top10KalanCan => top10Can - top10TahminListesi.where((t) => t.sira == null).length;
   int? get _top10KalanCanCevabi => top10Cansiz ? null : _top10KalanCan;
 
-  // 031_top10_can.sql'deki top10_tahmin fonksiyonunun basit bir kopyası: isim eşleşmesi, tekrar sayılmaz ve can götürmez,
-  // yanlış tahmin bir can götürür; 10 bulununca ya da canlar bitince biter. Cansız oyunda (045) can yoktur.
+  // 055_top10_son10_cevap_tipleri.sql'deki top10_tahmin_cevap fonksiyonunun basit bir kopyası: oyuncuda isim, hoca ve
+  // kulüpte kimlik eşleşmesi; doğru tahmin cevabın dolmamış bütün satırlarını doldurur; tekrar sayılmaz ve can götürmez,
+  // yanlış tahmin bir can götürür; 10 satır dolunca ya da canlar bitince biter. Cansız oyunda (045) can yoktur.
   @override
-  Future<Top10TahminSonucu> top10Tahmin({required String oyunId, required String oyuncuId}) async {
+  Future<Top10TahminSonucu> top10Tahmin({
+    required String oyunId,
+    required Top10CevapTipi cevapTipi,
+    required String cevapId,
+  }) async {
     if (top10TahminHataVerir) throw Exception('bağlantı yok');
-    final isim = oneriler.firstWhere((o) => o.id == oyuncuId, orElse: () => OyuncuOneri(id: oyuncuId, isim: oyuncuId)).isim;
+    top10TahminIstekleri.add((cevapTipi, cevapId));
+    final adaylar = switch (cevapTipi) {
+      Top10CevapTipi.oyuncu => oneriler,
+      Top10CevapTipi.teknikDirektor => hocaOnerileri,
+      Top10CevapTipi.kulup => kulupOnerileri,
+    };
+    final isim = adaylar.firstWhere((o) => o.id == cevapId, orElse: () => OyuncuOneri(id: cevapId, isim: cevapId)).isim;
     if (top10TahminListesi.any((t) => t.oyuncuIsim == isim)) {
       return Top10TahminSonucu(
           dogru: false, tekrar: true, oyuncuIsim: isim, skor: _top10Skoru, kalanCan: _top10KalanCanCevabi, bitti: false);
     }
-    final bulunan = top10Listesi.entries.where((e) => e.value.$2.isim == isim).map((e) => e.key).firstOrNull;
-    top10TahminListesi.add(Top10Tahmini(oyuncuIsim: isim, sira: bulunan));
+    final dolanlar = _top10Dolanlar;
+    final siralar = [
+      for (final e in top10Listesi.entries)
+        if (!dolanlar.contains(e.key) &&
+            (cevapTipi == Top10CevapTipi.oyuncu ? e.value.$2.isim == isim : e.value.$1 == cevapId))
+          e.key,
+    ]..sort();
+    top10TahminListesi.add(Top10Tahmini(oyuncuIsim: isim, sira: siralar.firstOrNull));
+    top10EkSiralar.addAll(siralar.skip(1));
     final bitti = _top10Skoru == top10Boyu || (!top10Cansiz && _top10KalanCan <= 0);
     kayit = {...?kayit, 'skor': _top10Skoru, 'durum': bitti ? 'tamamlandi' : 'basladi'};
     return Top10TahminSonucu(
-      dogru: bulunan != null,
-      sira: bulunan,
-      deger: bulunan == null ? null : top10Listesi[bulunan]!.$2.deger,
+      dogru: siralar.isNotEmpty,
+      siralar: siralar,
+      degerler: {for (final s in siralar) s: top10Listesi[s]!.$2.deger},
       oyuncuIsim: isim,
+      fotoUrl: siralar.isEmpty ? null : top10Listesi[siralar.first]!.$2.fotoUrl,
       skor: _top10Skoru,
       kalanCan: _top10KalanCanCevabi,
       bitti: bitti,
@@ -547,14 +588,20 @@ class SahteOyunDeposu implements OyunDeposu {
     return _top10Skoru;
   }
 
-  // Oyun bitmediyse sadece bulunanlar, bittiyse bütün liste
+  // Oyun bitmediyse sadece dolan satırlar, bittiyse bütün liste; bulundu: satırı kullanıcı doldurdu (055)
   @override
   Future<Map<int, Top10Oyuncusu>> top10Cevaplar(String oyunId) async {
     final bitti = kayit?['durum'] == 'tamamlandi';
-    final bulunanlar = {for (final t in top10TahminListesi) ?t.sira};
+    final dolanlar = _top10Dolanlar;
     return {
       for (final e in top10Listesi.entries)
-        if (bitti || bulunanlar.contains(e.key)) e.key: e.value.$2,
+        if (bitti || dolanlar.contains(e.key))
+          e.key: Top10Oyuncusu(
+            isim: e.value.$2.isim,
+            fotoUrl: e.value.$2.fotoUrl,
+            deger: e.value.$2.deger,
+            bulundu: top10EskiSunucu ? null : dolanlar.contains(e.key),
+          ),
     };
   }
 

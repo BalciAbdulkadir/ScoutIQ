@@ -191,11 +191,16 @@ const List<OyunModu> oyunModlari = [
       kurallar: [
         'Oyuncunun adını yaz ve listeden seç. Sırayı bilmen gerekmez, bulduğun oyuncu kendi sırasına yerleşir.',
         'Her satırda oyuncunun uyruğu, bedel ya da maç sayısı gibi sorularda değeri de ipucu olarak görünür.',
-        '3 canın var. Listede olmayan oyuncu bir can götürür; daha önce denediğin oyuncu sayılmaz, can da götürmez.',
+        'Bazı listeler kronolojiktir (en yeniden eskiye), ör. "Bayern\'in son 10 sezonda en golcüleri". Satırda sezon ya da '
+            'yıl aralığı görünür. Aynı kişi birden fazla satırdaysa tek tahmin hepsini doldurur: Lewandowski üç sezon '
+            'listedeyse üç satır birden dolar.',
+        'Bazı listelerde cevap teknik direktör ya da kulüptür, ör. "Fenerbahçe\'nin son 10 teknik direktörü"; arama '
+            'kutusu ona göre değişir.',
+        '3 canın var. Listede olmayan cevap bir can götürür; daha önce denediğin cevap sayılmaz, can da götürmez.',
         'Sadece eğlenmek istersen cansız oyna: istediğin kadar tahmin edersin ama puan almazsın.',
-        'Zorluk modu ve süre yok, herkes aynı listeyi oynar. Oyun 10 oyuncu bulununca, canların bitince ya da pes edince sona erer.',
+        'Zorluk modu ve süre yok, herkes aynı listeyi oynar. Oyun 10 satır dolunca, canların bitince ya da pes edince sona erer.',
       ],
-      puanlama: 'Her bulduğun oyuncu 10 puan. Hepsini bulursan kalan her can +10 puan. Cansız oynarsan puan yok.',
+      puanlama: 'Her dolan satır 10 puan. Hepsini bulursan kalan her can +10 puan. Cansız oynarsan puan yok.',
     ),
   ),
 ];

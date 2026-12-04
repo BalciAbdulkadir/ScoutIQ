@@ -82,7 +82,7 @@ Bazı SQL dosyaları, telefonlardaki eski sürümün yaptığı bir şeyi yasakl
 **Fonksiyon değiştirirken:**
 - `create or replace function` var olan izinleri korur.
 - Fonksiyon silinip yeniden oluşturulursa (dönüş tipi değişince bu zorunludur, 012'deki gibi) izinler sıfırlanır. `revoke` ve `grant` satırları tekrar yazılır.
-- Fonksiyonun eski hâli başka bir dosyadan kopyalanıyorsa en son dosyadaki hâli alınır. Örnek: `oyuncu_ara`'nın son hâli 030'da, `top10_tahmin`'in son hâli 031'de.
+- Fonksiyonun eski hâli başka bir dosyadan kopyalanıyorsa en son dosyadaki hâli alınır. Örnek: `oyuncu_ara`'nın son hâli 048'de, `top10_tahmin`'in son hâli 055'te (045'teki tahmin gövdesi 055'te `top10_tahmin_cevap`'a taşındı; `top10_tahmin` artık eski uygulama için ona yönlenir).
 
 **Yeni oyun tipi eklerken:**
 - `gunluk_oyunlar_oyun_tipi_check` ve `kullanici_oyun_gecmisi_oyun_tipi_check` kısıtlarının ikisi de güncellenir. Listeye eski tiplerin hepsi tekrar yazılır (son liste 029'da).
