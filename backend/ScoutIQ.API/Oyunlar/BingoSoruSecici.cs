@@ -8,7 +8,9 @@ namespace ScoutIQ.API.Oyunlar
     // Veritabanına dokunmaz: kategorileri (her biri kendisine uyan oyuncularla) ve oyuncu kademelerini parametre olarak alır,
     // böylece kurallar gerçek veri olmadan test edilebilir.
     //
-    // Kart 4 satır, 3 sütundur (12 kutu): 4 kulüp, 3 milli takım, 2 lig ve 3 başarı kategorisi. Deste 32 oyuncudur;
+    // Kart 4 satır, 3 sütundur (12 kutu): 4 kulüp, 3 ülke kutusu, 2 lig ve 3 başarı kutusu. Ülke kutuları milli takımdır;
+    // yeni kategoriler açıkken (BingoYeniKategorilerAcik, 2 Aralık 2026 kararı) biri kıtadır ("Afrika"; Avrupa yok, uygun
+    // kıta yoksa milli takım) ve başarı kutularının biri "80 M€+ transfer" olabilir. Deste 32 oyuncudur;
     // oyuncular sırayla gelir, kullanıcı her oyuncuyu uyduğu kutuya koyar ya da pas geçer. Pas sınırsızdır: pas geçilen
     // oyuncu destenin sonuna gider ve sırası gelince tekrar gelir.
     // Kulüp kategorileri büyük kulüplerdir; kartta en fazla MaxBasAltiKulup baş altı kulüp olur.
@@ -46,9 +48,12 @@ namespace ScoutIQ.API.Oyunlar
         // Karttaki 4 kulübün en fazla bu kadarı baş altı kulüptür, kalanı büyük kulüptür
         public const int MaxBasAltiKulup = 1;
 
-        public enum KategoriTipi { Kulup, Milli, Lig, Basari }
+        // Kita ve Transfer 2 Aralık 2026 kararıyla geldi (Bingo-2); BingoYeniKategorilerAcik açıkken kullanılır.
+        public enum KategoriTipi { Kulup, Milli, Lig, Basari, Kita, Transfer }
 
-        // Karttaki kategori sayıları, toplamı HucreSayisi
+        // Karttaki kutu grupları ve sayıları, toplamı HucreSayisi. Milli grubu ülke kutularıdır (milli takım ya da kıta),
+        // Basari grubu başarı kutularıdır (başarı ya da 80 M€+ transfer); Grup'a bakınız. Yeni kategoriler kapalıyken
+        // gruplar sadece kendi tiplerinden oluşur: 4 kulüp, 3 milli takım, 2 lig, 3 başarı.
         public static readonly IReadOnlyDictionary<KategoriTipi, int> KartDagilimi = new Dictionary<KategoriTipi, int>
         {
             [KategoriTipi.Kulup] = 4,
@@ -56,6 +61,65 @@ namespace ScoutIQ.API.Oyunlar
             [KategoriTipi.Lig] = 2,
             [KategoriTipi.Basari] = 3,
         };
+
+        // Kategorinin kart grubu: kıta ülke kutusudur (Milli), transfer başarı kutusudur (Basari)
+        public static KategoriTipi Grup(KategoriTipi tip) => tip switch
+        {
+            KategoriTipi.Kita => KategoriTipi.Milli,
+            KategoriTipi.Transfer => KategoriTipi.Basari,
+            _ => tip
+        };
+
+        // Yeni kategoriler açıkken ülke kutularının biri kıtadır (uygun kıta yoksa milli takım), başarı kutularının en
+        // fazla biri transferdir
+        public const int MaxKita = 1;
+        public const int MaxTransfer = 1;
+
+        // Kıta kategorileri (ulke_kitalari.kita, 054). Avrupa kullanılmaz: oyuncuların çoğu Avrupalı, kutu bir şey sormaz.
+        public static readonly IReadOnlyList<string> Kitalar = IzgaraSoruSecici.Kitalar;
+
+        // 80 M€+ transfer kategorisi: bedeli en az TransferEsigi olan transferi olan oyuncular (Izgara'nın eşiğiyle aynı)
+        public const string TransferAnahtari = IzgaraSoruSecici.TransferAnahtari;
+        public const long TransferEsigi = IzgaraSoruSecici.TransferEsigi;
+        public const string TransferIsmi = "80 M€+";
+
+        // Kutuda ismin altında yazan açıklama; soru verisine yazılır, uygulama yeni bir türü güncelleme istemeden gösterir
+        public static string Aciklama(KategoriTipi tip) => tip switch
+        {
+            KategoriTipi.Kulup => "kulübünde oynadı",
+            KategoriTipi.Milli => "milli takımında oynadı",
+            KategoriTipi.Lig => "liginde oynadı",
+            KategoriTipi.Basari => "kazandı",
+            KategoriTipi.Kita => "uyruklu",
+            _ => "bedelle transfer oldu"
+        };
+
+        // soru_verisi'ndeki tip metni
+        public static string TipMetni(KategoriTipi tip) => tip switch
+        {
+            KategoriTipi.Kulup => "kulup",
+            KategoriTipi.Milli => "milli",
+            KategoriTipi.Lig => "lig",
+            KategoriTipi.Basari => "basari",
+            KategoriTipi.Kita => "kita",
+            _ => "transfer"
+        };
+
+        // Soru verisindeki bir kutu (020_bingo.sql biçimi). aciklama 2 Aralık 2026'da eklendi: eski uygulama bilmediği alanı
+        // yok sayar, yenisi kutunun altına yazar. Kapsama kuralının alanları (Lig, Kita) yazılmaz.
+        public static object HucreVerisi(Kategori h) => new
+        {
+            tip = TipMetni(h.Tip),
+            anahtar = h.Anahtar,
+            isim = h.Isim,
+            id = h.KulupId,
+            logo = h.LogoUrl,
+            aciklama = Aciklama(h.Tip)
+        };
+
+        // Yeni kategoriler (kıta, transfer) açık mı (Cloud Run ortam değişkeni BingoYeniKategorilerAcik, varsayılan kapalı).
+        // Eski uygulama tanımadığı türü başarı sayıp "kazandı" yazar: yeni sürüm yayınlanıp en düşük sürüm yükseltilince açılır.
+        public static bool YeniKategorilerAcik(string? ayar) => IzgaraSoruSecici.YeniBasliklarAcik(ayar);
 
         // Lig kategorileri: Transfermarkt lig kodu -> ekranda görünen isim
         public static readonly IReadOnlyDictionary<string, string> Ligler = new Dictionary<string, string>
@@ -79,8 +143,18 @@ namespace ScoutIQ.API.Oyunlar
         // KulupId sadece kulüpte doludur. LogoUrl: kulüp logosu, bayrak, lig ya da kupa logosu (Logolar); uygulamaya taşınır.
         // BasAlti: baş altı kulüp (kartta sayısı sınırlıdır); diğer kategorilerde false.
         // Lig: sadece kulüpte, kulübün ligi (KulupLigleri); kapsama kuralında kullanılır, uygulamaya taşınmaz.
+        // Kita: sadece milli takımda, ülkenin kıtası (ulke_kitalari); kapsama kuralında kullanılır, uygulamaya taşınmaz.
+        // Kıtada Anahtar ve Isim kıta adıdır ("Afrika"), transferde TransferAnahtari ve TransferIsmi.
         public record Kategori(KategoriTipi Tip, string Anahtar, string Isim, string? KulupId = null, string? LogoUrl = null,
-            bool BasAlti = false, string? Lig = null);
+            bool BasAlti = false, string? Lig = null, string? Kita = null);
+
+        // Kategorinin bağlı olduğu kıta: kıtada kendisi, milli takımda ülkenin kıtası; diğerlerinde null
+        public static string? KategoriKitasi(Kategori k) => k.Tip switch
+        {
+            KategoriTipi.Kita => k.Anahtar,
+            KategoriTipi.Milli => k.Kita,
+            _ => null
+        };
 
         // Kategorinin bağlı olduğu lig: ligde kendisi, kulüpte kulübün ligi, lig şampiyonluğunda o lig; diğerlerinde null
         public static string? KategoriLigi(Kategori k) => k.Tip switch
@@ -103,10 +177,17 @@ namespace ScoutIQ.API.Oyunlar
 
         private readonly Random _random;
 
-        public BingoSoruSecici(Random? random = null)
+        // Kıta ve transfer kategorileri kullanılır mı (BingoYeniKategorilerAcik). Kapalıyken bu tipteki adaylar yok sayılır,
+        // kart bugünkü dağılımla kurulur.
+        private readonly bool _yeniKategoriler;
+
+        public BingoSoruSecici(Random? random = null, bool yeniKategoriler = false)
         {
             _random = random ?? new Random();
+            _yeniKategoriler = yeniKategoriler;
         }
+
+        private static bool YeniTip(KategoriTipi tip) => tip is KategoriTipi.Kita or KategoriTipi.Transfer;
 
         // Kurallara uyan bir kart ya da bulunamazsa null.
         // ekBilinenler: desteye ek oyuncu olarak girebilen bilinen oyuncular (bilinirlik sırası EkOyuncuSiraSiniri içinde olanlar).
@@ -118,11 +199,18 @@ namespace ScoutIQ.API.Oyunlar
 
             // Sıralı tutulur ki aynı tohumla (seed) aynı kart çıksın. Ünlü oyuncusu olmayan kategori kullanılamaz.
             var adaylar = adayListesi
-                .Where(a => a.Oynayanlar.Any(Unlu))
+                .Where(a => a.Oynayanlar.Any(Unlu) && (_yeniKategoriler || !YeniTip(a.Kategori.Tip)))
                 .OrderBy(a => a.Kategori.Tip).ThenBy(a => a.Kategori.Anahtar, StringComparer.Ordinal)
                 .ToList();
-            var tipler = KartDagilimi.ToDictionary(k => k.Key, k => adaylar.Where(a => a.Kategori.Tip == k.Key).ToList());
-            if (KartDagilimi.Any(k => tipler[k.Key].Count < k.Value)) return null;
+            var tipler = Enum.GetValues<KategoriTipi>().ToDictionary(t => t, t => adaylar.Where(a => a.Kategori.Tip == t).ToList());
+            // Grubun dolabileceği kutu sayısı: kıta ve transferden en fazla MaxKita / MaxTransfer sayılır
+            int Kapasite(KategoriTipi grup) => grup switch
+            {
+                KategoriTipi.Milli => tipler[KategoriTipi.Milli].Count + Math.Min(MaxKita, tipler[KategoriTipi.Kita].Count),
+                KategoriTipi.Basari => tipler[KategoriTipi.Basari].Count + Math.Min(MaxTransfer, tipler[KategoriTipi.Transfer].Count),
+                _ => tipler[grup].Count
+            };
+            if (KartDagilimi.Any(k => Kapasite(k.Key) < k.Value)) return null;
             if (tipler[KategoriTipi.Kulup].Count(a => !a.Kategori.BasAlti) < KartDagilimi[KategoriTipi.Kulup] - MaxBasAltiKulup) return null;
 
             // Her kategorinin desteye girebilen oyuncuları, sıralı
@@ -156,12 +244,15 @@ namespace ScoutIQ.API.Oyunlar
         // Birbirini kapsayan iki kategori: farklı tipte olup aynı lige bağlı olanlar (kulüp ve ligi, lig şampiyonluğu ve
         // o lig, lig şampiyonluğu ve o ligin kulübü; iki kulüp aynı ligde olabilir) ya da deste havuzlarının kesişimi küçük
         // havuzun yarısından fazlası olanlar.
+        // Bingo-2: milli takım ve kendi kıtası da birbirini kapsar.
         public static bool Kapsayan(Kategori x, Kategori y, IReadOnlySet<string> xHavuzu, IReadOnlySet<string> yHavuzu)
         {
             if (x.Tip != y.Tip)
             {
                 var lig = KategoriLigi(x);
                 if (lig != null && lig == KategoriLigi(y)) return true;
+                var kita = KategoriKitasi(x);
+                if (kita != null && kita == KategoriKitasi(y)) return true;
             }
             var (kucuk, buyuk) = xHavuzu.Count <= yHavuzu.Count ? (xHavuzu, yHavuzu) : (yHavuzu, xHavuzu);
             return kucuk.Count > 0 && 2 * kucuk.Count(buyuk.Contains) > kucuk.Count;
@@ -330,32 +421,65 @@ namespace ScoutIQ.API.Oyunlar
             return bos.Count == 0 ? null : bos[_random.Next(bos.Count)];
         }
 
-        // Kartın kategorileri: KartDagilimi kadar her tipten, kulüplerin en fazla MaxBasAltiKulup tanesi baş altı, kapsayan
+        // Kartın kategorileri: KartDagilimi kadar her gruptan, kulüplerin en fazla MaxBasAltiKulup tanesi baş altı, kapsayan
         // çift yok. Kutular karışık sırayla doldurulur ki hep aynı tip (ör. kulüpler) önce seçilip diğerlerini daraltmasın.
+        // Yeni kategoriler açıkken ülke kutularının biri kıta kutusudur: uygun kıta yoksa (hiç yoksa ya da hepsi seçilenlerle
+        // çakışıyorsa) milli takımla doldurulur. Başarı kutuları başarı ya da transferden seçilir, en fazla MaxTransfer transfer.
         // Kapsayan çift yüzünden bir kutu doldurulamazsa null (yeni deneme).
         private List<Aday>? KutulariSec(Dictionary<KategoriTipi, List<Aday>> tipler, HashSet<(Aday, Aday)> kapsayanlar)
         {
             int basAltiSayisi = tipler[KategoriTipi.Kulup].Count(k => k.Kategori.BasAlti);
             int basAltiAdedi = _random.Next(Math.Min(MaxBasAltiKulup, basAltiSayisi) + 1);
+            bool kitaVar = tipler[KategoriTipi.Kita].Count > 0;
 
-            // Kutu istekleri: tip ve (kulüpte) baş altı olup olmadığı
+            // Kutu istekleri: istenen tip ve (kulüpte) baş altı olup olmadığı
             var istekler = new List<(KategoriTipi Tip, bool BasAlti)>();
-            foreach (var (tip, adet) in KartDagilimi)
+            foreach (var (grup, adet) in KartDagilimi)
                 for (int i = 0; i < adet; i++)
-                    istekler.Add((tip, tip == KategoriTipi.Kulup && i < basAltiAdedi));
+                {
+                    var tip = grup == KategoriTipi.Milli && kitaVar && i < MaxKita ? KategoriTipi.Kita : grup;
+                    istekler.Add((tip, grup == KategoriTipi.Kulup && i < basAltiAdedi));
+                }
             Karistir(istekler);
 
             var secilen = new List<Aday>();
+            bool Uygun(Aday a, bool basAlti) => a.Kategori.BasAlti == basAlti && !secilen.Contains(a)
+                                                && secilen.All(s => !kapsayanlar.Contains((a, s)));
             foreach (var (tip, basAlti) in istekler)
             {
-                var uygun = tipler[tip]
-                    .Where(a => a.Kategori.BasAlti == basAlti && !secilen.Contains(a)
-                                && secilen.All(s => !kapsayanlar.Contains((a, s))))
-                    .ToList();
+                IEnumerable<Aday> adaylar = tipler[tip];
+                // Başarı kutusu: transfer de olabilir (en fazla MaxTransfer)
+                if (tip == KategoriTipi.Basari && secilen.Count(s => s.Kategori.Tip == KategoriTipi.Transfer) < MaxTransfer)
+                    adaylar = adaylar.Concat(tipler[KategoriTipi.Transfer]);
+                var uygun = adaylar.Where(a => Uygun(a, basAlti)).ToList();
+                // Kıta kutusu: uygun kıta yoksa milli takım
+                if (uygun.Count == 0 && tip == KategoriTipi.Kita)
+                    uygun = tipler[KategoriTipi.Milli].Where(a => Uygun(a, basAlti)).ToList();
                 if (uygun.Count == 0) return null;
                 secilen.Add(uygun[_random.Next(uygun.Count)]);
             }
             return secilen;
+        }
+
+        // Kıta ve transfer kategorileri, gece işinin okuduğu veriden. Kıtada oyuncunun uyruğu o kıtadaysa uyar; transferde
+        // bedeli en az TransferEsigi olan transferi varsa. İkisinde de uyan her oyuncu desteye girebilir. Oyuncusu
+        // olmayan kategori çıkmaz.
+        //   uyruklar: oyuncu -> uyruk; kitalar: uyruk -> kıta (ulke_kitalari); transferler: eşikten pahalı transferi olanlar
+        public static List<Aday> YeniKategoriAdaylari(IReadOnlyDictionary<string, string> uyruklar,
+            IReadOnlyDictionary<string, string> kitalar, IReadOnlySet<string> transferler)
+        {
+            var sonuc = new List<Aday>();
+            foreach (var kita in Kitalar)
+            {
+                var oyuncular = uyruklar.Where(u => kitalar.TryGetValue(u.Value, out var k) && k == kita).Select(u => u.Key).ToHashSet();
+                if (oyuncular.Count > 0) sonuc.Add(new(new Kategori(KategoriTipi.Kita, kita, kita), oyuncular, oyuncular));
+            }
+            if (transferler.Count > 0)
+            {
+                var oyuncular = transferler.ToHashSet();
+                sonuc.Add(new(new Kategori(KategoriTipi.Transfer, TransferAnahtari, TransferIsmi), oyuncular, oyuncular));
+            }
+            return sonuc;
         }
 
         private void Karistir<T>(List<T> liste)
