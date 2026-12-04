@@ -88,11 +88,18 @@ abstract class OyunDeposu {
 
   // Top 10: tahminler ve skor sunucuda tutulur (029_top10.sql)
 
-  // Kullanıcının bu sorudaki tahminleri. Uygulama yeniden açılınca liste bunlarla kurulur.
+  // Kullanıcının bu sorudaki tahminleri (denenen isimler ve yanlışlar). Uygulama yeniden açılınca liste bunlarla kurulur.
   Future<List<Top10Tahmini>> top10Tahminleri(String oyunId);
 
-  // Oyuncu listedeyse kendi sırasına yerleşir
-  Future<Top10TahminSonucu> top10Tahmin({required String oyunId, required String oyuncuId});
+  // Listenin cevap tipine göre öneri listesi: oyuncu_ara, teknik_direktor_ara ya da kulup_ara (055)
+  Future<List<OyuncuOneri>> top10Ara(Top10CevapTipi cevapTipi, String metin);
+
+  // Cevap listedeyse dolmamış bütün satırlarına yerleşir (055: son 10'da aynı cevap birden fazla satırda olabilir)
+  Future<Top10TahminSonucu> top10Tahmin({
+    required String oyunId,
+    required Top10CevapTipi cevapTipi,
+    required String cevapId,
+  });
 
   // Oyunu o anki skorla bitirir, skoru döndürür
   Future<int> top10PesEt(String oyunId);
@@ -315,8 +322,28 @@ class SupabaseOyunDeposu implements OyunDeposu {
   }
 
   @override
-  Future<Top10TahminSonucu> top10Tahmin({required String oyunId, required String oyuncuId}) async {
-    final sonuc = await _supabase.rpc('top10_tahmin', params: {'p_oyun_id': oyunId, 'p_oyuncu_id': oyuncuId});
+  Future<List<OyuncuOneri>> top10Ara(Top10CevapTipi cevapTipi, String metin) async {
+    if (cevapTipi == Top10CevapTipi.oyuncu) return oyuncuAra(metin);
+    final kulup = cevapTipi == Top10CevapTipi.kulup;
+    final sonuc = await _supabase.rpc(kulup ? 'kulup_ara' : 'teknik_direktor_ara', params: {'p_arama': metin});
+    return [
+      for (final satir in (sonuc as List<dynamic>).cast<Map<String, dynamic>>())
+        OyuncuOneri(
+          id: satir['id'] as String,
+          isim: satir['isim'] as String,
+          fotoUrl: (kulup ? satir['logo_url'] : satir['foto_url']) as String?,
+        ),
+    ];
+  }
+
+  @override
+  Future<Top10TahminSonucu> top10Tahmin({
+    required String oyunId,
+    required Top10CevapTipi cevapTipi,
+    required String cevapId,
+  }) async {
+    final sonuc = await _supabase.rpc('top10_tahmin_cevap',
+        params: {'p_oyun_id': oyunId, 'p_cevap_tipi': cevapTipi.sunucuAdi, 'p_cevap_id': cevapId});
     return Top10TahminSonucu.fromJson(sonuc as Map<String, dynamic>);
   }
 
@@ -334,7 +361,9 @@ class SupabaseOyunDeposu implements OyunDeposu {
         (satir['sira'] as num).toInt(): Top10Oyuncusu(
           isim: satir['oyuncu_isim'] as String,
           fotoUrl: satir['foto_url'] as String?,
-          deger: satir['deger'] as String?,
+          // Hoca ve kulüp listelerinde değer boş yazılır
+          deger: switch (satir['deger']) { final String d when d.isNotEmpty => d, _ => null },
+          bulundu: satir['bulundu'] as bool?,
         ),
     };
   }

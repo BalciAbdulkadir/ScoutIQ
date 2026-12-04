@@ -6,7 +6,12 @@ import 'package:flutter/services.dart';
 import '../models/oyuncu_oneri.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import 'kulup_logosu.dart';
 import 'oyuncu_fotografi.dart';
+
+// Öneri listesinde ve seçim etiketinde cevabın görseli: oyuncu portresi, hocanın yuvarlak fotoğrafı (yoksa baş harfler)
+// ya da kulüp logosu (Top 10'da cevap tipi, 055)
+enum OneriGorseli { portre, yuvarlak, logo }
 
 // Gönderilen tahminin sonucu. Yazma alanı buna göre sallanır, renklenir ya da sessizce temizlenir.
 enum TahminSonucu { dogru, yanlis, notr }
@@ -31,6 +36,9 @@ class OyuncuArama extends StatefulWidget {
   // Bu oyunda zaten kullanılmış oyuncu isimleri (Izgara'da tahtadakiler): listede soluk durur, seçilemez
   final Set<String> kullanilanlar;
   final String kullanildiEtiketi;
+  // Boş alandaki yer tutucu ("Teknik direktör ara…") ve önerilerin görseli. Top 10'da cevap tipine göre değişir.
+  final String ipucuMetni;
+  final OneriGorseli gorsel;
 
   const OyuncuArama({
     super.key,
@@ -40,6 +48,8 @@ class OyuncuArama extends StatefulWidget {
     required this.gonder,
     this.kullanilanlar = const {},
     this.kullanildiEtiketi = 'tahtada',
+    this.ipucuMetni = 'oyuncu yaz…',
+    this.gorsel = OneriGorseli.portre,
   });
 
   @override
@@ -316,7 +326,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
               disabledBorder: InputBorder.none,
               filled: false,
               contentPadding: const EdgeInsets.fromLTRB(2, 10, 0, 8),
-              hintText: 'oyuncu yaz…',
+              hintText: widget.ipucuMetni,
               hintStyle: Yazi.tebesir(24, renk: Renkler.metinSoluk, kalinlik: FontWeight.w400),
             ),
           ),
@@ -370,12 +380,15 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  OyuncuFotografi.yuvarlak(
-                    isim: oyuncu.isim,
-                    fotoUrl: oyuncu.fotoUrl,
-                    boyut: 32,
-                    harfRengi: renk,
-                  ),
+                  if (widget.gorsel == OneriGorseli.logo)
+                    KulupLogosu(logoUrl: oyuncu.fotoUrl, boyut: 32)
+                  else
+                    OyuncuFotografi.yuvarlak(
+                      isim: oyuncu.isim,
+                      fotoUrl: oyuncu.fotoUrl,
+                      boyut: 32,
+                      harfRengi: renk,
+                    ),
                   const SizedBox(width: 10),
                   Flexible(
                     child: _CizilenYazi(
@@ -494,6 +507,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
         kullanildiEtiketi: widget.kullanildiEtiketi,
         onSec: _oyuncuSec,
         soluk: _araniyor,
+        gorsel: widget.gorsel,
       );
     }
 
@@ -625,6 +639,7 @@ class _OneriKarti extends StatelessWidget {
   final String kullanildiEtiketi;
   final void Function(OyuncuOneri) onSec;
   final bool soluk; // Yeni arama sürerken eski sonuçlar
+  final OneriGorseli gorsel;
 
   const _OneriKarti({
     super.key,
@@ -635,6 +650,7 @@ class _OneriKarti extends StatelessWidget {
     required this.kullanildiEtiketi,
     required this.onSec,
     required this.soluk,
+    required this.gorsel,
   });
 
   @override
@@ -667,6 +683,7 @@ class _OneriKarti extends StatelessWidget {
                     one: i == ilkUygun,
                     kullanildi: kullanildi(oneriler[i]),
                     kullanildiEtiketi: kullanildiEtiketi,
+                    gorsel: gorsel,
                     onTap: () => onSec(oneriler[i]),
                   ),
               ],
@@ -685,6 +702,7 @@ class _OneriSatiri extends StatelessWidget {
   final bool one;
   final bool kullanildi;
   final String kullanildiEtiketi;
+  final OneriGorseli gorsel;
   final VoidCallback onTap;
 
   const _OneriSatiri({
@@ -694,6 +712,7 @@ class _OneriSatiri extends StatelessWidget {
     required this.one,
     required this.kullanildi,
     required this.kullanildiEtiketi,
+    required this.gorsel,
     required this.onTap,
   });
 
@@ -732,7 +751,11 @@ class _OneriSatiri extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Row(
               children: [
-                OyuncuFotografi(isim: oyuncu.isim, fotoUrl: oyuncu.fotoUrl, boyut: 28),
+                switch (gorsel) {
+                  OneriGorseli.portre => OyuncuFotografi(isim: oyuncu.isim, fotoUrl: oyuncu.fotoUrl, boyut: 28),
+                  OneriGorseli.yuvarlak => OyuncuFotografi.yuvarlak(isim: oyuncu.isim, fotoUrl: oyuncu.fotoUrl, boyut: 28),
+                  OneriGorseli.logo => KulupLogosu(logoUrl: oyuncu.fotoUrl, boyut: 28),
+                },
                 const SizedBox(width: 12),
                 Expanded(child: isim),
                 if (kullanildi)

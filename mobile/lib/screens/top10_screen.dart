@@ -16,8 +16,10 @@ import '../widgets/oyun_kurallari.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
 
-// Top 10: başlıktaki listenin 10 oyuncusunu bulma oyunu. Her satırda oyuncunun uyruğunun bayrağı ipucu olarak açıktır.
-// Kullanıcı sıra seçmez; listedeki oyuncu kendi sırasındaki satıra sunucu tarafından yerleştirilir.
+// Top 10: başlıktaki listenin 10 satırını bulma oyunu. Her satırda oyuncunun uyruğunun bayrağı ipucu olarak açıktır.
+// Kullanıcı sıra seçmez; listedeki cevap kendi sırasındaki satıra sunucu tarafından yerleştirilir.
+// Liste kronolojik "son 10" olabilir (satırda sezon ya da yıl aralığı); cevap oyuncu, teknik direktör ya da kulüp
+// olabilir. Aynı cevap birden fazla satırdaysa tek doğru tahmin hepsini doldurur (055).
 class Top10Screen extends ConsumerWidget {
   // Günlük oyunun tipi. Top 10'un zorluk modu yoktur: 'top10'
   final String oyunTipi;
@@ -143,15 +145,19 @@ class Top10Screen extends ConsumerWidget {
           Top10Canlari(kalan: state.kalanCan),
         const SizedBox(height: 6),
         OyuncuArama(
+          // Cevap tipi değişince (başka gün) alan sıfırdan kurulsun: önbellekteki oyuncu sonuçları hoca aramasına karışmasın
+          key: ValueKey(state.soru!.cevapTipi),
           renk: Renkler.top10,
           gonderiliyor: state.gonderiliyor,
-          ara: notifier.oyuncuAra,
+          ara: notifier.ara,
           gonder: (oyuncu) => _tahminEt(ref, oyuncu),
           kullanilanlar: state.denenenler,
           kullanildiEtiketi: 'denendi',
+          ipucuMetni: state.soru!.cevapTipi.aramaIpucu,
+          gorsel: oneriGorseli(state.soru!.cevapTipi),
         ),
         const SizedBox(height: 12),
-        _SonTahmin(sonuc: state.sonTahmin, cansiz: state.cansiz),
+        _SonTahmin(sonuc: state.sonTahmin, cansiz: state.cansiz, soru: state.soru!),
       ],
     );
   }
@@ -170,6 +176,9 @@ class Top10Screen extends ConsumerWidget {
 
   Widget _bitis(BuildContext context, Top10State state) {
     final tam = state.skor == top10Boyu;
+    final soru = state.soru!;
+    // Sıralama + oyuncu listesinde skor bulunan oyuncu sayısıdır; diğerlerinde dolan satır sayısı (055)
+    final skorEtiketi = !soru.son10 && soru.cevapTipi == Top10CevapTipi.oyuncu ? 'oyuncu' : 'satır';
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -191,7 +200,7 @@ class Top10Screen extends ConsumerWidget {
             children: [
               Text('${state.skor}/$top10Boyu', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
               const SizedBox(width: 8),
-              Text('oyuncu', style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+              Text(skorEtiketi, style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
           ),
         ),
@@ -199,7 +208,7 @@ class Top10Screen extends ConsumerWidget {
         Text(
           tam
               ? 'Yeni liste gece yarısı açılıyor.'
-              : '${state.canBitti ? 'Canların bitti. ' : ''}Bulamadığın oyuncular kırmızıyla gösteriliyor.',
+              : '${state.canBitti ? 'Canların bitti. ' : ''}Bulamadığın ${soru.cevapTipi.cogul} kırmızıyla gösteriliyor.',
           textAlign: TextAlign.center,
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14),
         ),
@@ -287,26 +296,55 @@ class Top10Canlari extends StatelessWidget {
   }
 }
 
-// Son tahminin sonucu: "Doğru · Arda Güler → 3. sıra"
+// Cevap tipine göre önerilerin görseli: oyuncuda portre, hocada yuvarlak fotoğraf (yoksa baş harfler), kulüpte logo
+OneriGorseli oneriGorseli(Top10CevapTipi tip) => switch (tip) {
+      Top10CevapTipi.oyuncu => OneriGorseli.portre,
+      Top10CevapTipi.teknikDirektor => OneriGorseli.yuvarlak,
+      Top10CevapTipi.kulup => OneriGorseli.logo,
+    };
+
+// "1., 4. ve 7."
+String _siraMetni(List<int> siralar) {
+  final metinler = [for (final s in siralar) '$s.'];
+  if (metinler.length < 2) return metinler.join();
+  return '${metinler.sublist(0, metinler.length - 1).join(', ')} ve ${metinler.last}';
+}
+
+// Son tahminin sonucu: "Doğru · Arda Güler → 3. sıra". Son 10'da bir tahmin birden çok satırı doldurursa
+// "3 satır! · Lewandowski → 1., 4. ve 7. sıra".
 class _SonTahmin extends StatelessWidget {
   final Top10TahminSonucu? sonuc;
   final bool cansiz;
+  final Top10Sorusu soru;
 
-  const _SonTahmin({required this.sonuc, required this.cansiz});
+  const _SonTahmin({required this.sonuc, required this.cansiz, required this.soru});
 
   @override
   Widget build(BuildContext context) {
     final s = sonuc;
+    final ad = soru.cevapTipi.ad;
     if (s == null) {
+      final canMetni = cansiz ? 'Cansız oynuyorsun: istediğin kadar tahmin edebilirsin.' : 'Listede olmayan $ad bir can götürür.';
       return Text(
-        'Listedeki oyuncuları bul. Her satırda oyuncunun uyruğunun bayrağı var; bulduğun oyuncu kendi sırasına yerleşir. '
-        '${cansiz ? 'Cansız oynuyorsun: istediğin kadar tahmin edebilirsin.' : 'Listede olmayan oyuncu bir can götürür.'}',
+        soru.son10
+            ? 'Liste en yeniden eskiye sıralı; her satırda sezon ya da yıl aralığı var. Aynı $ad birden fazla satırdaysa '
+                'tek tahmin hepsini doldurur. $canMetni'
+            : soru.cevapTipi == Top10CevapTipi.oyuncu
+                ? 'Listedeki oyuncuları bul. Her satırda oyuncunun uyruğunun bayrağı var; bulduğun oyuncu kendi sırasına '
+                    'yerleşir. $canMetni'
+                : 'Listedeki ${soru.cevapTipi.cogul} bul; bulduğun $ad kendi sırasına yerleşir. $canMetni',
         style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
       );
     }
 
     final (ikon, renk, baslik, ayrinti) = switch (s) {
       Top10TahminSonucu(tekrar: true) => (Icons.info_rounded, Renkler.orta, 'Zaten denedin', '${s.oyuncuIsim} daha önce denendi'),
+      Top10TahminSonucu(dogru: true, siralar: final siralar) when siralar.length > 1 => (
+          Icons.check_circle_rounded,
+          Renkler.basari,
+          '${siralar.length} satır!',
+          '${s.oyuncuIsim} → ${_siraMetni(siralar)} sıra',
+        ),
       Top10TahminSonucu(dogru: true, sira: final sira?) => (Icons.check_circle_rounded, Renkler.basari, 'Doğru', '${s.oyuncuIsim} → $sira. sıra'),
       _ => (
           Icons.cancel_rounded,
@@ -339,7 +377,8 @@ class _SonTahmin extends StatelessWidget {
   }
 }
 
-// 1'den 10'a satırlar: sıra, bayrak, varsa değer ipucu ve (bulunduysa ya da oyun bittiyse) oyuncu
+// 1'den 10'a satırlar: sıra, son 10'da sezon ya da yıl aralığı, bayrak, varsa değer ipucu ve (bulunduysa ya da oyun
+// bittiyse) cevap
 class Top10Listesi extends StatelessWidget {
   final Top10State state;
 
@@ -348,14 +387,18 @@ class Top10Listesi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bitti = state.durum == Top10Durumu.bitti;
+    final soru = state.soru!;
+    final son = state.sonTahmin;
     return Column(
       children: [
-        for (final satir in state.soru!.satirlar) ...[
+        for (final satir in soru.satirlar) ...[
           _Satir(
             satir: satir,
+            soru: soru,
             oyuncu: state.bulunanlar[satir.sira] ?? (bitti ? state.cevaplar[satir.sira] : null),
             bulundu: state.bulunanlar.containsKey(satir.sira),
-            yeni: !bitti && state.sonTahmin?.dogru == true && state.sonTahmin?.sira == satir.sira,
+            // Son doğru tahminin doldurduğu bütün satırlar aynı anda parlar
+            yeni: !bitti && son != null && son.dogru && son.siralar.contains(satir.sira),
           ),
           const SizedBox(height: 6),
         ],
@@ -366,16 +409,29 @@ class Top10Listesi extends StatelessWidget {
 
 class _Satir extends StatelessWidget {
   final Top10Satiri satir;
-  final Top10Oyuncusu? oyuncu; // Bulunan oyuncu ya da oyun bitince açılan cevap
-  final bool bulundu; // false ve oyuncu doluysa: kullanıcının bulamadığı, oyun bitince açılan oyuncu
+  final Top10Sorusu soru;
+  final Top10Oyuncusu? oyuncu; // Bulunan cevap ya da oyun bitince açılan cevap
+  final bool bulundu; // false ve oyuncu doluysa: kullanıcının bulamadığı, oyun bitince açılan cevap
   final bool yeni; // Son doğru tahminle dolan satır: kısa bir an sarı parlar
 
-  const _Satir({required this.satir, this.oyuncu, required this.bulundu, this.yeni = false});
+  const _Satir({required this.satir, required this.soru, this.oyuncu, required this.bulundu, this.yeni = false});
+
+  // Cevabın görseli: oyuncuda portre, hocada yuvarlak fotoğraf ya da baş harf yuvarlağı, kulüpte logo
+  Widget _gorsel(Top10Oyuncusu o) => switch (soru.cevapTipi) {
+        Top10CevapTipi.oyuncu => OyuncuFotografi(isim: o.isim, fotoUrl: o.fotoUrl, boyut: 28),
+        Top10CevapTipi.teknikDirektor => OyuncuFotografi.yuvarlak(isim: o.isim, fotoUrl: o.fotoUrl, boyut: 30),
+        Top10CevapTipi.kulup => KulupLogosu(logoUrl: o.fotoUrl, boyut: 30),
+      };
 
   @override
   Widget build(BuildContext context) {
     final o = oyuncu;
     final renk = o == null ? Renkler.kenar : (bulundu ? Renkler.basari : Renkler.hata);
+    // Son 10'da satırın sezonu ya da yıl aralığı solda; değer ipucunun içindedir, sağda ayrıca yazılmaz
+    final ipucu = soru.son10 ? satir.ipucu : null;
+    final deger = ipucu != null ? null : (o?.deger ?? satir.deger);
+    // Hoca ve kulüp listelerinde bayrak yoktur; sıralama listelerinde bayrak her zaman yer tutar (eski görünüm)
+    final bayrakVar = satir.bayrakUrl != null || !soru.son10 && soru.cevapTipi == Top10CevapTipi.oyuncu;
 
     return TweenAnimationBuilder<double>(
       key: ValueKey((o?.isim, yeni)),
@@ -398,10 +454,24 @@ class _Satir extends StatelessWidget {
             width: 30,
             child: Text('${satir.sira}', style: Yazi.tebesir(20, renk: o == null ? Renkler.metinSoluk : renk)),
           ),
-          KulupLogosu(logoUrl: satir.bayrakUrl, boyut: 30, yedekIkon: Icons.flag_rounded),
-          const SizedBox(width: 10),
+          if (ipucu != null) ...[
+            SizedBox(
+              width: 74,
+              child: Text(
+                ipucu,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Yazi.tebesir(13.5, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400).copyWith(height: 1.1),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (bayrakVar) ...[
+            KulupLogosu(logoUrl: satir.bayrakUrl, boyut: 30, yedekIkon: Icons.flag_rounded),
+            const SizedBox(width: 10),
+          ],
           if (o != null) ...[
-            OyuncuFotografi(isim: o.isim, fotoUrl: o.fotoUrl, boyut: 28),
+            _gorsel(o),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -415,15 +485,15 @@ class _Satir extends StatelessWidget {
                 ),
               ),
             ),
-            if ((o.deger ?? satir.deger) != null) ...[
+            if (deger != null) ...[
               const SizedBox(width: 8),
-              Text(o.deger ?? satir.deger!, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+              Text(deger, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
           ] else ...[
             const Spacer(),
             // Değer ipucu: oyuncu bulunmadan da görünür (sadece değeri sayı olan sorularda)
-            if (satir.deger != null)
-              Text(satir.deger!, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+            if (deger != null)
+              Text(deger, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
         ],
       ),
