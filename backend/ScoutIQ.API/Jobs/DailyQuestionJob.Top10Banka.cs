@@ -78,20 +78,14 @@ namespace ScoutIQ.API.Jobs
         // Bankadaki son_yayin_tarihi hedef tarihle işaretlenir.
         private async Task Top10BankadanYaz(DateTime tarih, Top10BankaKaydi kayit)
         {
-            var oyun = await OyunuYaz(Top10OyunTipi, tarih, Top10BankaSoruVerisi(kayit));
+            var oyun = await OyunuYaz(Top10OyunTipi, tarih, Top10BankaYazim.SoruVerisi(kayit));
             if (oyun == null) return;
 
             // Cevaplar yazılamazsa oyun cevapsız kalır: silinir, bir sonraki çalıştırmada yeniden üretilir
             try
             {
-                await _supabaseClient.From<Top10Cevabi>().Insert(kayit.Satirlar.Select(s => new Top10Cevabi
-                {
-                    OyunId = oyun.Id,
-                    Sira = s.Sira,
-                    OyuncuId = s.CevapId!,
-                    OyuncuIsim = s.Isim,
-                    Deger = s.Deger ?? ""
-                }).ToList());
+                // Hoca ve kulüp cevaplı listelerde kimlik kendi kolonuna, son 10'da satır ipucuyla (055)
+                await _supabaseClient.From<Top10Cevabi>().Insert(Top10BankaYazim.Cevaplar(oyun.Id, kayit));
                 await _supabaseClient.From<Top10SorusuKaydi>().Insert(new Top10SorusuKaydi
                 {
                     OyunId = oyun.Id,
@@ -120,30 +114,6 @@ namespace ScoutIQ.API.Jobs
             }
 
             Top10BankaYaz(kayit);
-        }
-
-        // Canlı hesaptaki Top10SoruVerisi ile aynı biçim: başlık, her satırın bayrağı; şablonun değeri görünürse değer.
-        // Cevap kimliği ve isim soru verisine yazılmaz.
-        private static object Top10BankaSoruVerisi(Top10BankaKaydi kayit)
-        {
-            bool degerIpucu = Top10Banka.Sablonlar.TryGetValue(kayit.Sablon, out var ayar) && ayar.DegerGorunur;
-            return new
-            {
-                sablon = kayit.Sablon,
-                baslik = kayit.Baslik,
-                alt_baslik = kayit.AltBaslik,
-                satirlar = kayit.Satirlar.OrderBy(s => s.Sira).Select(s =>
-                {
-                    var satir = new Dictionary<string, object?>
-                    {
-                        ["sira"] = s.Sira,
-                        ["ulke"] = s.Uyruk,
-                        ["bayrak"] = s.Uyruk == null ? null : Logolar.Bayrak(s.Uyruk),
-                    };
-                    if (degerIpucu && s.Deger != null) satir["deger"] = s.Deger;
-                    return satir;
-                }).ToList()
-            };
         }
 
         private static void Top10BankaYaz(Top10BankaKaydi k)

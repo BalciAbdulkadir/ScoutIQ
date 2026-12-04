@@ -17,6 +17,57 @@ namespace ScoutIQ.API.Oyunlar
     //     bir yayın varsa son_yayin_tarihi işaretlenir.
     public static class Top10BankaYazim
     {
+        // Gece işinin bankadan seçtiği listenin top10_cevaplari satırları (055). Cevabın kimliği cevap tipine göre kendi
+        // kolonuna yazılır. Kimliği boş satır bankada onaylanamaz (Top10Banka.Kontrol reddeder); yine de gelirse yazılmaz.
+        public static List<Top10Cevabi> Cevaplar(string oyunId, Top10BankaKaydi kayit) => kayit.Satirlar
+            .OrderBy(s => s.Sira)
+            .Select(s =>
+            {
+                var id = s.CevapId ?? throw new InvalidOperationException(
+                    $"Top 10 bankasındaki '{kayit.Baslik}' listesinin {s.Sira}. satırının cevap kimliği yok");
+                return new Top10Cevabi
+                {
+                    OyunId = oyunId,
+                    Sira = s.Sira,
+                    CevapTipi = kayit.CevapTipi,
+                    OyuncuId = kayit.CevapTipi == Top10Banka.CevapOyuncu ? id : null,
+                    TeknikDirektorId = kayit.CevapTipi == Top10Banka.CevapHoca ? id : null,
+                    KulupId = kayit.CevapTipi == Top10Banka.CevapKulup ? id : null,
+                    OyuncuIsim = s.Isim,
+                    Deger = s.Deger ?? "",
+                    SatirIpucu = s.SatirIpucu,
+                };
+            })
+            .ToList();
+
+        // Uygulamaya giden soru verisi (oyun_ac): başlık, liste türü, cevap tipi ve her satırın ipuçları. Satırda bayrak
+        // (uyruk varsa), şablonun değeri görünürse değer, son 10'da sezon ya da yıl aralığı (ipucu). Cevabın kimliği ve
+        // ismi yazılmaz (CLAUDE.md madde 16).
+        public static Dictionary<string, object?> SoruVerisi(Top10BankaKaydi kayit)
+        {
+            bool degerIpucu = Top10Banka.Sablonlar.TryGetValue(kayit.Sablon, out var ayar) && ayar.DegerGorunur;
+            return new Dictionary<string, object?>
+            {
+                ["sablon"] = kayit.Sablon,
+                ["baslik"] = kayit.Baslik,
+                ["alt_baslik"] = kayit.AltBaslik,
+                ["liste_turu"] = kayit.ListeTuru,
+                ["cevap_tipi"] = kayit.CevapTipi,
+                ["satirlar"] = kayit.Satirlar.OrderBy(s => s.Sira).Select(s =>
+                {
+                    var satir = new Dictionary<string, object?>
+                    {
+                        ["sira"] = s.Sira,
+                        ["ulke"] = s.Uyruk,
+                        ["bayrak"] = s.Uyruk == null ? null : Logolar.Bayrak(s.Uyruk),
+                    };
+                    if (degerIpucu && s.Deger != null) satir["deger"] = s.Deger;
+                    if (s.SatirIpucu != null) satir["ipucu"] = s.SatirIpucu;
+                    return satir;
+                }).ToList(),
+            };
+        }
+
         public static Top10BankaKaydi Kayit(Top10Banka.Liste l, string id, DateTime uretim, DateTime? sonYayin) => new()
         {
             Id = id,

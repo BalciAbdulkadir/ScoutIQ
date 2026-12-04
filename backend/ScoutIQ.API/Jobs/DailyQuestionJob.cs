@@ -229,6 +229,9 @@ namespace ScoutIQ.API.Jobs
                 sablon = soru.Sablon,
                 baslik = soru.Baslik,
                 alt_baslik = soru.AltBaslik,
+                // Canlı hesap sadece oyuncu cevaplı sıralama listesi üretir (055: uygulama alanı okur)
+                liste_turu = Top10Banka.Sirala,
+                cevap_tipi = Top10Banka.CevapOyuncu,
                 satirlar = soru.Satirlar.Select(s =>
                 {
                     var ulke = veri.Oyuncular[s.OyuncuId].Uyruk;

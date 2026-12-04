@@ -241,6 +241,19 @@ Bankada seçilebilir liste hiç kalmazsa oyun yine üretilir: gece işi eski can
 
 18.00 çalışması bankayı 30 günde bir kendisi yeniler (yeni transferler, ileride "şu an" listeleri). İçeriği değişmeyen listeye ve elle verilen karara dokunulmaz. İçeriği değişen ve son 365 günde yayınlanmamış listenin elle kararı silinir, durumu yeniden hesaplanır. Son 365 günde yayınlanmış listeye dokunulmaz.
 
+### Son 10, hoca ve kulüp listeleri (`Top10__YeniTurlerAcik`)
+
+Son 10 türündeki listeler (S4, K7–K10) ile hoca ve kulüp cevaplı listeler (K7–K10) bankaya girer ama ayar açılana kadar gece işi onları seçmez. Ayar Cloud Run ortam değişkeninden okunur, varsayılanı kapalıdır.
+
+Eski uygulama sürümü bu listeleri oynayamaz. Bu yüzden sıra önemlidir:
+
+1. `055_top10_son10_cevap_tipleri.sql` çalıştırılır (oyun oynanmayan bir saatte, 03.00–06.00) ve imaj yeniden yüklenir (9. adım). Yeni imaj `top10_cevaplari`'nın 055'te eklenen kolonlarına yazdığı için 055'ten önce yüklenmez.
+2. Yeni uygulama sürümü Play'de yayına çıkar.
+3. `uygulama_surumu.en_dusuk_surum_kodu` ayrı bir SQL dosyasıyla yeni sürüm koduna çekilir.
+4. Ancak ondan sonra ayar açılır: Cloud Run → Jobs → `scoutiq-uretim` → **Edit** → Variables & Secrets → **Add variable**: ad `Top10__YeniTurlerAcik`, değer `true` (iki alt çizgi `Top10:YeniTurlerAcik` demektir). Ertesi günün sorusundan itibaren bu listeler de seçilebilir.
+
+Geri almak için değişken `false` yapılır ya da silinir.
+
 ---
 
 ## Geçiş planı
