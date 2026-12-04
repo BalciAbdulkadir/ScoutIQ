@@ -28,6 +28,11 @@ using Supabase;
 //   dotnet run -- --top10-onay top10_adaylar.csv  CSV'deki karar sütununu (onay / red) bankaya uygular
 //   dotnet run -- --top10-elle listeler.csv     Elle listeleri bankaya aday olarak ekler (biçim: 01_soru_havuzu.md §6)
 //
+// Eksik oyuncu / hatalı liste bildirimleri (056_cevap_bildirimleri.sql, haftada bir):
+//   dotnet run -- --bildirim-raporu             Yeni bildirimleri oyun ve yere göre gruplar, ön kontrolüyle yazar, çok
+//                                               bildirilen üstte; bildirimler.csv'ye yazar (başka dosya için --cikti yol.csv)
+//   dotnet run -- --bildirim-karar bildirimler.csv  CSV'deki karar (kabul / red) ve not sütunlarını yazar
+//
 // Çıkış kodu: hedef günün beklenen bütün oyunları veritabanındaysa 0, biri bile eksikse 1. 20.00 çalışmasında Top 10
 // bankasında seçilebilir onaylı liste 14'ün altındaysa da 1 (UretimCalismasi). Banka komutlarında hata varsa 1.
 //
@@ -66,13 +71,15 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--top10-sezon-kontrol"] = _ => uretici.Top10SezonKontrol(SayiParametresi("--top10-sezon-kontrol") ?? 2012),
 };
 
-// Top 10 bankası komutları: veritabanına yazar (rapor sadece dosyaya). Başarılıysa true.
+// Top 10 bankası ve bildirim komutları: veritabanına yazar (raporlar sadece dosyaya). Başarılıysa true.
 var bankaKomutlari = new Dictionary<string, Func<DateTime, Task<bool>>>
 {
     ["--top10-banka-doldur"] = async _ => { await uretici.Top10BankaDoldur(); return true; },
     ["--top10-banka-rapor"] = async hedef => { await uretici.Top10BankaRapor(hedef, MetinParametresi("--cikti") ?? "top10_adaylar.csv"); return true; },
     ["--top10-onay"] = _ => DosyaliKomut("--top10-onay", uretici.Top10Onay),
     ["--top10-elle"] = _ => DosyaliKomut("--top10-elle", uretici.Top10Elle),
+    ["--bildirim-raporu"] = async _ => { await uretici.BildirimRaporu(MetinParametresi("--cikti") ?? "bildirimler.csv"); return true; },
+    ["--bildirim-karar"] = _ => DosyaliKomut("--bildirim-karar", uretici.BildirimKarar),
 };
 
 // Parametreden sonra gelen metin ("--cikti rapor.csv"); yoksa null
