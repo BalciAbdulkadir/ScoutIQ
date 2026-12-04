@@ -29,6 +29,7 @@ Aşağıda şu yer tutucular geçer:
 | (parametresiz) | Türkiye saatine göre yarının eksik oyunlarını üretir |
 | `--tarih 2026-11-21` | Verilen günün eksik oyunlarını üretir (acil durum) |
 | `--kesisim-onizleme`, `--bonservis-onizleme`, `--izgara-onizleme`, `--bingo-onizleme`, `--top10-onizleme` | Seçimi ekrana basar, veritabanına **yazmaz** |
+| `--top10-sezon-kontrol 2012` | Sezon verisini gece işinin okuyucusuyla okur, o sezonun S1 gol krallığı ilk 12'lerini basar (`data_miner/sezon_kontrol.txt` ile karşılaştırmak için), **yazmaz** |
 | `--top10-takvim 30` | Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar, veritabanına **yazmaz** |
 | `--top10-banka-doldur` | Top 10 soru bankasını doldurur (aşağıda "Top 10 soru bankası") |
 | `--top10-banka-rapor` | Banka raporu + `top10_adaylar.csv` (yerelde çalıştırılır) |

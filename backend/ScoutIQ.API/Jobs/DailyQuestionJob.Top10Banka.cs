@@ -448,45 +448,30 @@ namespace ScoutIQ.API.Jobs
 
         private const string SezonKolonlari = "oyuncu_id, sezon, kulup_tm_id, turnuva_id, mac, gol, asist, dakika";
 
-        // oyuncu_sezon_istatistikleri (049), 2000/01'den son biten sezona. Birincil anahtar üç kolonlu olduğu için
-        // HepsiniOku'nun tek kolonlu sayfalaması satır kaçırır: sezon sezon, birincil anahtar sırasıyla sayfa sayfa okunur
-        // ve her sezonun okunan satır sayısı veritabanındaki sayıyla karşılaştırılır. Tutmazsa ya da okunamazsa null döner:
-        // S şablonları bu doldurmada liste üretmez, bankadaki S listelerine dokunulmaz. Eleme turları okunurken atlanır.
+        // oyuncu_sezon_istatistikleri (049), 2000/01'den son biten sezona. Birincil anahtarı dört kolonlu olduğu için
+        // SayfaliOkuyucu ile birincil anahtar sırasıyla, son okunan anahtardan devam ederek okunur; okunan satır sayısı
+        // aynı filtreyle yapılan count'la karşılaştırılır. Tutmazsa ya da okunamazsa null döner: S şablonları bu doldurmada
+        // liste üretmez, bankadaki S listelerine dokunulmaz. Eleme turları okunduktan sonra atlanır.
         private async Task<List<Top10SoruSecici.SezonSatiri>?> SezonIstatistikleriniOku(int sonSezon,
             IReadOnlyDictionary<string, Top10SoruSecici.OyuncuBilgisi> oyuncular)
         {
             try
             {
+                var okunan = await _okuyucu.Oku(SezonKolonlari, SezonAnahtari, s => s
+                    .Filter("sezon", Operator.GreaterThanOrEqual, Top10Ureticiler.BaslangicYili.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                    .Filter("sezon", Operator.LessThanOrEqual, sonSezon.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
                 // Aynı oyuncu kimliği yüz binlerce satırda tekrar etmesin: oyuncular sözlüğündeki örnek kullanılır
                 var kimlikler = oyuncular.Keys.ToDictionary(k => k);
                 var tumu = new List<Top10SoruSecici.SezonSatiri>();
                 var bilinmeyenTurnuvalar = new HashSet<string>();
-                for (int sezon = Top10Ureticiler.BaslangicYili; sezon <= sonSezon; sezon++)
+                foreach (var r in okunan)
                 {
-                    var sezonMetni = sezon.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    int beklenen = await _supabaseClient.From<SezonIstatistigi>()
-                        .Filter("sezon", Operator.Equals, sezonMetni).Count(CountType.Exact);
-                    int okunan = 0;
-                    while (okunan < beklenen)
-                    {
-                        var sayfa = (await _supabaseClient.From<SezonIstatistigi>().Select(SezonKolonlari)
-                            .Filter("sezon", Operator.Equals, sezonMetni)
-                            .Order("oyuncu_id", Ordering.Ascending).Order("kulup_tm_id", Ordering.Ascending)
-                            .Order("turnuva_id", Ordering.Ascending)
-                            .Range(okunan, okunan + SayfaBoyutu - 1).Get()).Models;
-                        if (sayfa.Count == 0) break;
-                        okunan += sayfa.Count;
-                        foreach (var r in sayfa)
-                        {
-                            if (!Turnuvalar.Hepsi.Contains(r.TurnuvaId)) bilinmeyenTurnuvalar.Add(r.TurnuvaId);
-                            if (Turnuvalar.Eleme.Contains(r.TurnuvaId) || !kimlikler.TryGetValue(r.OyuncuId, out var id)) continue;
-                            tumu.Add(new Top10SoruSecici.SezonSatiri(id, r.Sezon,
-                                r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.TurnuvaId,
-                                r.Mac, r.Gol, r.Asist, r.Dakika));
-                        }
-                    }
-                    if (okunan != beklenen)
-                        throw new InvalidOperationException($"{sezon} sezonunda {beklenen} satır var, {okunan} okundu (veri o sırada değişiyor olabilir)");
+                    if (!Turnuvalar.Hepsi.Contains(r.TurnuvaId)) bilinmeyenTurnuvalar.Add(r.TurnuvaId);
+                    if (Turnuvalar.Eleme.Contains(r.TurnuvaId) || !kimlikler.TryGetValue(r.OyuncuId, out var id)) continue;
+                    tumu.Add(new Top10SoruSecici.SezonSatiri(id, r.Sezon,
+                        r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.TurnuvaId,
+                        r.Mac, r.Gol, r.Asist, r.Dakika));
                 }
 
                 if (bilinmeyenTurnuvalar.Count > 0)
@@ -500,6 +485,36 @@ namespace ScoutIQ.API.Jobs
                 Console.WriteLine($"Uyarı: Sezon istatistikleri okunamadı, S şablonları bu doldurmada üretilmedi " +
                                   $"(049_sezon_istatistikleri.sql çalıştırıldı mı?): {ex.Message}");
                 return null;
+            }
+        }
+
+        // ---------------- --top10-sezon-kontrol ----------------
+
+        // Sezon verisinin okunmasını kontrol eder, veritabanına yazmaz: sezon istatistiklerini gece işinin okuyucusuyla
+        // (SezonIstatistikleriniOku) okur, S1 üreticisini çalıştırır ve verilen sezonda altı ligin gol krallığı ilk 12'sini
+        // yazar. data_miner/sezon_kontrol.py raporunun 2. bölümüyle aynı biçimdedir (sıra: gol, az maç, isim).
+        // dotnet run -- --top10-sezon-kontrol 2012
+        public async Task Top10SezonKontrol(int sezon)
+        {
+            var bugun = UretimCalismasi.TurkiyeBugun(DateTime.UtcNow);
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id))
+                .ToDictionary(o => o.Id, o => new Top10SoruSecici.OyuncuBilgisi(o.Isim, o.Uyruk));
+            var sezonlar = await SezonIstatistikleriniOku(Top10Ureticiler.SonBitenSezonYili(bugun), oyuncular);
+            if (sezonlar == null) return;
+
+            var veri = new Top10SoruSecici.Veri(new List<Kulup>(), new List<Top10SoruSecici.Transfer>(), oyuncular,
+                new List<Top10SoruSecici.BallonDorSatiri>(), new Dictionary<string, int>(), sezonlar);
+            var listeler = new SezonUretici("S1").Uret(veri, bugun)
+                .Where(l => l.Anahtar.EndsWith($"|{sezon}", StringComparison.Ordinal)).ToList();
+            if (listeler.Count == 0) Console.WriteLine($"{Top10SezonMetinleri.Sezon(sezon)} için S1 listesi üretilmedi.");
+            foreach (var liste in listeler)
+            {
+                Console.WriteLine($"\n[S1 {liste.Anahtar}] {liste.Baslik}");
+                var ilk12 = liste.Kayitlar.OrderByDescending(k => k.Deger).ThenBy(k => k.Ikincil ?? double.MaxValue)
+                    .ThenBy(k => k.Isim, StringComparer.Ordinal).Take(12);
+                int sira = 0;
+                foreach (var k in ilk12)
+                    Console.WriteLine($"  {++sira,2}. {k.Isim}: {k.DegerMetni}, {k.Ikincil} maç");
             }
         }
 

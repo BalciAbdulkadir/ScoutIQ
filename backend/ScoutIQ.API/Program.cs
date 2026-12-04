@@ -16,6 +16,8 @@ using Supabase;
 //   dotnet run -- --top10-onizleme              Top 10 sorusunu bankadan seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-takvim 30             Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar,
 //                                               veritabanına yazmaz (varsayılan 30 gün)
+//   dotnet run -- --top10-sezon-kontrol 2012    Sezon verisini gece işinin okuyucusuyla okuyup o sezonun S1 gol krallığı
+//                                               ilk 12'lerini yazar, veritabanına yazmaz (varsayılan 2012/13)
 // Kesişim ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
 //
 // Top 10 soru bankası (053_top10_bankasi.sql, backend/CLOUD_RUN.md "Top 10 soru bankası"):
@@ -61,6 +63,7 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--bingo-onizleme"] = _ => uretici.BingoOnizleme(),
     ["--top10-onizleme"] = uretici.Top10Onizleme,
     ["--top10-takvim"] = hedef => uretici.Top10Takvim(hedef, SayiParametresi("--top10-takvim") ?? 30),
+    ["--top10-sezon-kontrol"] = _ => uretici.Top10SezonKontrol(SayiParametresi("--top10-sezon-kontrol") ?? 2012),
 };
 
 // Top 10 bankası komutları: veritabanına yazar (rapor sadece dosyaya). Başarılıysa true.
