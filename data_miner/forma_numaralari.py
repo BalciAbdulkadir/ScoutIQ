@@ -46,6 +46,7 @@ RAPOR = Path(__file__).with_name("forma_rapor.txt")
 SAYFA_BOYUTU = 1000
 ILK_SEZON = 2000
 F_NUMARALARI = (7, 10)  # F1/F3: 10, F2/F4: 7
+ILK_KADRO_KONTROLU = 5  # Bu kadar kadroda hiç numara yoksa API alanı yanlış sayılır, çekim durur
 
 # Katalog §1: 29 kulüpten forma sorularında kullanılmayan (*) 10'u çıkınca kalan 19 kulüp (Transfermarkt ID -> isim)
 KULUPLER = {
@@ -168,6 +169,13 @@ def kulupleri_cek(dene, hepsi):
         if numarasiz:
             bos_numara.append((kulup, sezon, numarasiz))
         kadrolar.append((kulup, sezon, kadro))
+        # API alan adı değiştiyse (shirtNumber gelmiyorsa) bütün sezonlar boş yazılır ve gece işi hepsini "veri eksik"
+        # sayar: ilk kadrolarda hiç numara yoksa hiçbir şey yazmadan durulur
+        if len(kadrolar) == ILK_KADRO_KONTROLU and not any(k for _, _, k in kadrolar):
+            print(f"\nDURDU: ilk {ILK_KADRO_KONTROLU} kadroda hiç forma numarası yok. API oyuncu alanları: "
+                  f"{sorted(oyuncular[0].keys())}. forma_numarasi() 'shirtNumber' bekliyor; alan adı değiştiyse "
+                  f"oraya yazılmalı. Veritabanına hiçbir şey yazılmadı.")
+            exit(2)
         print(f">> [{sira}/{len(isler)}] {KULUPLER[kulup]} {sezon}: {len(kadro)} numaralı, {numarasiz} numarasız oyuncu")
 
     # 7/10 giyip bizde olmayanlar Transfermarkt'tan eklenir (denemede eklenmez)
