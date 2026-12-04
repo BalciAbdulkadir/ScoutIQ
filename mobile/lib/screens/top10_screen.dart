@@ -15,6 +15,7 @@ import '../widgets/tebesir.dart';
 import '../widgets/oyun_kurallari.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
+import '../widgets/cevap_bildirimi.dart';
 
 // Top 10: başlıktaki listenin 10 satırını bulma oyunu. Her satırda oyuncunun uyruğunun bayrağı ipucu olarak açıktır.
 // Kullanıcı sıra seçmez; listedeki cevap kendi sırasındaki satıra sunucu tarafından yerleştirilir.
@@ -237,6 +238,15 @@ class Top10Screen extends ConsumerWidget {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Ana menüye dön'),
         ),
+        if (state.oyunId case final oyunId?) ...[
+          const SizedBox(height: 8),
+          // Hoca ve kulüp listelerinde oyuncu aranmaz, eksik ya da yanlış olan yazılır
+          CevapBildirDugmesi(
+            oyunId: oyunId,
+            metin: 'Bu listede hata mı var? Bildir',
+            oyuncuAranir: soru.cevapTipi == Top10CevapTipi.oyuncu,
+          ),
+        ],
       ],
     );
   }

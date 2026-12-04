@@ -654,4 +654,20 @@ class SahteOyunDeposu implements OyunDeposu {
     if (bildirmeReddi != null) throw TakmaAdHatasi(bildirmeReddi!);
     bildirilenler.add(kullaniciId);
   }
+
+  // Eksik oyuncu bildirimleri (056): gönderilenler ve sunucunun reddi (doluysa bu mesajla CevapBildirimHatasi)
+  final List<({String oyunId, int? yer, String? oyuncuId, String? serbestMetin, String? not})> cevapBildirimleri = [];
+  String? cevapBildirimReddi;
+
+  @override
+  Future<void> cevapBildir({
+    required String oyunId,
+    int? yer,
+    String? oyuncuId,
+    String? serbestMetin,
+    String? not,
+  }) async {
+    if (cevapBildirimReddi != null) throw CevapBildirimHatasi(cevapBildirimReddi!);
+    cevapBildirimleri.add((oyunId: oyunId, yer: yer, oyuncuId: oyuncuId, serbestMetin: serbestMetin, not: not));
+  }
 }

@@ -18,6 +18,7 @@ import '../widgets/oyun_kurallari.dart';
 import '../services/analitik.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
+import '../widgets/cevap_bildirimi.dart';
 
 // Izgara: satır ve sütun başlığının ikisine de uyan oyuncularla 3x3 tahtayı doldurma oyunu.
 // Kullanıcı hücre seçmez; yazdığı oyuncu uyduğu boş hücreye sunucu tarafından yerleştirilir.
@@ -245,6 +246,18 @@ class IzgaraScreen extends ConsumerWidget {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Ana menüye dön'),
         ),
+        if ((state.oyunId, state.tahta) case (final oyunId?, final tahta?)) ...[
+          const SizedBox(height: 8),
+          CevapBildirDugmesi(
+            oyunId: oyunId,
+            metin: 'Eksik oyuncu mu var? Bildir',
+            yerler: [
+              for (var h = 0; h < izgaraBoyutu * izgaraBoyutu; h++)
+                BildirimYeri(h, '${tahta.satiri(h).isim} × ${tahta.sutunu(h).isim}'),
+            ],
+            sutunSayisi: izgaraBoyutu,
+          ),
+        ],
       ],
     );
   }
