@@ -166,6 +166,8 @@ const List<OyunModu> oyunModlari = [
           'Desteden oyuncular sırayla gelir, her birini uyduğu kutuya koy.',
       kurallar: [
         'Gelen oyuncuyu kariyerine uyan kutuya dokunarak yerleştir. Uyan kutu yoksa pas geç.',
+        'Kutunun altındaki küçük yazı ne sorulduğunu söyler. Örnek: "Afrika" kutusu: Afrika ülkelerinden bir oyuncu. '
+            '"80 M€+" kutusu: en az 80 milyon euroya transfer olmuş bir oyuncu.',
         'Yanlış kutuya dokunursan oyuncu gitmez, başka kutu deneyebilirsin. Süreli oyunda her yanlış kutu 2 saniye götürür.',
         'Pas sınırsız. Pas geçtiğin oyuncu, boş kutulardan birine uyduğu sürece sırası gelince tekrar gelir; kutuya '
             'yerleşen oyuncu bir daha gelmez.',

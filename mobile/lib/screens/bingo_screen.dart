@@ -415,7 +415,7 @@ class _KategoriIcerigi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Kulüp logosu, bayrak, lig ya da kupa logosu; logosu olmayan kategoride (ör. Ballon d'Or) türünün simgesi
+    // Kulüp logosu, bayrak, lig ya da kupa logosu; logosu olmayan kategoride (ör. Ballon d'Or, kıta, transfer) türünün simgesi
     final simge = KulupLogosu(
       logoUrl: kategori.logoUrl,
       boyut: kenar * 0.38,
@@ -424,6 +424,8 @@ class _KategoriIcerigi extends StatelessWidget {
         BingoKategoriTipi.milli => Icons.flag_rounded,
         BingoKategoriTipi.lig => Icons.stadium_rounded,
         BingoKategoriTipi.basari => Icons.emoji_events_rounded,
+        BingoKategoriTipi.kita => Icons.public_rounded,
+        BingoKategoriTipi.transfer => Icons.euro_rounded,
       },
     );
 
