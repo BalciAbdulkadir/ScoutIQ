@@ -22,6 +22,7 @@ namespace ScoutIQ.API.Jobs
         private const int SayfaBoyutu = 1000; // Supabase tek istekte en fazla 1000 satır döndürür
 
         private readonly Client _supabaseClient;
+        private readonly SayfaliOkuyucu _okuyucu;
 
         // Top 10: hoca / kulüp cevaplı ve son 10 türündeki listeler seçilebilir mi (appsettings Top10:YeniTurlerAcik,
         // varsayılan kapalı; Adım 6'da açılır)
@@ -30,6 +31,7 @@ namespace ScoutIQ.API.Jobs
         public DailyQuestionJob(Client supabaseClient, bool top10YeniTurlerAcik = false)
         {
             _supabaseClient = supabaseClient;
+            _okuyucu = new SayfaliOkuyucu(supabaseClient);
             _top10YeniTurlerAcik = top10YeniTurlerAcik;
         }
 
@@ -284,8 +286,8 @@ namespace ScoutIQ.API.Jobs
                 return;
             }
 
-            var adaylar = await BingoAdaylari();
-            var kart = new BingoSoruSecici().Sec(adaylar, kademeler, await BingoEkBilinenleri(kademeler));
+            var (adaylar, yeniKategoriler) = await BingoAdaylari();
+            var kart = new BingoSoruSecici(yeniKategoriler: yeniKategoriler).Sec(adaylar, kademeler, await BingoEkBilinenleri(kademeler));
             if (kart == null)
             {
                 Console.WriteLine("Uyarı: Bingo için kurallara uyan kart kurulamadı.");
@@ -319,14 +321,14 @@ namespace ScoutIQ.API.Jobs
         public async Task BingoOnizleme()
         {
             var kademeler = await KademeleriOku();
-            var adaylar = await BingoAdaylari();
+            var (adaylar, yeniKategoriler) = await BingoAdaylari();
             var ekBilinenler = await BingoEkBilinenleri(kademeler);
             Console.WriteLine($"\nBingo önizleme (veritabanına yazılmadı), {BingoOnizlemeDenemesi} deneme:");
 
             var kartlar = new List<BingoSoruSecici.BingoKarti>();
             for (int i = 0; i < BingoOnizlemeDenemesi; i++)
             {
-                var kart = new BingoSoruSecici().Sec(adaylar, kademeler, ekBilinenler);
+                var kart = new BingoSoruSecici(yeniKategoriler: yeniKategoriler).Sec(adaylar, kademeler, ekBilinenler);
                 if (kart != null) kartlar.Add(kart);
             }
             Console.WriteLine($"   {BingoOnizlemeDenemesi} denemede {BingoOnizlemeDenemesi - kartlar.Count} kart kurulamadı.");
@@ -339,6 +341,10 @@ namespace ScoutIQ.API.Jobs
             var cikanlar = kartlar.SelectMany(k => k.Hucreler).GroupBy(h => h.Tip).OrderBy(g => g.Key)
                 .Select(g => $"{g.Key}: {g.Select(h => h.Anahtar).Distinct().Count()} farklı");
             Console.WriteLine($"   Kartlarda çıkan kategoriler: {string.Join(", ", cikanlar)}.");
+            if (yeniKategoriler)
+                Console.WriteLine($"   Kıta kutusu olan kart: {kartlar.Count(k => k.Hucreler.Any(h => h.Tip == BingoSoruSecici.KategoriTipi.Kita))}, " +
+                                  $"80 M€+ kutusu olan kart: {kartlar.Count(k => k.Hucreler.Any(h => h.Tip == BingoSoruSecici.KategoriTipi.Transfer))} " +
+                                  $"({kartlar.Count} kartta).");
             BingoKartiniYaz(kartlar[0], kademeler);
         }
 
@@ -358,7 +364,9 @@ namespace ScoutIQ.API.Jobs
         // Bütün kategoriler, kendilerine uyan oyuncularla. Kulüpte oyuncu, kulüpte yeterince maça çıkmışsa kartı kurarken
         // kullanılır (KariyerGecmisi.SoruyaUygun); ligde o ligde en az BingoSoruSecici.MinLigMaci lig maçı yapmışsa
         // (sezon istatistikleri). Cevap olarak bütün kayıtlar kabul edilir.
-        private async Task<List<BingoSoruSecici.Aday>> BingoAdaylari()
+        // BingoYeniKategorilerAcik açıksa kıta ve 80 M€+ transfer kategorileri de eklenir (Bingo-2); verisi okunamazsa
+        // uyarı yazılır ve kart bugünkü dağılımla kurulur. Dönen bayrak: yeni kategoriler kullanılacak mı.
+        private async Task<(List<BingoSoruSecici.Aday> Adaylar, bool YeniKategoriler)> BingoAdaylari()
         {
             var kulupler = await KulupleriOku();
             var bingoKulupleri = kulupler.Where(k => KesisimSoruSecici.Kulupler.ContainsKey(k.TransfermarktId)
@@ -384,20 +392,64 @@ namespace ScoutIQ.API.Jobs
             // eksik oyun çalışmanın sonundaki kontrolde yakalanır (UretimCalismasi).
             adaylar.AddRange(BingoSoruSecici.LigAdaylari(await LigOyunculariniOku(BingoSoruSecici.MinLigMaci), Logolar.Lig));
 
+            // Kıta ve transfer verisi (Bingo-2): ayar kapalıysa ya da okunamazsa null
+            KitaVeTransferVerisi? yeniVeri = null;
+            if (!BingoSoruSecici.YeniKategorilerAcik(Environment.GetEnvironmentVariable("BingoYeniKategorilerAcik")))
+                Console.WriteLine("Bingo: yeni kategoriler kapalı (BingoYeniKategorilerAcik), kıta ve 80 M€+ transfer kutusu yok.");
+            else
+            {
+                try
+                {
+                    yeniVeri = await KitaVeTransferVerisiniOku();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Uyarı: Bingo'nun kıta ve transfer verisi okunamadı (054_izgara_yeni_basliklar.sql çalıştırıldı mı?), " +
+                                      $"kart bugünkü dağılımla kurulacak: {ex.Message}");
+                }
+            }
+
+            var kitasizUlkeler = new List<string>();
             foreach (var g in milliKariyer.GroupBy(m => m.MilliTakimTmId).Where(g => IzgaraSoruSecici.OrtaMilliTakimlar.ContainsKey(g.Key)))
             {
                 var oyuncular = g.Select(m => m.OyuncuId).ToHashSet();
+                var ulke = g.First().MilliTakimIsim;
+                // Ülkenin kıtası: milli takım ile kendi kıtası aynı karta konmaz (kapsama kuralı)
+                string? kita = null;
+                if (yeniVeri != null && !yeniVeri.Kitalar.TryGetValue(ulke, out kita)) kitasizUlkeler.Add(ulke);
                 adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Milli, g.Key, IzgaraSoruSecici.OrtaMilliTakimlar[g.Key],
-                    LogoUrl: Logolar.Bayrak(g.First().MilliTakimIsim)), oyuncular, oyuncular));
+                    LogoUrl: Logolar.Bayrak(ulke), Kita: kita), oyuncular, oyuncular));
             }
+            if (kitasizUlkeler.Count > 0)
+                Console.WriteLine($"Uyarı: ulke_kitalari'nda olmayan milli takımlar (kıta kapsama kuralı bunlara uygulanmaz): " +
+                                  string.Join(", ", kitasizUlkeler));
 
             foreach (var b in await BasariKategorileriniOku())
             {
                 adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Basari, b.Anahtar, b.Isim, LogoUrl: Logolar.Basari(b.Anahtar)), b.Oyuncular, b.Oyuncular));
             }
 
+            if (yeniVeri != null)
+                adaylar.AddRange(BingoSoruSecici.YeniKategoriAdaylari(yeniVeri.Uyruklar, yeniVeri.Kitalar, yeniVeri.Transferler));
+
             Console.WriteLine($"Bingo kategorileri: {adaylar.GroupBy(a => a.Kategori.Tip).Select(g => $"{g.Count()} {g.Key}").Aggregate((a, b) => $"{a}, {b}")}.");
-            return adaylar;
+            return (adaylar, yeniVeri != null);
+        }
+
+        // Kıta ve transfer başlıklarının verisi (Izgara ve Bingo ortak, 054):
+        //   Uyruklar: oyuncu -> uyruk; Kitalar: uyruk -> kıta (ulke_kitalari); Transferler: bedeli en az 80 M€ transferi olanlar
+        private record KitaVeTransferVerisi(Dictionary<string, string> Uyruklar, Dictionary<string, string> Kitalar, HashSet<string> Transferler);
+
+        private async Task<KitaVeTransferVerisi> KitaVeTransferVerisiniOku()
+        {
+            var uyruklar = (await HepsiniOku<Oyuncu>("id, uyruk", o => o.Id))
+                .Where(o => !string.IsNullOrEmpty(o.Uyruk)).ToDictionary(o => o.Id, o => o.Uyruk!);
+            var kitalar = (await _supabaseClient.From<UlkeKitasi>().Select("ulke, kita").Get()).Models
+                .ToDictionary(k => k.Ulke, k => k.Kita);
+            var transferler = (await HepsiniOku<TransferKaydi>("id, oyuncu_id, bedel", t => t.Id,
+                    s => s.Filter("bedel", Operator.GreaterThanOrEqual, IzgaraSoruSecici.TransferEsigi.ToString())))
+                .Select(t => t.OyuncuId).ToHashSet();
+            return new KitaVeTransferVerisi(uyruklar, kitalar, transferler);
         }
 
         // Liglerin oyuncuları, sezon istatistiklerinden (izgara_lig_oyunculari, 054; Izgara ve Bingo ortak):
@@ -420,52 +472,31 @@ namespace ScoutIQ.API.Jobs
         }
 
         // Bingo kulüplerinin ligi (kapsama kuralı): kulübün sezon tablosunda en çok sezon geçirdiği lig
-        // (BingoSoruSecici.KulupLigleri). Sadece bu kulüplerin üst lig satırları okunur; birincil anahtar dört kolonlu olduğu
-        // için sayfalar birincil anahtar sırasıyla okunur ve okunan satır sayısı veritabanındaki sayıyla karşılaştırılır.
-        // Okunamazsa kulübün bugünkü ligi (kulupler.lig) kullanılır.
+        // (BingoSoruSecici.KulupLigleri). Sadece bu kulüplerin üst lig satırları okunur (SayfaliOkuyucu). Okunamazsa ya da
+        // okunan satır sayısı tutmazsa hata verilir: Bingo o çalışmada üretilmez, eksik oyun kontrolü yakalar (UretimCalismasi).
         private async Task<Dictionary<string, string?>> BingoKulupLigleriniOku(List<Kulup> bingoKulupleri)
         {
             var bugunku = bingoKulupleri.GroupBy(k => k.TransfermarktId).ToDictionary(g => g.Key, g => g.First().Lig);
-            try
-            {
-                var ligler = BingoSoruSecici.Ligler.Keys.Cast<object>().ToList();
-                var satirlar = new List<(string, int, string)>();
-                // Kulüp kulüp okunur: büyük offset'li sorgu (bütün kulüpler tek seferde) PostgREST'te satır kaçırıyordu
-                foreach (var kulup in bugunku.Keys)
-                {
-                    IPostgrestTable<SezonIstatistigi> Filtre(IPostgrestTable<SezonIstatistigi> s) =>
-                        s.Filter("kulup_tm_id", Operator.Equals, kulup).Filter("turnuva_id", Operator.In, ligler);
+            var kulupIdleri = bugunku.Keys.Cast<object>().ToList();
+            var ligler = BingoSoruSecici.Ligler.Keys.Cast<object>().ToList();
+            var satirlar = (await _okuyucu.Oku("oyuncu_id, sezon, kulup_tm_id, turnuva_id", SezonAnahtari,
+                    s => s.Filter("kulup_tm_id", Operator.In, kulupIdleri).Filter("turnuva_id", Operator.In, ligler)))
+                .Select(r => (r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.Sezon, r.TurnuvaId))
+                .ToList();
 
-                    int beklenen = await Filtre(_supabaseClient.From<SezonIstatistigi>()).Count(CountType.Exact);
-                    int okunan = 0;
-                    while (okunan < beklenen)
-                    {
-                        var sayfa = (await Filtre(_supabaseClient.From<SezonIstatistigi>().Select("kulup_tm_id, sezon, turnuva_id"))
-                            .Order("oyuncu_id", Ordering.Ascending).Order("sezon", Ordering.Ascending)
-                            .Order("turnuva_id", Ordering.Ascending)
-                            .Range(okunan, okunan + SayfaBoyutu - 1).Get()).Models;
-                        if (sayfa.Count == 0) break;
-                        okunan += sayfa.Count;
-                        satirlar.AddRange(sayfa.Select(r => (r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture), r.Sezon, r.TurnuvaId)));
-                    }
-                    if (okunan != beklenen)
-                        throw new InvalidOperationException($"{kulup} kulübünde {beklenen} satır var, {okunan} okundu (veri o sırada değişiyor olabilir)");
-                }
-
-                var sonuc = BingoSoruSecici.KulupLigleri(satirlar, bugunku);
-                var farkli = sonuc.Where(k => k.Value != bugunku[k.Key]).Select(k => $"{KesisimSoruSecici.Kulupler[k.Key]} ({bugunku[k.Key]} -> {k.Value})").ToList();
-                Console.WriteLine($"Bingo: {bugunku.Count} kulübün ligi {satirlar.Count} sezon satırından bulundu" +
-                                  (farkli.Count == 0 ? "." : $"; bugünkü liginden farklı olanlar: {string.Join(", ", farkli)}."));
-                return sonuc;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Uyarı: Bingo kulüplerinin sezon satırları okunamadı, kapsama kuralında kulübün bugünkü ligi kullanılacak: {ex.Message}");
-                return bugunku;
-            }
+            var sonuc = BingoSoruSecici.KulupLigleri(satirlar, bugunku);
+            var farkli = sonuc.Where(k => k.Value != bugunku[k.Key]).Select(k => $"{KesisimSoruSecici.Kulupler[k.Key]} ({bugunku[k.Key]} -> {k.Value})").ToList();
+            Console.WriteLine($"Bingo: {bugunku.Count} kulübün ligi {satirlar.Count} sezon satırından bulundu" +
+                              (farkli.Count == 0 ? "." : $"; bugünkü liginden farklı olanlar: {string.Join(", ", farkli)}."));
+            return sonuc;
         }
 
         private record BasariVerisi(string Anahtar, string Isim, HashSet<string> Oyuncular);
+
+        private static readonly SayfaliOkuyucu.Kolon<OyuncuBasarisi>[] BasariAnahtari =
+        {
+            new("oyuncu_id", b => b.OyuncuId), new("baslik", b => b.Baslik), new("kulup_tm_id", b => b.KulupTmId),
+        };
 
         // Başarı kategorileri (basari_kategorileri, Bingo ve Izgara'nın tek kaynağı) ve kazananları, tablodaki sırayla
         private async Task<List<BasariVerisi>> BasariKategorileriniOku()
@@ -476,19 +507,11 @@ namespace ScoutIQ.API.Jobs
             var sonuc = new List<BasariVerisi>();
             foreach (var kategori in kategoriler)
             {
-                var oyuncular = new HashSet<string>();
-                foreach (var baslik in kategori.TmBasliklari)
-                {
-                    // Bir başlıkta en fazla birkaç yüz oyuncu var; tek istek yeterli, sınıra yaklaşılırsa uyarılır
-                    var satirlar = (await _supabaseClient.From<OyuncuBasarisi>()
-                        .Select("oyuncu_id, baslik")
-                        .Filter("baslik", Operator.Equals, baslik)
-                        .Limit(SayfaBoyutu)
-                        .Get()).Models;
-                    if (satirlar.Count >= SayfaBoyutu)
-                        Console.WriteLine($"Uyarı: '{baslik}' başlığında {SayfaBoyutu} satırdan fazlası olabilir, bir kısmı okunmadı.");
-                    oyuncular.UnionWith(satirlar.Select(s => s.OyuncuId));
-                }
+                // oyuncu_basarilari'nın birincil anahtarı (oyuncu_id, baslik, kulup_tm_id), 015
+                var basliklar = kategori.TmBasliklari.Cast<object>().ToList();
+                var oyuncular = (await _okuyucu.Oku("oyuncu_id, baslik, kulup_tm_id", BasariAnahtari,
+                        s => s.Filter("baslik", Operator.In, basliklar)))
+                    .Select(s => s.OyuncuId).ToHashSet();
                 sonuc.Add(new BasariVerisi(kategori.Anahtar, kategori.Isim, oyuncular));
             }
             return sonuc;
@@ -506,20 +529,7 @@ namespace ScoutIQ.API.Jobs
 
             return new
             {
-                hucreler = kart.Hucreler.Select(h => new
-                {
-                    tip = h.Tip switch
-                    {
-                        BingoSoruSecici.KategoriTipi.Kulup => "kulup",
-                        BingoSoruSecici.KategoriTipi.Milli => "milli",
-                        BingoSoruSecici.KategoriTipi.Lig => "lig",
-                        _ => "basari"
-                    },
-                    anahtar = h.Anahtar,
-                    isim = h.Isim,
-                    id = h.KulupId,
-                    logo = h.LogoUrl
-                }).ToList(),
+                hucreler = kart.Hucreler.Select(BingoSoruSecici.HucreVerisi).ToList(),
                 oyuncular = kart.Deste.Select(id => new
                 {
                     id,
@@ -603,16 +613,11 @@ namespace ScoutIQ.API.Jobs
                 // Lig: sezon istatistiklerinden. Tablo boşsa satır gelmez, lig başlığı çıkmaz.
                 var ligler = await LigOyunculariniOku(IzgaraSoruSecici.MinLigMaci);
 
-                var uyruklar = (await HepsiniOku<Oyuncu>("id, uyruk", o => o.Id))
-                    .Where(o => !string.IsNullOrEmpty(o.Uyruk)).ToDictionary(o => o.Id, o => o.Uyruk!);
-                var kitalar = (await _supabaseClient.From<UlkeKitasi>().Select("ulke, kita").Get()).Models
-                    .ToDictionary(k => k.Ulke, k => k.Kita);
+                var kitaVeTransfer = await KitaVeTransferVerisiniOku();
                 var basarilar = (await BasariKategorileriniOku()).ToDictionary(b => b.Anahtar, b => (b.Isim, b.Oyuncular));
-                var transferler = (await HepsiniOku<TransferKaydi>("id, oyuncu_id, bedel", t => t.Id,
-                        s => s.Filter("bedel", Operator.GreaterThanOrEqual, IzgaraSoruSecici.TransferEsigi.ToString())))
-                    .Select(t => t.OyuncuId).ToHashSet();
 
-                var ek = IzgaraSoruSecici.EkBasliklariKur(ligler, uyruklar, kitalar, basarilar, transferler);
+                var ek = IzgaraSoruSecici.EkBasliklariKur(ligler, kitaVeTransfer.Uyruklar, kitaVeTransfer.Kitalar, basarilar,
+                    kitaVeTransfer.Transferler);
                 Console.WriteLine($"Izgara: yeni başlık türleri açık, {ek.Count} başlık: " +
                                   string.Join(", ", ek.GroupBy(e => e.Baslik.Tip).Select(g => $"{g.Count()} {g.Key}")) + ".");
                 return ek;
@@ -1080,29 +1085,24 @@ namespace ScoutIQ.API.Jobs
         private async Task<List<Kulup>> KulupleriOku() =>
             (await _supabaseClient.From<Kulup>().Select("id, isim, lig, transfermarkt_id, logo_url, kademe").Get()).Models;
 
-        // Tablonun filtreye uyan bütün satırlarını okur. Supabase tek istekte en fazla 1000 satır döndürdüğü için satırlar
-        // id sırasıyla, her istekte son okunan id'den sonrası istenerek parça parça okunur. Atlamalı (offset) sayfalama
+        // Birincil anahtarı tek kolon olan tablonun filtreye uyan bütün satırlarını okur (SayfaliOkuyucu: anahtar sırasıyla,
+        // son okunan anahtardan devam ederek; sonunda count ile karşılaştırır, tutmazsa hata). Atlamalı (offset) sayfalama
         // kullanılmaz: PostgREST son sayfada toplam satır sayısını tahminle hesaplayıp gerçekte var olan satırları
         // "yok" sayabiliyor (PGRST103), bu yüzden son sayfadaki kayıtlar kayboluyordu.
-        // anahtarKolon: birincil anahtarı id olmayan tablolarda (top10_sorulari) sıralanacak kolon; idSec bu kolonu döndürür.
-        private async Task<List<T>> HepsiniOku<T>(string kolonlar, Func<T, string> idSec,
-            Func<IPostgrestTable<T>, IPostgrestTable<T>>? filtre = null, string anahtarKolon = "id") where T : BaseModel, new()
+        // anahtarKolon: birincil anahtarı id olmayan tablolarda (top10_sorulari) birincil anahtar kolonu; idSec bu kolonu döndürür.
+        // Birincil anahtarı çok kolonlu tablolar (oyuncu_sezon_istatistikleri, oyuncu_basarilari) _okuyucu ile doğrudan okunur.
+        private Task<List<T>> HepsiniOku<T>(string kolonlar, Func<T, string> idSec,
+            Func<IPostgrestTable<T>, IPostgrestTable<T>>? filtre = null, string anahtarKolon = "id") where T : BaseModel, new() =>
+            _okuyucu.Oku(kolonlar, new[] { new SayfaliOkuyucu.Kolon<T>(anahtarKolon, idSec) }, filtre);
+
+        // oyuncu_sezon_istatistikleri'nin birincil anahtarı (049); okunan kolonlar bunları içermelidir
+        private static readonly SayfaliOkuyucu.Kolon<SezonIstatistigi>[] SezonAnahtari =
         {
-            var tumu = new List<T>();
-            string? sonId = null;
-
-            while (true)
-            {
-                IPostgrestTable<T> sorgu = _supabaseClient.From<T>().Select(kolonlar);
-                if (filtre != null) sorgu = filtre(sorgu);
-                if (sonId != null) sorgu = sorgu.Filter(anahtarKolon, Operator.GreaterThan, sonId);
-
-                var sayfa = (await sorgu.Order(anahtarKolon, Ordering.Ascending).Limit(SayfaBoyutu).Get()).Models;
-                tumu.AddRange(sayfa);
-                if (sayfa.Count < SayfaBoyutu) return tumu;
-                sonId = idSec(sayfa[^1]);
-            }
-        }
+            new("oyuncu_id", r => r.OyuncuId),
+            new("sezon", r => r.Sezon.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new("kulup_tm_id", r => r.KulupTmId.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            new("turnuva_id", r => r.TurnuvaId),
+        };
 
         private Task<List<MilliTakimKariyeri>> TumMilliTakimKariyeri() =>
             HepsiniOku<MilliTakimKariyeri>("id, oyuncu_id, milli_takim_tm_id, milli_takim_isim", m => m.Id);

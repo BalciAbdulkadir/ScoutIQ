@@ -14,9 +14,9 @@ public class BingoSoruSeciciTests
         public HashSet<string> EkBilinenler { get; } = new();
         private int _oyuncuNo;
 
-        public Kategori Kategori(KategoriTipi tip, string anahtar, bool basAlti = false, string? lig = null)
+        public Kategori Kategori(KategoriTipi tip, string anahtar, bool basAlti = false, string? lig = null, string? kita = null)
         {
-            var k = new Kategori(tip, anahtar, $"{tip} {anahtar}", BasAlti: basAlti, Lig: lig);
+            var k = new Kategori(tip, anahtar, $"{tip} {anahtar}", BasAlti: basAlti, Lig: lig, Kita: kita);
             Kategoriler[k] = (new HashSet<string>(), new HashSet<string>());
             return k;
         }
@@ -44,7 +44,8 @@ public class BingoSoruSeciciTests
 
         public List<Aday> Adaylar() => Kategoriler.Select(k => new Aday(k.Key, k.Value.Oyuncular, k.Value.Oynayanlar)).ToList();
 
-        public BingoKarti? Sec(int tohum) => new BingoSoruSecici(new Random(tohum)).Sec(Adaylar(), Kademeler, EkBilinenler);
+        public BingoKarti? Sec(int tohum, bool yeniKategoriler = false) =>
+            new BingoSoruSecici(new Random(tohum), yeniKategoriler).Sec(Adaylar(), Kademeler, EkBilinenler);
     }
 
     // Her tipten fazlasıyla kategori (9 büyük, 4 baş altı kulüp); her kategoride her kademeden oyuncu,
@@ -470,6 +471,230 @@ public class BingoSoruSeciciTests
         Assert.Equal("FR1", ligler["4"]);
         Assert.Equal("L1", ligler["5"]); // sezon satırı yok: bugünkü ligi
     }
+
+    // ---------------- Kıta ve 80 M€+ transfer kutuları (Bingo-2, 2 Aralık 2026 kararı) ----------------
+
+    [Fact]
+    public void YeniKategoriAdaylari_KitaUyrugaTransferBedeleGore()
+    {
+        var uyruklar = new Dictionary<string, string>
+        {
+            ["osimhen"] = "Nigeria", ["salah"] = "Egypt", ["messi"] = "Argentina", ["pulisic"] = "United States",
+            ["son"] = "Korea, South", ["modric"] = "Croatia", ["bilinmeyen"] = "Atlantis",
+        };
+        var kitalar = new Dictionary<string, string>
+        {
+            ["Nigeria"] = "Afrika", ["Egypt"] = "Afrika", ["Argentina"] = "Güney Amerika",
+            ["United States"] = "Kuzey ve Orta Amerika", ["Korea, South"] = "Asya ve Okyanusya", ["Croatia"] = "Avrupa",
+        };
+        var transferler = new HashSet<string> { "messi", "modric" };
+
+        var adaylar = YeniKategoriAdaylari(uyruklar, kitalar, transferler).ToDictionary(a => a.Kategori.Anahtar);
+
+        // Avrupa kıtası kategori olmaz; uyruğu eşlenmeyen oyuncu hiçbir kıtaya uymaz
+        Assert.Equal(new[] { "Afrika", "Güney Amerika", "Kuzey ve Orta Amerika", "Asya ve Okyanusya", TransferAnahtari },
+            adaylar.Keys);
+        Assert.Equal(new HashSet<string> { "osimhen", "salah" }, adaylar["Afrika"].Oyuncular);
+        Assert.Equal(adaylar["Afrika"].Oyuncular, adaylar["Afrika"].Oynayanlar);
+        Assert.Equal(new HashSet<string> { "messi" }, adaylar["Güney Amerika"].Oyuncular);
+        Assert.DoesNotContain(adaylar.Values, a => a.Oyuncular.Contains("bilinmeyen"));
+        Assert.Equal(KategoriTipi.Kita, adaylar["Afrika"].Kategori.Tip);
+        Assert.Equal("Afrika", adaylar["Afrika"].Kategori.Isim);
+
+        var transfer = adaylar[TransferAnahtari];
+        Assert.Equal(KategoriTipi.Transfer, transfer.Kategori.Tip);
+        Assert.Equal("80 M€+", transfer.Kategori.Isim);
+        Assert.Equal(transferler, transfer.Oyuncular);
+        Assert.Equal(80_000_000, TransferEsigi);
+    }
+
+    [Fact]
+    public void YeniKategoriAdaylari_OyuncusuOlmayanKategoriCikmaz()
+    {
+        var adaylar = YeniKategoriAdaylari(new Dictionary<string, string> { ["a"] = "Nigeria" },
+            new Dictionary<string, string> { ["Nigeria"] = "Afrika" }, new HashSet<string>());
+
+        Assert.Equal("Afrika", Assert.Single(adaylar).Kategori.Anahtar);
+    }
+
+    // Her gruptan fazlasıyla kategori: 6 milli takım (ikisi Afrika, ikisi Güney Amerika), 4 kıta, transfer kutuları.
+    // Kategorilerin oyuncuları ortak değil: genel kesişim kuralı devreye girmez, sadece kıta kuralı denenir.
+    private static TestVerisi YeniKategoriliVeri(int transferSayisi = 1)
+    {
+        var v = new TestVerisi();
+        var kategoriler = new List<Kategori>();
+        for (int i = 0; i < 9; i++) kategoriler.Add(v.Kategori(KategoriTipi.Kulup, $"k{i}"));
+        for (int i = 0; i < 2; i++) kategoriler.Add(v.Kategori(KategoriTipi.Kulup, $"basalti{i}", basAlti: true));
+        string?[] milliKitalari = { "Afrika", "Afrika", "Güney Amerika", "Güney Amerika", "Avrupa", null };
+        for (int i = 0; i < milliKitalari.Length; i++) kategoriler.Add(v.Kategori(KategoriTipi.Milli, $"m{i}", kita: milliKitalari[i]));
+        for (int i = 0; i < 3; i++) kategoriler.Add(v.Kategori(KategoriTipi.Lig, $"l{i}"));
+        for (int i = 0; i < 6; i++) kategoriler.Add(v.Kategori(KategoriTipi.Basari, $"b{i}"));
+        foreach (var kita in Kitalar) kategoriler.Add(v.Kategori(KategoriTipi.Kita, kita));
+        for (int i = 0; i < transferSayisi; i++) kategoriler.Add(v.Kategori(KategoriTipi.Transfer, $"transfer{i}"));
+
+        foreach (var k in kategoriler)
+        {
+            v.OyuncuEkle(4, Kademe.Unlu, true, k);
+            v.OyuncuEkle(2, Kademe.Bilinen, true, k);
+        }
+        return v;
+    }
+
+    public static IEnumerable<object[]> YeniTohumlar() => Enumerable.Range(0, 40).Select(t => new object[] { t });
+
+    [Theory]
+    [MemberData(nameof(YeniTohumlar))]
+    public void Sec_YeniKategorilerAcik_IkiMilliBirKita_BasarilardanEnFazlaBiriTransfer(int tohum)
+    {
+        var v = YeniKategoriliVeri(transferSayisi: 2);
+
+        var kart = v.Sec(tohum, yeniKategoriler: true);
+
+        Assert.NotNull(kart);
+        var h = kart!.Hucreler;
+        Assert.Equal(HucreSayisi, h.Count);
+        Assert.Equal(4, h.Count(x => x.Tip == KategoriTipi.Kulup));
+        Assert.Equal(2, h.Count(x => x.Tip == KategoriTipi.Milli));
+        Assert.Equal(1, h.Count(x => x.Tip == KategoriTipi.Kita));
+        Assert.Equal(2, h.Count(x => x.Tip == KategoriTipi.Lig));
+        Assert.Equal(3, h.Count(x => x.Tip is KategoriTipi.Basari or KategoriTipi.Transfer));
+        Assert.True(h.Count(x => x.Tip == KategoriTipi.Transfer) <= MaxTransfer, "Kartta birden fazla transfer kutusu var");
+        Assert.True(h.Count(x => x.BasAlti) <= MaxBasAltiKulup);
+
+        // Milli takım ve kendi kıtası aynı kartta olmaz
+        var kita = h.Single(x => x.Tip == KategoriTipi.Kita).Anahtar;
+        Assert.DoesNotContain(h, x => x.Tip == KategoriTipi.Milli && x.Kita == kita);
+
+        // Kart desteden doldurulabilir
+        Assert.Equal(DesteBoyutu, kart.Deste.Count);
+        Assert.True(TamEslesmeVar(kart), "Kart desteden doldurulamıyor");
+        Assert.True(TamEslesmeVar(kart, o => v.Kademeler[kart.Deste[o]] == Kademe.Unlu), "Kart ünlü oyuncularla doldurulamıyor");
+    }
+
+    [Fact]
+    public void Sec_YeniKategorilerAcik_TransferBazenCikar_KitalarDegisir()
+    {
+        var v = YeniKategoriliVeri();
+
+        var kartlar = Enumerable.Range(0, 60).Select(t => v.Sec(t, yeniKategoriler: true)!).ToList();
+
+        Assert.Contains(kartlar, k => k.Hucreler.Any(x => x.Tip == KategoriTipi.Transfer));
+        Assert.Contains(kartlar, k => k.Hucreler.All(x => x.Tip != KategoriTipi.Transfer));
+        Assert.True(kartlar.Select(k => k.Hucreler.Single(x => x.Tip == KategoriTipi.Kita).Anahtar).Distinct().Count() > 1,
+            "Hep aynı kıta seçiliyor");
+        // Başka kıtanın milli takımı kıtayla aynı kartta olabilir (kural sadece kendi kıtası için)
+        Assert.Contains(kartlar, k => k.Hucreler.Any(x => x.Tip == KategoriTipi.Milli && x.Kita != null
+            && x.Kita != k.Hucreler.Single(y => y.Tip == KategoriTipi.Kita).Anahtar));
+    }
+
+    [Fact]
+    public void Sec_YeniKategorilerKapali_BugunkuDagilim_UcMilli()
+    {
+        // Aynı adaylar (kıta ve transfer dahil) verilse de ayar kapalıyken kart bugünkü dağılımla kurulur
+        var v = YeniKategoriliVeri();
+
+        for (int tohum = 0; tohum < 30; tohum++)
+        {
+            var kart = v.Sec(tohum)!;
+            foreach (var (tip, adet) in KartDagilimi)
+                Assert.Equal(adet, kart.Hucreler.Count(h => h.Tip == tip));
+            Assert.DoesNotContain(kart.Hucreler, h => h.Tip is KategoriTipi.Kita or KategoriTipi.Transfer);
+            // Kıta ve transfer kutusu olmadığı için eşleşmelerde de yoklar
+            Assert.All(kart.Eslesmeler.SelectMany(e => e), i => Assert.InRange(i, 0, HucreSayisi - 1));
+        }
+    }
+
+    [Fact]
+    public void Sec_UnluOyuncusuOlanKitaYoksa_UcMilli()
+    {
+        var v = YeniKategoriliVeri();
+        // Kıtaların oyuncuları desteye giremez (hepsi diğer kademe): kıta kutusu kurulamaz, yerine milli takım gelir
+        foreach (var k in v.Kategoriler.Keys.Where(k => k.Tip == KategoriTipi.Kita).ToList())
+            v.Kategoriler[k] = (new HashSet<string>(), new HashSet<string>());
+        foreach (var k in v.Kategoriler.Keys.Where(k => k.Tip == KategoriTipi.Kita).ToList())
+            v.OyuncuEkle(10, Kademe.Diger, true, k);
+
+        for (int tohum = 0; tohum < 20; tohum++)
+        {
+            var kart = v.Sec(tohum, yeniKategoriler: true)!;
+            Assert.Equal(3, kart.Hucreler.Count(h => h.Tip == KategoriTipi.Milli));
+            Assert.DoesNotContain(kart.Hucreler, h => h.Tip == KategoriTipi.Kita);
+        }
+    }
+
+    [Fact]
+    public void Sec_KitaHerMilliTakimlaCakisiyorsa_UcMilli()
+    {
+        // Tek kıta var ve bütün milli takımlar o kıtadan: kıta seçilirse milli takım kalmaz, kart üç milliyle kurulur
+        var v = new TestVerisi();
+        var kategoriler = new List<Kategori>();
+        for (int i = 0; i < 6; i++) kategoriler.Add(v.Kategori(KategoriTipi.Kulup, $"k{i}"));
+        for (int i = 0; i < 4; i++) kategoriler.Add(v.Kategori(KategoriTipi.Milli, $"m{i}", kita: "Afrika"));
+        kategoriler.Add(v.Kategori(KategoriTipi.Kita, "Afrika"));
+        for (int i = 0; i < 3; i++) kategoriler.Add(v.Kategori(KategoriTipi.Lig, $"l{i}"));
+        for (int i = 0; i < 4; i++) kategoriler.Add(v.Kategori(KategoriTipi.Basari, $"b{i}"));
+        foreach (var k in kategoriler) v.OyuncuEkle(5, Kademe.Unlu, true, k);
+
+        for (int tohum = 0; tohum < 20; tohum++)
+        {
+            var kart = v.Sec(tohum, yeniKategoriler: true);
+            Assert.NotNull(kart);
+            Assert.Equal(3, kart!.Hucreler.Count(h => h.Tip == KategoriTipi.Milli));
+            Assert.DoesNotContain(kart.Hucreler, h => h.Tip == KategoriTipi.Kita);
+        }
+    }
+
+    [Fact]
+    public void Kapsayan_MilliTakimVeKendiKitasi()
+    {
+        var bos = new HashSet<string>();
+        var nijerya = new Kategori(KategoriTipi.Milli, "3444", "Nijerya", Kita: "Afrika");
+        var arjantin = new Kategori(KategoriTipi.Milli, "3437", "Arjantin", Kita: "Güney Amerika");
+        var afrika = new Kategori(KategoriTipi.Kita, "Afrika", "Afrika");
+        var kitasiz = new Kategori(KategoriTipi.Milli, "1", "Bilinmeyen");
+
+        Assert.True(Kapsayan(nijerya, afrika, bos, bos));
+        Assert.True(Kapsayan(afrika, nijerya, bos, bos));
+        Assert.False(Kapsayan(arjantin, afrika, bos, bos));
+        Assert.False(Kapsayan(kitasiz, afrika, bos, bos));
+        Assert.False(Kapsayan(nijerya, new Kategori(KategoriTipi.Milli, "3", "Gana", Kita: "Afrika"), bos, bos)); // iki milli takım
+        Assert.Equal(KategoriTipi.Milli, Grup(KategoriTipi.Kita));
+        Assert.Equal(KategoriTipi.Basari, Grup(KategoriTipi.Transfer));
+    }
+
+    [Fact]
+    public void HucreVerisi_TipIsimVeAciklama()
+    {
+        string Json(Kategori k) => System.Text.Json.JsonSerializer.Serialize(HucreVerisi(k));
+
+        var kita = Json(new Kategori(KategoriTipi.Kita, "Afrika", "Afrika"));
+        Assert.Contains("\"tip\":\"kita\"", kita);
+        Assert.Contains("\"isim\":\"Afrika\"", kita);
+        Assert.Contains("\"aciklama\":\"uyruklu\"", kita);
+        Assert.Contains("\"logo\":null", kita);
+
+        var transfer = Json(new Kategori(KategoriTipi.Transfer, TransferAnahtari, TransferIsmi));
+        Assert.Contains("\"tip\":\"transfer\"", transfer);
+        Assert.Contains("\"aciklama\":\"bedelle transfer oldu\"", transfer);
+
+        Assert.Equal("kulübünde oynadı", Aciklama(KategoriTipi.Kulup));
+        Assert.Equal("milli takımında oynadı", Aciklama(KategoriTipi.Milli));
+        Assert.Equal("liginde oynadı", Aciklama(KategoriTipi.Lig));
+        Assert.Equal("kazandı", Aciklama(KategoriTipi.Basari));
+        // Kapsama kuralının alanları uygulamaya gitmez
+        var milli = Json(new Kategori(KategoriTipi.Milli, "3444", "Nijerya", Kita: "Afrika"));
+        Assert.DoesNotContain("Afrika", milli);
+        Assert.Contains("\"tip\":\"milli\"", milli);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("false", false)]
+    [InlineData("true", true)]
+    [InlineData(" TRUE ", true)]
+    [InlineData("1", true)]
+    public void YeniKategorilerAcik_Ayar(string? ayar, bool beklenen) => Assert.Equal(beklenen, YeniKategorilerAcik(ayar));
 
     [Fact]
     public void Sec_KalabalikKategori_EkOyunculariToplamaz()
