@@ -11,7 +11,7 @@ namespace ScoutIQ.API.Oyunlar
     // Top10Ureticiler.Hepsi'ne eklenir (ayarı Top10Banka.Sablonlar'da).
     // Bankaya girenler (katalog 01_soru_havuzu.md): T1-T5, T8 ve B1 (Adım 1); S1-S9 ve P1-P4 (Adım 3,
     // Top10SezonUreticileri.cs); K1-K11, B2 ve B3 (Adım 5, Top10KaynakUreticileri.cs); F1-F4 (Adım 7b,
-    // Top10FormaUreticileri.cs). Eski T6 (iki kulüp arası) ve T7 (en çok kulüp değiştiren) kaldırıldı; kodları geçmişte
+    // Top10FormaUreticileri.cs); H1 (Adım 7c, Top10HocaUreticileri.cs). Eski T6 (iki kulüp arası) ve T7 (en çok kulüp değiştiren) kaldırıldı; kodları geçmişte
     // kullanıldığı için yeni şablona verilmez.
     public interface ITop10Uretici
     {
@@ -63,6 +63,7 @@ namespace ScoutIQ.API.Oyunlar
             new KaynakUretici("K9"), new KaynakUretici("K10"), new KaynakUretici("K11"),
             new KaynakUretici("B2"), new KaynakUretici("B3"),
             new FormaUretici("F1"), new FormaUretici("F2"), new FormaUretici("F3"), new FormaUretici("F4"),
+            new HocaDonemiUretici(),
         };
 
         // Son biten sezonun başlangıç yılı: sezon 1 Temmuz'da değişir. 3 Aralık 2026 -> 2025 (2025/26).
@@ -157,7 +158,8 @@ namespace ScoutIQ.API.Oyunlar
             }
         }
 
-        private static List<Kayit> Kayitlar(IEnumerable<Top10SoruSecici.Transfer> transferler, Top10SoruSecici.Veri veri) =>
+        // H1 de kullanır (Top10HocaUreticileri)
+        internal static List<Kayit> Kayitlar(IEnumerable<Top10SoruSecici.Transfer> transferler, Top10SoruSecici.Veri veri) =>
             transferler
                 .GroupBy(t => t.OyuncuId)
                 .Select(g => g.OrderByDescending(t => t.Bedel).ThenBy(t => t.Tarih).First())

@@ -525,7 +525,8 @@ namespace ScoutIQ.API.Jobs
                         s => s.Filter("durum", Operator.Equals, KaynakUretici.Tamam)))
                     .Select(k => new Top10SoruSecici.KaynakListesi(k.Kod, k.Anahtar, k.BaslikDegiskeni, k.KaynakUrl,
                         k.CekimTarihi, k.Durum, k.Satirlar.Select(s =>
-                            new Top10SoruSecici.KaynakSatiri(s.Sira, s.CevapId, s.KaynakIsim, s.Deger, s.Mac, s.Ipucu)).ToList()))
+                            new Top10SoruSecici.KaynakSatiri(s.Sira, s.CevapId, s.KaynakIsim, s.Deger, s.Mac, s.Ipucu,
+                                HocaDonemiUretici.Tarih(s.BasTarih), HocaDonemiUretici.Tarih(s.BitTarih))).ToList()))
                     .ToList();
                 Console.WriteLine($"Top 10: {listeler.Count} kaynaklı liste okundu (durumu tamam olanlar).");
                 return listeler;

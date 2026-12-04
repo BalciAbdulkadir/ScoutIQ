@@ -305,6 +305,14 @@ namespace ScoutIQ.API.Models
         // K7-K10: "2021–2024", "2024/25 · finalist"
         [JsonPropertyName("ipucu")]
         public string? Ipucu { get; set; }
+
+        // HOCA_DONEMLERI (H1): dönemin kesin başlangıç ve bitiş tarihi ("2016-05-27"); sayfada gün-ay-yıl yoksa ya da
+        // dönem sürüyorsa null
+        [JsonPropertyName("bas_tarih")]
+        public string? BasTarih { get; set; }
+
+        [JsonPropertyName("bit_tarih")]
+        public string? BitTarih { get; set; }
     }
 
     // Teknik direktörün ismi (026, 050). Sadece okunur: kaynaklı hoca listelerinin satır isimleri.
