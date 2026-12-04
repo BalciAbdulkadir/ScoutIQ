@@ -64,9 +64,12 @@ namespace ScoutIQ.API.Oyunlar
     //     - Kadrosu çekilmiş bir sezonda numara boşsa o sezon atlanır, dönem bölünmez. Kadrosu hiç çekilmemiş sezon (o
     //       kulüp-sezonda tabloda hiç satır yok) numaranın boş kaldığı sezon sayılmaz: listenin sezonlarındaysa liste red.
     //     - Bir sezonda numarayı iki oyuncu giydiyse (sezon ortası değişim) önceki sezonun sahibi önce sayılır.
-    //     - Şüpheli işareti: listenin sezonlarında (en eski satırın ilk sezonundan son biten sezona) kulüpte 5+ maçı olup
-    //       (oyuncu_sezon_istatistikleri, eleme turları hariç bütün kulvarlar) kadroda numarası görünmeyen oyuncu varsa liste
-    //       kendiliğinden onaylanmaz, aday kalır; durum_nedeni "sezon ortası numara eksik olabilir: {oyuncu}, {sezon}".
+    //     - Şüpheli işareti (5 Aralık 2026 kararı): listenin sezonlarından (en eski satırın ilk sezonundan son biten sezona)
+    //       numaranın boş kaldığı ya da el değiştirdiği sezonlarda kulüpte 5+ maçı olup (oyuncu_sezon_istatistikleri, eleme
+    //       turları hariç bütün kulvarlar) kadroda numarası görünmeyen oyuncu varsa liste kendiliğinden onaylanmaz, aday
+    //       kalır; durum_nedeni "sezon ortası numara eksik olabilir: {oyuncu}, {sezon}". El değiştirdiği sezon: numarayı
+    //       giyenler, numaranın giyildiği bir önceki sezondakilerden farklı (ya da önceki yok). Numara aynı oyuncudayken
+    //       sezon ortası ayrılan oyuncular listeyi aday bırakmaz.
     //       Sezon istatistikleri okunamadıysa F1 / F2 bu doldurmada üretilmez (yanlış onay bankada kalmasın).
     //   F3 / F4: "{Milli takım}'nda 10 / 7 numarayı giyen son 10 farklı oyuncu" (12 milli takım; Dünya Kupası, EURO ve
     //     Copa América kadroları, Wikipedia). Satır bir oyuncu, en son giydiği turnuvaya göre en yeni üstte; ipucu numarayı
@@ -135,9 +138,9 @@ namespace ScoutIQ.API.Oyunlar
                 if (eksik.Count > 0)
                     red = "forma verisi eksik sezonlar: " + string.Join(", ", eksik.Select(Top10SezonMetinleri.Sezon));
 
-                // Şüpheli: 5+ maçı olup kadroda numarası görünmeyen oyuncular
+                // Şüpheli: numaranın boş kaldığı ya da el değiştirdiği sezonlarda 5+ maçı olup kadroda numarası görünmeyenler
                 var supheli = new List<string>();
-                foreach (var s in pencereSezonlari.Where(s => sezonlar[s].Any()))
+                foreach (var s in pencereSezonlari.Where(s => sezonlar[s].Any() && BosYaDaElDegisti(sezonlar, s, numara, ilk)))
                 {
                     var numarali = sezonlar[s].Where(f => f.OyuncuId != null).Select(f => f.OyuncuId!).ToHashSet();
                     foreach (var m in maclar[(kulup, s)].Where(m => !numarali.Contains(m.OyuncuId))
@@ -162,6 +165,21 @@ namespace ScoutIQ.API.Oyunlar
                     Top10FormaMetinleri.DonemAltBasligi,
                     kayitlar, KaynakVeri, RedNedeni: red, AdayNedeni: adayNedeni);
             }
+        }
+
+        // Kadrosu çekilmiş s sezonunda numara boş mu, ya da giyenler numaranın giyildiği bir önceki sezondakilerden farklı mı
+        private static bool BosYaDaElDegisti(ILookup<int, Top10SoruSecici.FormaSatiri> sezonlar, int s, int numara, int ilk)
+        {
+            HashSet<string> Giyenler(int sezon) =>
+                sezonlar[sezon].Where(f => f.Numara == numara).Select(OyuncuAnahtari).ToHashSet();
+            var bu = Giyenler(s);
+            if (bu.Count == 0) return true;
+            for (int o = s - 1; o >= ilk; o--)
+            {
+                var onceki = Giyenler(o);
+                if (onceki.Count > 0) return !onceki.SetEquals(bu);
+            }
+            return true;
         }
 
         // Sezonlar eskiden yeniye, her sezonun numarayı giyenleriyle (kadrosu çekilmiş sezonlar; boşsa atlanır). Art arda

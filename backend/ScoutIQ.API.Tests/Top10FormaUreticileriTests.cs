@@ -284,6 +284,54 @@ public class Top10FormaUreticileriTests
         Assert.Equal($"sezon ortası numara eksik olabilir: {v.Oyuncular[kacak].Isim}, 2020/21", liste.DurumNedeni);
     }
 
+    // 2016-2018 A, 2019 boş, 2020-2021 A, 2022 B, 2023-2025 C; 2006-2015 birer oyuncu (10 dönem dolsun)
+    private static (Veri V, string A) SahipliKulup()
+    {
+        var v = new Veri();
+        v.Kadro();
+        for (int s = 2006; s <= 2015; s++) v.Forma(v.Oyuncu(), s);
+        var a = v.Oyuncu();
+        foreach (var s in new[] { 2016, 2017, 2018, 2020, 2021 }) v.Forma(a, s);
+        v.Forma(v.Oyuncu(), 2022);
+        var c = v.Oyuncu();
+        foreach (var s in new[] { 2023, 2024, 2025 }) v.Forma(c, s);
+        return (v, a);
+    }
+
+    [Fact]
+    public void F1_Supheli_NumaraAyniOyuncudayken_SezonOrtasiAyrilanSayilmaz()
+    {
+        var (v, _) = SahipliKulup();
+        // 2017 (A'da), 2021 (2019 boşluğundan sonra yine A) ve 2024 (C'de): el değişmedi
+        foreach (var s in new[] { 2017, 2021, 2024 }) v.Mac(v.Oyuncu(), s, 15);
+
+        Assert.Null(v.Tek("F1", Gs).AdayNedeni);
+    }
+
+    [Fact]
+    public void F1_Supheli_BosVeElDegistirenSezonlarSayilir()
+    {
+        foreach (var s in new[] { 2019, 2022, 2023 })  // 2019 boş, 2022 A -> B, 2023 B -> C
+        {
+            var (v, _) = SahipliKulup();
+            var kacak = v.Oyuncu();
+            v.Mac(kacak, s, 8);
+            Assert.Equal($"sezon ortası numara eksik olabilir: {v.Oyuncular[kacak].Isim}, {Top10SezonMetinleri.Sezon(s)}",
+                v.Tek("F1", Gs).AdayNedeni);
+        }
+    }
+
+    [Fact]
+    public void F1_Supheli_IkiGiyenliSezonElDegistirmistir()
+    {
+        var (v, a) = SahipliKulup();
+        v.Forma(v.Oyuncu(), 2017);  // 2017'de A'nın yanında ikinci bir 10 numara
+        var kacak = v.Oyuncu();
+        v.Mac(kacak, 2017, 9);
+
+        Assert.Contains("2017/18", v.Tek("F1", Gs).AdayNedeni);
+    }
+
     [Fact]
     public void F1_NumaraliOyuncu_SupheliSayilmaz()
     {
