@@ -51,7 +51,7 @@ olmayan kulüp-sezonu "veri eksik" sayar ve o kulübün listesini reddeder.
 |---|---|---|
 | Her ayın 1'i, kendiliğinden | `guncel_degerler.py` (Cloud Run işi `scoutiq-guncel-degerler`, kurulum: `CLOUD_RUN.md`) | Top 10 bankası "şu an en değerli" listelerini sadece `profil_cekim_tarihi` son 35 gün içindeyse üretir. Elle çalıştırmak gerekmez; en son çekim 35 günden eskiyse backend'in 20.00 çalışması uyarı e-postası gönderir. Yerelde elle de çalıştırılabilir: `python guncel_degerler.py`. |
 | Her yaz, Haziran sonu | `python sezon_istatistikleri.py --guncelle` | Biten sezonun son hâli: son iki sezonda satırı olan oyuncular yeniden çekilir. |
-| Ayda bir | `python kaynakli_listeler.py --kod K7,K8` | Hoca değişince son 10 hoca listeleri değişir. |
+| Ayda bir | `python kaynakli_listeler.py --kod K7,K8` | Hoca değişince son 10 hoca listeleri değişir. K7 ayrıca hoca dönemlerini (`HOCA_DONEMLERI`, H1) yeniler: biten dönem H1'e girer. |
 | Her yaz, sezon bitince | `python forma_numaralari.py --kulup` | Biten sezonun kadro numaraları; çekilmezse F1/F2 listeleri "veri eksik" diye reddedilir. |
 | Her büyük turnuvadan sonra | `python forma_numaralari.py --milli` | Yeni turnuva `TURNUVALAR`'a eklenir, sonra çekilir. |
 | Her yaz, finallerden sonra | `python kaynakli_listeler.py` | Biten sezonun gol krallıkları, kupa finalleri ve Kopa/Yashin listeleri. |

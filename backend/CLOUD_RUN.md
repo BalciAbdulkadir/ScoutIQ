@@ -250,6 +250,12 @@ Bankada seçilebilir liste hiç kalmazsa oyun yine üretilir: gece işi eski can
 
 F1/F2'de listenin sezonlarında kadrosu çekilmemiş kulüp-sezon varsa liste reddedilir ("forma verisi eksik sezonlar"). Her yaz sezon bitince `python forma_numaralari.py --kulup` yeni sezonu çeker; çekilmezse 1 Temmuz'dan sonraki doldurmada F1/F2 listeleri reddedilir.
 
+### Hoca dönemi listeleri (H1)
+
+H1 ("{Hoca} döneminde {Kulüp}'ün en pahalı 10 transferi") SQL istemez. Dönemler `python kaynakli_listeler.py --kod K7` çalışınca `top10_kaynak_listeleri`'ne `HOCA_DONEMLERI` koduyla (kulüp başına bir satır) yazılır; raporun "3b" bölümünde kulüp başına H1'e uygun dönem sayısı görünür. Sonra imaj yeniden yüklenir (9. adım) ve `--top10-banka-doldur`. H1 sıralama listesidir, oyuncu cevaplıdır: `Top10__YeniTurlerAcik` beklemez, onaylı listeleri hemen seçilebilir.
+
+Sadece başlangıcı ve bitişi sayfada gün-ay-yıl yazan, bitmiş, 2000'den sonra başlamış dönemlerden liste üretilir. Sayfası sadece yıl ya da ay yazan kulüpler (ör. Tottenham, Juventus, Milan, Inter, Roma, Lazio, Monaco, Beşiktaş, Leverkusen, Aston Villa, Barcelona, PSG, Galatasaray) H1'e girmez.
+
 ### Yenileme
 
 18.00 çalışması bankayı 30 günde bir kendisi yeniler (yeni transferler, ileride "şu an" listeleri). İçeriği değişmeyen listeye ve elle verilen karara dokunulmaz. İçeriği değişen ve son 365 günde yayınlanmamış listenin elle kararı silinir, durumu yeniden hesaplanır. Son 365 günde yayınlanmış listeye dokunulmaz.

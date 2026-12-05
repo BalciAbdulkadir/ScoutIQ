@@ -24,6 +24,9 @@ aranır; sadece tek ve birebir aynı isimli sonuç kabul edilir ve raporda ayrı
 sayılır ve liste hatalı olur.
 K7 ve K8 sayfalarındaki bütün kalıcı hocalar (1990'dan beri görevde olanlar) da teknik_direktorler'e eklenir: Adım 6'daki
 hoca araması sadece cevaplardan oluşursa ipucu olur.
+K7 sayfalarındaki bu kalıcı dönemler ayrıca HOCA_DONEMLERI koduyla (anahtar kulüp, satır başına bir dönem; başlangıç ve
+bitiş tarihi sayfada gün-ay-yıl yazıyorsa bas_tarih / bit_tarih) saklanır: gece işi bunlardan H1'i ("{Hoca} döneminde
+{Kulüp}'ün en pahalı 10 transferi", Adım 7c) üretir.
 
 Kullanım:
     python kaynakli_listeler.py               # bütün aileler
@@ -586,6 +589,33 @@ def tarihler(metin):
     return sonuc
 
 
+KESIN_TARIH = re.compile(r"\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+((?:18|19|20)\d{2})"
+                         r"|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+((?:18|19|20)\d{2})",
+                         re.I)
+
+
+def kesin_tarihler(metin):
+    """Metindeki gün, ay ve yılı yazan tarihler (H1 dönem sınırları): '27 May 2016 – 17 December 2018' -> [date, date].
+    tarihler()'den farkı: gün yazmayan tarih alınmaz, gün kırpılmaz (31 May 31 May'dır)."""
+    sonuc = []
+    for m in KESIN_TARIH.finditer(metin or ""):
+        gun, ay, yil = (m.group(1), m.group(2), m.group(3)) if m.group(1) else (m.group(5), m.group(4), m.group(6))
+        try:
+            sonuc.append(date(int(yil), AYLAR[ay.lower()[:3]], int(gun)))
+        except ValueError:
+            pass
+    return sonuc
+
+
+def donem_tarihleri(bas_metin, bit_metin, donem_metin):
+    """(başlangıç, bitiş) kesin tarihleri; gün-ay-yıl yazmayan uç None. Tek dönem sütununda iki tarih gerekir."""
+    if donem_metin is not None:
+        t = kesin_tarihler(donem_metin)
+        return (t[0], t[1]) if len(t) == 2 else (t[0] if t else None, None)
+    t1, t2 = kesin_tarihler(bas_metin), kesin_tarihler(bit_metin)
+    return (t1[0] if t1 else None), (t2[0] if t2 else None)
+
+
 def gorev_gunu(bas_metin, bit_metin, donem_metin):
     """Görev süresi (gün) ya da tarihler ay hassasiyetinde değilse None."""
     if donem_metin is not None:
@@ -664,8 +694,12 @@ def hoca_tablosu(kok, dugumler, ayar):
         # Sayfada işaretlenmemiş geçici hocalar: tarihleri tam yazılmış ve görevi kisa_donem_gun'den kısa sürmüş
         gun = gorev_gunu(hucre_metni(s, i_bas), hucre_metni(s, i_bit), hucre_metni(s, i_donem))
         kisa = gun is not None and gun < ayar.get("kisa_donem_gun", 0)
-        donemler.append({"isim": isim, "wiki": wiki, "bas": bas, "bit": bit,
-                         "gecici": kisa or gecici_mi(ayar, isim, kontrol, hucre, bas, bit)})
+        # H1 için kesin tarihler; sadece başlangıç yılı yazan listelerde bitiş tarihi yoktur
+        bas_tarih, bit_tarih = donem_tarihleri(hucre_metni(s, i_bas), hucre_metni(s, i_bit), hucre_metni(s, i_donem))
+        if ayar.get("sadece_baslangic") or bit is None:
+            bit_tarih = None
+        donemler.append({"isim": isim, "wiki": wiki, "bas": bas, "bit": bit, "bas_tarih": bas_tarih,
+                         "bit_tarih": bit_tarih, "gecici": kisa or gecici_mi(ayar, isim, kontrol, hucre, bas, bit)})
     return donemler
 
 
@@ -684,13 +718,14 @@ def hoca_listesi(kok, dugumler, ayar):
         wiki, isim = kisi_baglantisi(hucre, harita)
         # Şablon listelerinde geçici hoca ismin yanında üst simgeyle işaretlenir: "Coito<sup>c</sup>"
         ust_simge = any(u.metin().strip().lower() in ("c", "ct", "i", "int") for u in d.hepsi("sup"))
-        donemler.append({"isim": isim, "wiki": wiki, "bas": bas, "bit": bit,
+        donemler.append({"isim": isim, "wiki": wiki, "bas": bas, "bit": bit, "bas_tarih": None, "bit_tarih": None,
                          "gecici": ust_simge or gecici_mi(ayar, isim, [hucre.metin], hucre, bas, bit)})
     return donemler
 
 
 def hoca_ayristir(kok, dugumler, ayar):
-    """K7, K8: hoca dönemleri tablosu, eskiden yeniye ya da yeniden eskiye. (son 10 kalıcı dönem, bütün kalıcılar)"""
+    """K7, K8: hoca dönemleri tablosu, eskiden yeniye ya da yeniden eskiye. (son 10 kalıcı dönem, bütün kalıcılar)
+    Kalıcı dönemlerde bas_tarih / bit_tarih kesin tarihtir (gün-ay-yıl) ya da None (H1, HOCA_DONEMLERI)."""
     donemler = (hoca_listesi if ayar.get("liste_bicimi") else hoca_tablosu)(kok, dugumler, ayar)
     if not donemler:
         raise ListeHatasi("hoca dönemi okunamadı")
@@ -702,6 +737,7 @@ def hoca_ayristir(kok, dugumler, ayar):
         onceki = birlesik[-1] if birlesik else None
         if onceki and not d["gecici"] and not onceki["gecici"] and (d["wiki"] or d["isim"]) == (onceki["wiki"] or onceki["isim"]):
             onceki["bit"] = d["bit"]
+            onceki["bit_tarih"] = d["bit_tarih"]  # Birleşen dönem ilk satırın başlangıcından son satırın bitişine
         else:
             birlesik.append(d)
     kalicilar = [d for d in birlesik if not d["gecici"]]
@@ -709,8 +745,10 @@ def hoca_ayristir(kok, dugumler, ayar):
     for n, d in enumerate(kalicilar[:-1]):
         if d["bit"] is None:
             d["bit"] = kalicilar[n + 1]["bas"]
+            d["bit_tarih"] = None  # Tahmin edilen bitiş kesin tarih değildir
     if kalicilar and kalicilar[-1] is birlesik[-1] and (kalicilar[-1]["bit"] or 0) >= date.today().year:
         kalicilar[-1]["bit"] = None
+        kalicilar[-1]["bit_tarih"] = None  # Görevde: H1 sadece biten dönemler
     son10 = list(reversed(kalicilar))[:10]
     satirlar = [{"isim": d["isim"], "wiki": d["wiki"], "deger": None,
                  "ipucu": f"{d['bas']}–{d['bit'] if d['bit'] is not None else ''}"} for d in son10]
@@ -1130,6 +1168,34 @@ def kayda_yaz(liste, hata):
     }, on_conflict="kod,anahtar").execute()
 
 
+HOCA_DONEMLERI = "HOCA_DONEMLERI"  # K7 sayfalarındaki bütün kalıcı dönemler, kesin tarihleriyle (H1)
+H1_ILK_YIL = 2000                 # Transfer verisi 2000'den başlar: daha önce başlayan dönem H1'e girmez
+
+
+def hoca_donemleri(liste):
+    """K7 listesinin kalıcı hoca dönemleri (havuz) HOCA_DONEMLERI satırları olarak. Gece işi H1'i ("{Hoca} döneminde
+    {Kulüp}'ün en pahalı 10 transferi") sadece başlangıcı ve bitişi kesin tarihli, 2000'den sonra başlamış, bitmiş
+    dönemlerden üretir; tarihi kesin olmayan dönem de saklanır (tarih alanları boş)."""
+    return [{"sira": n, "cevap_tipi": "teknik_direktor", "cevap_id": d.get("cevap_id"), "kaynak_isim": d["isim"],
+             "deger": None, "ipucu": f"{d['bas']}–{d['bit'] if d['bit'] is not None else ''}",
+             "bas_tarih": d["bas_tarih"].isoformat() if d.get("bas_tarih") else None,
+             "bit_tarih": d["bit_tarih"].isoformat() if d.get("bit_tarih") else None}
+            for n, d in enumerate(liste["havuz"], start=1)]
+
+
+def h1_uygun(satir):
+    return bool(satir["cevap_id"] and satir["bas_tarih"] and satir["bit_tarih"]
+                and int(satir["bas_tarih"][:4]) >= H1_ILK_YIL)
+
+
+def hoca_donemlerini_yaz(liste, satirlar):
+    supabase.table("top10_kaynak_listeleri").upsert({
+        "kod": HOCA_DONEMLERI, "anahtar": liste["anahtar"], "baslik_degiskeni": liste["baslik"],
+        "kaynak_url": liste["url"], "cekim_tarihi": datetime.now(timezone.utc).isoformat(), "satirlar": satirlar,
+        "durum": "tamam", "hata": None,
+    }, on_conflict="kod,anahtar").execute()
+
+
 def liste_yaz(liste):
     yaz(f"{liste['kod']} {liste['baslik']} ({liste['url']})")
     for s in liste["satirlar"]:
@@ -1183,6 +1249,17 @@ if __name__ == "__main__":
         if not dene:
             kayda_yaz(liste, hata)
 
+    # K7 sayfalarının bütün kalıcı dönemleri (H1). K7 listesi hatalı olsa da sayfa okunduysa yazılır: son 10 kontrolü
+    # (eşleşmeyen hoca, satır sayısı) dönemleri etkilemez.
+    donem_ozeti = []
+    for liste in listeler:
+        if liste["kod"] != "K7" or not liste["havuz"]:
+            continue
+        satirlar = hoca_donemleri(liste)
+        donem_ozeti.append((liste["baslik"], len(satirlar), sum(1 for s in satirlar if h1_uygun(s))))
+        if not dene:
+            hoca_donemlerini_yaz(liste, satirlar)
+
     # Rapor
     yaz(f"Kaynaklı listeler raporu · {date.today():%d.%m.%Y} · son biten sezon {sezon_adi(son_sezon)}"
         + (" · DENEME (veritabanına yazılmadı)" if dene else ""))
@@ -1207,6 +1284,13 @@ if __name__ == "__main__":
             f"yanlışsa bildirin):")
         for e in isimle_eslesen:
             yaz(f"    {e}")
+    if donem_ozeti:
+        yaz()
+        yaz(f"3b. Hoca dönemleri ({HOCA_DONEMLERI}, H1): kulüp, kalıcı dönem, H1'e uygun (kesin tarihli, "
+            f"{H1_ILK_YIL}'den sonra başlamış, bitmiş, hocası eşleşmiş)")
+        for baslik, toplam, uygun in donem_ozeti:
+            yaz(f"  {baslik:<20} {toplam:>3}   {uygun:>3}")
+        yaz(f"  Toplam H1'e uygun dönem: {sum(u for _, _, u in donem_ozeti)}")
     yaz()
     yaz("4. Örnek listeler")
     for kod, anahtar in ORNEK_LISTELER:
