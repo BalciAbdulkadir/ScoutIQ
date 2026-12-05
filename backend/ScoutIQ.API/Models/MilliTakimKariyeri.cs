@@ -1,3 +1,4 @@
+using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -5,8 +6,10 @@ namespace ScoutIQ.API.Models
 {
     // Oyuncunun forma giydiği bir A milli takım (alt yaş takımları veride yok)
     [Table("milli_takim_kariyeri")]
-    public class MilliTakimKariyeri : BaseModel
+    public class MilliTakimKariyeri : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => OyuncuId;
+
         [Column("id")]
         public string Id { get; set; } = string.Empty;
 

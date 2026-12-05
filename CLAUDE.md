@@ -14,6 +14,7 @@ Kaynak: *ScoutIQ Günlük Futbol Zekası MVP Raporu v2.0*. Bu belgede olmayan bi
 ## C. Kapsam ve Fazlar
 6. Uygulama, futbol11.com benzeri ızgara (grid) yapısında birden fazla oyunu barındıran merkezi bir **Oyun Hub'ı**dır.
 7. İlk faz oyun modları. Her oyunun (Bingo ve Top 10 hariç) Kolay, Orta ve Zor modu ayrı günlük oyundur; kullanıcı her oyunda günde bunlardan yalnızca birini seçip oynar. Oyuncu önce zorluğu, ardından süreyi seçer (süre yok, 40, 60 ya da 90 saniye; 23 Kasım 2026'da 30 saniye 40 oldu); süre bütün oyun içindir, sunucuda tutulur ve dolunca oyun o anki skorla biter. Oyundan çıkınca oyun bitmez: süre arkada işler, süre bitmediyse (ya da oyun süresizse) oyuncu kaldığı yerden devam eder. Zorluk, soruların oyuncu kademesinden gelir (kademeler: `unlu`, `bilinen`, `diger`; `data_miner/kademeler.py`):
+   - **Yasaklı içerik (5 Aralık 2026 kararı):** İsrail milli takımı, kulüpleri ve ligi hiçbir oyunda başlık, kategori ya da soru olmaz; İsrail uyruklu oyuncular normal cevap olarak kalır. `yasakli_oyuncular` tablosundaki oyuncular hiçbir oyunda başlık, cevap, satır, deste ya da öneri olarak çıkmaz; Top 10'da böyle bir satır içeren liste bütünüyle reddedilir. Geçmiş oyunlar ve skorlar değişmez.
    - **Kolay:** sorular sadece ünlü oyunculardan. **Orta:** %50 ünlü, %50 bilinen. **Zor:** %40 ünlü, %30 bilinen, %30 diğer.
    - Kesişim sorusu en bilinen cevabının kademesinden sayılır. Izgara hücresi cevap sayısına göre sayılır: en az 3 ünlü cevabı olan hücre ünlü, en az 3 ünlü ya da bilinen cevabı olan hücre bilinen, diğerleri diğer hücredir (2 Aralık 2026 kararı).
    - Tam bölünmeyen yüzdeler kolaya yuvarlanır: 5 soruda orta 3+2, zor 2+2+1; 9 hücrede orta 5+4, zor 4+3+2; 10 oyuncuda orta 5+5, zor 4+3+3.
@@ -33,7 +34,7 @@ Kaynak: *ScoutIQ Günlük Futbol Zekası MVP Raporu v2.0*. Bu belgede olmayan bi
 ## D. Teknik Mimari
 10. **Frontend (Mobil) – `mobile/`:** Flutter + Riverpod. Siyah/yeşil karanlık tema ve grid liste yapısı.
 11. **Backend (Soru Üretim İşi) – `backend/`:** C# (.NET), Google Cloud Run Jobs üzerinde çalışıp kapanan soru üretim işi. Zamanlama Cloud Scheduler'dadır (Coravel kullanılmaz). Supabase secret anahtarı Secret Manager'dadır. Kurulum: `backend/CLOUD_RUN.md`.
-12. **Veri Kaynağı – `data_miner/`:** Python script'i + Dockerize edilmiş Transfermarkt API. 2025/2026 sezonu baz alınarak güncellenmiş oyuncu ve kariyer verileri.
+12. **Veri Kaynağı – `data_miner/`:** Python script'i + Dockerize edilmiş Transfermarkt API. 2025/2026 sezonu baz alınarak güncellenmiş oyuncu ve kariyer verileri. İsrail kulüpleri ve İsrail ligi veriye eklenmez (5 Aralık 2026 kararı).
    - Güncel piyasa değerleri (`guncel_degerler.py`) her ayın 1'inde Cloud Run'da zamanlanmış işle (`scoutiq-guncel-degerler`, `data_miner/CLOUD_RUN.md`) çekilir; en son çekim 35 günü geçerse 20.00 çalışması uyarı e-postası verir (3 Aralık 2026 kararı).
    - `transfermarkt_id` `wd:` ile başlıyorsa oyuncu Transfermarkt'ta yoktur, TM scriptleri onu atlar (3 Aralık 2026 kararı; sadece Wikidata'da ve Transfermarkt'ta bulunamayan oyuncular için, `kimliksiz_oyuncu_ekle.py`).
 13. **Veritabanı:** Supabase. Şema ve fonksiyonlar `supabase/migrations/` altında numaralı SQL dosyaları olarak repoda tutulur (bkz. G).
@@ -51,6 +52,8 @@ Kaynak: *ScoutIQ Günlük Futbol Zekası MVP Raporu v2.0*. Bu belgede olmayan bi
 | `profiller` | Kullanıcının liderlik tablosundaki takma adı; `gizli` bayrağı (hile, uygunsuz ad) kullanıcıyı tablodan gizler. |
 | `yasakli_kelimeler` | Takma adlarda kullanılamayan kelimeler. |
 | `cevap_bildirimleri` | Eksik oyuncu / hatalı liste bildirimleri (056). Uygulamaya kapalı: sadece `cevap_bildir` fonksiyonu yazar, backend secret anahtarla okur ve karar (`kabul` / `red`) yazar. |
+| `yasakli_oyuncular` | Hiçbir oyunda çıkmayan oyuncular (058): `oyuncu_id`, `sebep`. Uygulamaya kapalı; SQL fonksiyonları ve backend okur. |
+| `yasakli_ulkeler` | Milli takımı, kulüpleri ve ligi oyunlarda başlık / kategori / soru olmayan ülkeler (058; İsrail). Uyruklu oyuncular cevap olarak kalır. Uygulamaya kapalı. |
 
 ## F. Google Play Yayını (19 Kasım 2026 kararları)
 14. **Platform:** Sadece Android. Paket adı `com.footylore.app` (ilk yüklemeden sonra değiştirilemez). Release imzası `mobile/android/key.properties` ve `.jks` dosyasından okunur; ikisi de repoya girmez.

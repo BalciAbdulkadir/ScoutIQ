@@ -732,4 +732,68 @@ public class IzgaraSoruSeciciTests
     }
 
     private static System.Text.Json.JsonValueKind JsonValueKind(System.Text.Json.JsonElement e) => e.ValueKind;
+
+    // ---------------- Yasaklı içerik (058) ----------------
+
+    private const string Israil = "3554";
+
+    [Fact]
+    public void Sec_ZordaYasakliUlkeninMilliTakimi_BaslikOlmaz_OyunculariCevapKalir()
+    {
+        var veri = ZenginVeri();
+        // İsrail (zor seviyenin milli takımlarından) her listedeki kulüpte 4 ünlü oyuncuyla temsil ediliyor
+        foreach (var kulup in veri.Kulupler.Where(k => k.TransfermarktId is not ("130" or Villarreal)).ToList())
+            veri.OyuncuEkle(kulup, 4, Kademe.Unlu, milliTmId: Israil, milliIsim: "Israel");
+        var yasakli = new YasakliIcerik(Array.Empty<string>(), new[] { "Israel" });
+
+        bool suzgecsizCikti = false;
+        for (int tohum = 0; tohum < 40; tohum++)
+        {
+            var izgara = new IzgaraSoruSecici(new Random(tohum), yasakli).Sec(Zorluk.Zor, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, veri.Kademeler);
+            Assert.NotNull(izgara);
+            Assert.DoesNotContain(izgara!.Satirlar.Concat(izgara.Sutunlar), b => b.TmId == Israil);
+            suzgecsizCikti |= veri.Sec(tohum, Zorluk.Zor)!.Satirlar.Concat(veri.Sec(tohum, Zorluk.Zor)!.Sutunlar).Any(b => b.TmId == Israil);
+        }
+        Assert.True(suzgecsizCikti, "Kontrol: süzgeç olmadan İsrail başlığı hiç çıkmadı, test bir şey göstermiyor");
+
+        // İsrail uyruklu oyuncular kulüp hücrelerinin cevabı olmaya devam eder (oyuncular süzülmez)
+        var israilliler = veri.MilliKariyer.Where(m => m.MilliTakimTmId == Israil).Select(m => m.OyuncuId).ToHashSet();
+        Assert.Equal(veri.Kariyer.Count, yasakli.Suz(veri.Kariyer).Count);
+        Assert.NotEmpty(israilliler);
+    }
+
+    [Fact]
+    public void Sec_HucreninCevaplariYasakliOyuncularsa_HucreKurulmaz()
+    {
+        var v = new TestVerisi();
+        var kulupler = new[]
+        {
+            v.Kulup("141", "Galatasaray"), v.Kulup("36", "Fenerbahce"), v.Kulup("281", "Manchester City"),
+            v.Kulup("418", "Real Madrid"), v.Kulup("131", "FC Barcelona"), v.Kulup("506", "Juventus FC"),
+        };
+        for (int i = 0; i < kulupler.Length; i++)
+            for (int j = i + 1; j < kulupler.Length; j++)
+                v.OyuncuEkle(kulupler[i], MinCevap, Kademe.Unlu, kulupler[j]);
+        // Galatasaray x Fenerbahçe hücresinin bütün cevapları yasaklı
+        var gs = v.Oyunculari(new Baslik(BaslikTipi.Kulup, kulupler[0].Id, "141", "Galatasaray"));
+        var fb = v.Oyunculari(new Baslik(BaslikTipi.Kulup, kulupler[1].Id, "36", "Fenerbahce"));
+        var yasakli = new YasakliIcerik(gs.Intersect(fb), Array.Empty<string>());
+        // Gece işi gibi: kariyer ve kademeler süzülür
+        var kariyer = yasakli.Suz(v.Kariyer);
+        var kademeler = v.Kademeler.Where(k => !yasakli.OyuncuYasakli(k.Key)).ToDictionary(k => k.Key, k => k.Value);
+
+        static bool KarsiEksende(Izgara i) =>
+            (i.Satirlar.Any(b => b.TmId == "141") && i.Sutunlar.Any(b => b.TmId == "36")) ||
+            (i.Satirlar.Any(b => b.TmId == "36") && i.Sutunlar.Any(b => b.TmId == "141"));
+
+        bool suzgecsizCikti = false;
+        for (int tohum = 0; tohum < 40; tohum++)
+        {
+            var izgara = new IzgaraSoruSecici(new Random(tohum), yasakli).Sec(Zorluk.Kolay, v.Kulupler, kariyer, v.MilliKariyer, kademeler);
+            Assert.NotNull(izgara);
+            Assert.False(KarsiEksende(izgara!), $"Tohum {tohum}: cevapları yasaklı hücre kuruldu");
+            suzgecsizCikti |= KarsiEksende(v.Sec(tohum, Zorluk.Kolay)!);
+        }
+        Assert.True(suzgecsizCikti, "Kontrol: süzgeç olmadan Galatasaray x Fenerbahçe hücresi hiç kurulmadı");
+    }
 }

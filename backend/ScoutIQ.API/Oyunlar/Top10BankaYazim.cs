@@ -15,6 +15,9 @@ namespace ScoutIQ.API.Oyunlar
     //     içeriği aynı kalan "şu an" listesi süresi dolup bankadan düşmesin.
     //   - Degismedi / Korunan ve üreticisi olmayan satırlar (elle listeler): sadece geçmişte (top10_sorulari) daha yeni
     //     bir yayın varsa son_yayin_tarihi işaretlenir.
+    //   - Yasaklı içerik (058): son hâliyle yasaklı oyuncu satırı olan ya da konusu yasaklı ülke olan her satır (elle
+    //     onaylı, korunan ya da üreticisi olmayan da) red / YasakliIcerik.Neden yazılır; elle onay bunu ezmez.
+    //     Yasak kalkınca (ör. oyuncu yasakli_oyuncular'dan çıkarıldı) üreticisi olan satırın durumu yeniden hesaplanır.
     public static class Top10BankaYazim
     {
         // Gece işinin bankadan seçtiği listenin top10_cevaplari satırları (055). Cevabın kimliği cevap tipine göre kendi
@@ -96,7 +99,8 @@ namespace ScoutIQ.API.Oyunlar
         // YayinIsaretlenen: sadece yayın tarihi işaretlenen satır sayısı.
         public static (List<Top10BankaKaydi> Yazilacak, int YayinIsaretlenen) Yazilacaklar(
             IEnumerable<Top10Banka.Karar> kararlar, IEnumerable<Top10BankaKaydi> mevcut,
-            IReadOnlyDictionary<(string, string), DateTime> yayinlar, DateTime uretim, Func<string> yeniId)
+            IReadOnlyDictionary<(string, string), DateTime> yayinlar, DateTime uretim, Func<string> yeniId,
+            YasakliIcerik? yasakli = null)
         {
             var mevcutListe = mevcut.ToList();
             var mevcutSozluk = mevcutListe.ToDictionary(m => m.Id);
@@ -157,7 +161,40 @@ namespace ScoutIQ.API.Oyunlar
                 yazilacak.Add(m);
                 isaretlenen++;
             }
+
+            if (yasakli != null) YasakliIsaretle(yazilacak, mevcutListe, kararlar, yasakli);
             return (yazilacak, isaretlenen);
+        }
+
+        // Yazılacak satırların ve bankadaki öteki satırların son hâline yasaklı içerik kuralını uygular (yukarıdaki not)
+        private static void YasakliIsaretle(List<Top10BankaKaydi> yazilacak, List<Top10BankaKaydi> mevcut,
+            IEnumerable<Top10Banka.Karar> kararlar, YasakliIcerik yasakli)
+        {
+            var yazilanlar = yazilacak.ToDictionary(y => y.Id);
+            var yeniListeler = kararlar.Where(k => k.Mevcut != null).ToDictionary(k => k.Mevcut!.Id, k => k.Liste);
+            foreach (var kayit in yazilacak.Concat(mevcut.Where(m => !yazilanlar.ContainsKey(m.Id))).ToList())
+            {
+                bool yasak = yasakli.ListeYasakli(kayit.Sablon, kayit.Anahtar, kayit.CevapTipi, kayit.Satirlar);
+                if (yasak && (kayit.Durum != Top10Banka.Red || kayit.DurumNedeni != YasakliIcerik.Neden))
+                {
+                    kayit.Durum = Top10Banka.Red;
+                    kayit.DurumNedeni = YasakliIcerik.Neden;
+                }
+                else if (!yasak && kayit.DurumNedeni == YasakliIcerik.Neden && yeniListeler.TryGetValue(kayit.Id, out var liste)
+                         && liste.IcerikOzeti == kayit.IcerikOzeti)
+                {
+                    // Yasak kalktı: durum üreticinin kontrolünden, elle karar silinir (058 elle_karar işaretlemişti)
+                    kayit.Durum = liste.Durum;
+                    kayit.DurumNedeni = liste.DurumNedeni;
+                    kayit.ElleKarar = false;
+                }
+                else continue;
+                if (!yazilanlar.ContainsKey(kayit.Id))
+                {
+                    yazilanlar[kayit.Id] = kayit;
+                    yazilacak.Add(kayit);
+                }
+            }
         }
     }
 }

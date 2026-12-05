@@ -9,8 +9,10 @@ namespace ScoutIQ.API.Models
 {
     // Oyuncunun bir transferi (004_transferler.sql). Top 10'un transfer soruları için sadece bedelli transferler okunur.
     [Table("transferler")]
-    public class TransferKaydi : BaseModel
+    public class TransferKaydi : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => OyuncuId;
+
         [PrimaryKey("id", false)]
         public string Id { get; set; } = string.Empty;
 
@@ -41,8 +43,10 @@ namespace ScoutIQ.API.Models
 
     // Bir yılın Ballon d'Or sıralamasındaki bir aday (028_ballon_dor.sql)
     [Table("ballon_dor_siralamalari")]
-    public class BallonDorSiralamasi : BaseModel
+    public class BallonDorSiralamasi : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => OyuncuId;
+
         [PrimaryKey("id", false)]
         public long Id { get; set; }
 
@@ -218,8 +222,10 @@ namespace ScoutIQ.API.Models
     // Oyuncunun bir sezonda bir kulüpte bir turnuvadaki istatistiği (049_sezon_istatistikleri.sql). Uygulamaya kapalıdır.
     // Sadece okunur (Top 10 bankasının sezon şablonları). Birincil anahtar oyuncu × sezon × kulüp × turnuva.
     [Table("oyuncu_sezon_istatistikleri")]
-    public class SezonIstatistigi : BaseModel
+    public class SezonIstatistigi : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => OyuncuId;
+
         [PrimaryKey("oyuncu_id", false)]
         public string OyuncuId { get; set; } = string.Empty;
 
@@ -355,8 +361,10 @@ namespace ScoutIQ.API.Models
     // Oyuncunun güncel kulübü, güncel piyasa değeri ve doğum tarihi (015, 032, 049). Top 10'un "şu an" listeleri için
     // sadece okunur; Oyuncu modelinden ayrı tutulur ki bir Oyuncu yazımı bu kolonları boşaltmasın.
     [Table("oyuncular")]
-    public class OyuncuGuncelDeger : BaseModel
+    public class OyuncuGuncelDeger : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => Id;
+
         [PrimaryKey("id", false)]
         public string Id { get; set; } = string.Empty;
 

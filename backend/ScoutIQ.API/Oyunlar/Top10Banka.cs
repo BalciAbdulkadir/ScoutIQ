@@ -19,6 +19,10 @@ namespace ScoutIQ.API.Oyunlar
     //   3. Tanınırlık (oyuncu cevaplı sıralama listeleri): Top10Taninirlik ile aynı kontrol. Geçmeyen liste red;
     //      OnayliUnlu (8) ve üstü ünlü onayli, altı aday. Şablon ayarı sınırı değiştirebilir (K4-K6, K11, B2, B3: 5 ünlü,
     //      hep aday). İlk 10'da cevabı veritabanıyla eşleşmemiş (CevapId boş) satır varsa liste red.
+    //   4. Son 10 türü: en az 6 farklı cevap (kulüp cevabında 5).
+    //   Yasaklı içerik (058, YasakliIcerik) her şeyden önce bakılır: ilk 10'da yasaklı oyuncu (cevabı eşleşmemiş satırda
+    //   isimle) ya da konusu yasaklı ülke olan liste red, nedeni YasakliIcerik.Neden. Elle onay bunu ezmez
+    //   (Top10BankaYazim.Yazilacaklar, DailyQuestionJob.Top10Onay).
     //   4. Son 10 türü: en az 6 farklı cevap (kulüp cevabında 5). Şablon ayarında Son10Taninirlik açıksa (F1-F4) ayrıca
     //      tanınırlık standart kural (10 satır üzerinden sayılır): geçmeyen liste red, OnayliUnlu ve üstü ünlü onayli,
     //      altı aday. Açık değilse son 10 listesi hep aday.
@@ -157,7 +161,7 @@ namespace ScoutIQ.API.Oyunlar
 
         // Listeyi ortak kontrolden geçirir
         public static Liste Kontrol(ListeAdayi aday, IReadOnlyDictionary<string, Kademe> kademeler,
-            IReadOnlyDictionary<string, int> bilinirlikSirasi)
+            IReadOnlyDictionary<string, int> bilinirlikSirasi, YasakliIcerik? yasakli = null)
         {
             var ayar = Ayar(aday.Sablon);
             var listeTuru = aday.ListeTuru ?? ayar.ListeTuru;
@@ -183,6 +187,10 @@ namespace ScoutIQ.API.Oyunlar
 
             if (oyuncu)
                 unlu = ilk10.Count(k => k.CevapId != null && kademeler.TryGetValue(k.CevapId, out var kd) && kd == Kademe.Unlu);
+
+            // Yasaklı içerik: diğer red nedenlerinden önce (nedeni ayrı sayılır)
+            if (yasakli != null && yasakli.ListeYasakli(aday.Sablon, aday.Anahtar, cevapTipi, satirlar))
+                return Sonuc(Red, YasakliIcerik.Neden);
 
             if (aday.RedNedeni != null) return Sonuc(Red, aday.RedNedeni);
 

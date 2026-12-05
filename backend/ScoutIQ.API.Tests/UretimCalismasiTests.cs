@@ -1,4 +1,5 @@
 using ScoutIQ.API.Jobs;
+using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Exceptions;
 using static ScoutIQ.API.Jobs.UretimCalismasi;
 
@@ -17,10 +18,21 @@ public class UretimCalismasiTests
         public List<DateTime> KontrolEdilenTarihler { get; } = new();
         public Exception? UretHatasi { get; set; }
         public Exception? KontrolHatasi { get; set; }
+        public Exception? YasakliHatasi { get; set; }
+
+        public int YasakliOkuma { get; private set; }
+        public bool UretimdenOnceYasakliOkundu { get; private set; }
+
+        public Task<YasakliIcerik> YasakliIcerigiOku()
+        {
+            YasakliOkuma++;
+            return YasakliHatasi == null ? Task.FromResult(YasakliIcerik.Bos) : Task.FromException<YasakliIcerik>(YasakliHatasi);
+        }
 
         public Task Uret(DateTime hedefTarih)
         {
             UretilenTarihler.Add(hedefTarih);
+            UretimdenOnceYasakliOkundu = YasakliOkuma > 0;
             return UretHatasi == null ? Task.CompletedTask : Task.FromException(UretHatasi);
         }
 
@@ -180,6 +192,38 @@ public class UretimCalismasiTests
 
         Assert.Equal(BasarisizCikis, kod);
         Assert.Equal(new[] { "izgara_zor", "top10" }, EksikOyunlar(uretici.Mevcut));
+    }
+
+    [Theory]
+    [InlineData(15)] // 18.00 çalışması
+    [InlineData(17)] // 20.00 çalışması: oyunlar zaten tam olsa da
+    public async Task Calistir_YasakliIcerikOkunamazsa_HicbirSeyYapmadanBasarisiz(int utcSaat)
+    {
+        var uretici = new SahteUretici { YasakliHatasi = new InvalidOperationException("058 çalıştırılmamış") };
+
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, utcSaat), uretici));
+        Assert.Empty(uretici.UretilenTarihler);
+        Assert.Empty(uretici.Sira); // banka tazeleme ve 20.00 kontrolleri de yapılmaz
+        Assert.Empty(uretici.KontrolEdilenTarihler);
+    }
+
+    [Fact]
+    public async Task Calistir_YasakliIcerikHerSeydenOnceOkunur()
+    {
+        var uretici = new SahteUretici();
+
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 15), uretici));
+        Assert.True(uretici.UretimdenOnceYasakliOkundu);
+        Assert.Equal(1, uretici.YasakliOkuma);
+    }
+
+    [Fact]
+    public void KimlikleriCoz_SetofUuidCevabi()
+    {
+        Assert.Equal(new[] { "a", "b" }, DailyQuestionJob.KimlikleriCoz("[\"a\",\"b\"]"));
+        Assert.Equal(new[] { "a" }, DailyQuestionJob.KimlikleriCoz("[{\"yasakli_oyuncu_idleri\":\"a\"}]"));
+        Assert.Empty(DailyQuestionJob.KimlikleriCoz("[]"));
+        Assert.Throws<InvalidOperationException>(() => DailyQuestionJob.KimlikleriCoz(null));
     }
 
     [Fact]

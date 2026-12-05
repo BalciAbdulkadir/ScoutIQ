@@ -12,6 +12,9 @@ namespace ScoutIQ.API.Jobs
     // Testlerde sahtesi verilir.
     public interface IOyunUretici
     {
+        // Yasaklı içerik (058): yasaklı oyuncular ve ülkeler. Okunamazsa hata fırlatır.
+        Task<YasakliIcerik> YasakliIcerigiOku();
+
         // Hedef günün eksik oyunlarını üretir. Bir oyunun hatası diğerlerini durdurmaz.
         Task Uret(DateTime hedefTarih);
 
@@ -39,6 +42,8 @@ namespace ScoutIQ.API.Jobs
     // çalışmasıdır: oyunların hepsi yazıldıktan sonra seçilebilir onaylı liste DailyQuestionJob.Top10BankaUyariSiniri'nın
     // altındaysa program başarısız biter (oyunlar yazılmış olduğu için oyuncular etkilenmez, sadece e-posta gelir).
     // --tarih ile elle çalıştırmada ikisi de yapılmaz.
+    // Her şeyden önce yasaklı içerik okunur (058); okunamazsa hiçbir şey yapılmadan program başarısız biter: oyunlar
+    // yasaklı içerik süzülmeden üretilmez, 20.00 çalışması da uyarı e-postası verir.
     public static class UretimCalismasi
     {
         public const int BasariliCikis = 0;
@@ -134,6 +139,16 @@ namespace ScoutIQ.API.Jobs
             bool son = SonCalisma(utcSimdi);
             Console.WriteLine($"[{utcSimdi:yyyy-MM-dd HH:mm:ss} UTC] Üretim başladı. Türkiye'de bugün {TurkiyeBugun(utcSimdi):yyyy-MM-dd}, " +
                               $"hedef tarih {hedef:yyyy-MM-dd}" + (elle ? " (elle verildi)." : son ? " (yarın, 20.00 çalışması)." : " (yarın, 18.00 çalışması)."));
+
+            try
+            {
+                await uretici.YasakliIcerigiOku();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HATA: Yasaklı içerik okunamadı, oyun üretilmedi: {ex.Message}");
+                return BasarisizCikis;
+            }
 
             if (!elle && !son)
             {

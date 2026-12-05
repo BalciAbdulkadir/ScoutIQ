@@ -192,10 +192,15 @@ namespace ScoutIQ.API.Oyunlar
         private readonly Random _random;
         private readonly Esikler _esikler;
 
-        public Top10SoruSecici(Random? random = null, Esikler? esikler = null)
+        // Yasaklı içerik (058): ilk 10'unda yasaklı oyuncu olan ya da konusu yasaklı ülke olan liste geçerli sayılmaz,
+        // bir sonraki adaya geçilir. Veri süzülmez (liste tahrif edilmesin).
+        private readonly YasakliIcerik _yasakli;
+
+        public Top10SoruSecici(Random? random = null, Esikler? esikler = null, YasakliIcerik? yasakli = null)
         {
             _random = random ?? new Random();
             _esikler = esikler ?? new Esikler();
+            _yasakli = yasakli ?? YasakliIcerik.Bos;
         }
 
         // Sırayla denenen kurallar: önce asıl kurallar, sonra esnetme adımları
@@ -265,9 +270,11 @@ namespace ScoutIQ.API.Oyunlar
                 foreach (var aday in adaylar)
                 {
                     if (yakinda.Contains((aday.Sablon, aday.Anahtar))) continue;
+                    if (_yasakli.KonuYasakli(aday.Sablon, aday.Anahtar)) continue;
                     var liste = ListeyiAl(aday);
                     if (liste == null) continue;
                     var dogrulama = Dogrula(liste.Kayitlar, kademeler, veri.BilinirlikSirasi, kural);
+                    if (dogrulama != null && dogrulama.Value.Satirlar.Any(s => _yasakli.OyuncuYasakli(s.OyuncuId))) continue;
                     if (dogrulama == null) continue;
                     gecerliler.Add(new Gecerli(aday, liste, dogrulama.Value.Satirlar, dogrulama.Value.Skor));
                 }

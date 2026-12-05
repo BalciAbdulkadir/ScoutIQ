@@ -23,6 +23,14 @@ namespace ScoutIQ.API.Jobs
             Console.WriteLine($"\nBildirim raporu: {bildirimler.Count} yeni bildirim, {gruplar.Count} farklı (oyun, yer, oyuncu).");
             foreach (var satir in Oyunlar.BildirimRaporu.EkranSatirlari(gruplar)) Console.WriteLine(satir);
 
+            // Yasaklı içerik (058) ayrı sayılır: yasaklı oyuncu için gelen bildirim kabul edilmez; Top 10 bankasında yasaklı
+            // içerik nedeniyle reddedilmiş listeler de ayrı yazılır
+            var yasakli = await Yasakli();
+            int yasakliBildirim = bildirimler.Count(b => yasakli.OyuncuYasakli(b.OyuncuId) || yasakli.IsimYasakli(b.SerbestMetin));
+            int yasakliListe = (await Top10BankasiniOku()).Count(b => b.DurumNedeni == YasakliIcerik.Neden);
+            Console.WriteLine($"Yasaklı içerik: yasaklı oyuncu için {yasakliBildirim} bildirim (kabul edilmez); Top 10 bankasında " +
+                              $"yasaklı içerik nedeniyle reddedilen {yasakliListe} liste.");
+
             File.WriteAllText(csvYolu, Oyunlar.BildirimRaporu.CsvYaz(gruplar), Top10Csv.BomluUtf8);
             Console.WriteLine($"\nCSV yazıldı: {Path.GetFullPath(csvYolu)}");
             Console.WriteLine("'karar' sütununa kabul ya da red, istersen 'not' sütununa karar notu yazıp kaydet, sonra: --bildirim-karar <dosya>");
