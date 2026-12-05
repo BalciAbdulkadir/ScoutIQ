@@ -18,6 +18,8 @@ using Supabase;
 //                                               veritabanına yazmaz (varsayılan 30 gün)
 //   dotnet run -- --top10-sezon-kontrol 2012    Sezon verisini gece işinin okuyucusuyla okuyup o sezonun S1 gol krallığı
 //                                               ilk 12'lerini yazar, veritabanına yazmaz (varsayılan 2012/13)
+//   dotnet run -- --top10-forma-kontrol         Forma listelerinden Galatasaray ve Real Madrid F1 ile Brezilya F3'ü kontrol
+//                                               edip satırlarıyla yazar, veritabanına yazmaz (057, forma_numaralari.py)
 // Kesişim ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
 //
 // Top 10 soru bankası (053_top10_bankasi.sql, backend/CLOUD_RUN.md "Top 10 soru bankası"):
@@ -69,6 +71,7 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--top10-onizleme"] = uretici.Top10Onizleme,
     ["--top10-takvim"] = hedef => uretici.Top10Takvim(hedef, SayiParametresi("--top10-takvim") ?? 30),
     ["--top10-sezon-kontrol"] = _ => uretici.Top10SezonKontrol(SayiParametresi("--top10-sezon-kontrol") ?? 2012),
+    ["--top10-forma-kontrol"] = _ => uretici.Top10FormaKontrol(),
 };
 
 // Top 10 bankası ve bildirim komutları: veritabanına yazar (raporlar sadece dosyaya). Başarılıysa true.

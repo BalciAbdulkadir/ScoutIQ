@@ -30,6 +30,7 @@ Aşağıda şu yer tutucular geçer:
 | `--tarih 2026-11-21` | Verilen günün eksik oyunlarını üretir (acil durum) |
 | `--kesisim-onizleme`, `--bonservis-onizleme`, `--izgara-onizleme`, `--bingo-onizleme`, `--top10-onizleme` | Seçimi ekrana basar, veritabanına **yazmaz** |
 | `--top10-sezon-kontrol 2012` | Sezon verisini gece işinin okuyucusuyla okur, o sezonun S1 gol krallığı ilk 12'lerini basar (`data_miner/sezon_kontrol.txt` ile karşılaştırmak için), **yazmaz** |
+| `--top10-forma-kontrol` | Forma listelerinden Galatasaray ve Real Madrid F1 ile Brezilya F3'ü üretip kontrol eder, durumu ve satırları basar (Wikipedia/Transfermarkt'la karşılaştırmak için), **yazmaz** |
 | `--top10-takvim 30` | Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar, veritabanına **yazmaz** |
 | `--top10-banka-doldur` | Top 10 soru bankasını doldurur (aşağıda "Top 10 soru bankası") |
 | `--top10-banka-rapor` | Banka raporu + `top10_adaylar.csv` (yerelde çalıştırılır) |
@@ -240,13 +241,22 @@ Doldurma unutulursa ilk 18.00 çalışması bankayı kendisi doldurur (hiç dold
 
 Bankada seçilebilir liste hiç kalmazsa oyun yine üretilir: gece işi eski canlı hesaba düşer ve log'a "bankada soru yoktu" yazar.
 
+### Forma numarası listeleri (F1–F4, `057_forma_numaralari.sql`)
+
+1. PR `main`'e birleşir, `057_forma_numaralari.sql` çalıştırılır.
+2. Yerelde Transfermarkt API (Docker) açıkken `data_miner` klasöründe `python forma_numaralari.py` (kulüp kadroları ~494 istek, sonra Wikipedia turnuva kadroları). Rapor `forma_rapor.txt`'ye de yazılır. Yeni oyuncu eklendiyse `python wikipedia.py`, `python milli_takimlar.py`, `python kademeler.py`.
+3. İmaj yeniden yüklenir (9. adım), yerelde `dotnet run -- --top10-forma-kontrol` çıktısı Wikipedia ve Transfermarkt'la karşılaştırılır.
+4. `--top10-banka-doldur`. F listeleri son 10 türünde olduğu için `Top10__YeniTurlerAcik` açılana kadar seçilmez (aşağıda).
+
+F1/F2'de listenin sezonlarında kadrosu çekilmemiş kulüp-sezon varsa liste reddedilir ("forma verisi eksik sezonlar"). Her yaz sezon bitince `python forma_numaralari.py --kulup` yeni sezonu çeker; çekilmezse 1 Temmuz'dan sonraki doldurmada F1/F2 listeleri reddedilir.
+
 ### Yenileme
 
 18.00 çalışması bankayı 30 günde bir kendisi yeniler (yeni transferler, ileride "şu an" listeleri). İçeriği değişmeyen listeye ve elle verilen karara dokunulmaz. İçeriği değişen ve son 365 günde yayınlanmamış listenin elle kararı silinir, durumu yeniden hesaplanır. Son 365 günde yayınlanmış listeye dokunulmaz.
 
 ### Son 10, hoca ve kulüp listeleri (`Top10__YeniTurlerAcik`)
 
-Son 10 türündeki listeler (S4, K7–K10) ile hoca ve kulüp cevaplı listeler (K7–K10) bankaya girer ama ayar açılana kadar gece işi onları seçmez. Ayar Cloud Run ortam değişkeninden okunur, varsayılanı kapalıdır.
+Son 10 türündeki listeler (S4, K7–K10, F1–F4) ile hoca ve kulüp cevaplı listeler (K7–K10) bankaya girer ama ayar açılana kadar gece işi onları seçmez. Ayar Cloud Run ortam değişkeninden okunur, varsayılanı kapalıdır.
 
 Eski uygulama sürümü bu listeleri oynayamaz. Bu yüzden sıra önemlidir:
 

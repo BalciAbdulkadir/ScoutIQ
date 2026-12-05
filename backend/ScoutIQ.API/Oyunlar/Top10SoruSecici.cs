@@ -102,9 +102,16 @@ namespace ScoutIQ.API.Oyunlar
         public record KaynakListesi(string Kod, string Anahtar, string BaslikDegiskeni, string KaynakUrl, DateTime CekimTarihi,
             string Durum, List<KaynakSatiri> Satirlar);
 
+        // Forma numarasının bir satırı (057, oyuncu_forma_numaralari). OyuncuId: oyuncular.id; veritabanında bulunamayan
+        // oyuncuda null (Isim kaynaktaki isimdir). Kulüp satırında KulupTmId ve Sezon (başladığı yıl); milli takım satırında
+        // MilliTakim (uyruk, "Brazil"), Turnuva (DK, EURO, COPA) ve Sezon (turnuvanın adındaki yıl).
+        public record FormaSatiri(string? OyuncuId, string Isim, int Sezon, string? KulupTmId, string? MilliTakim,
+            string? Turnuva, int Numara);
+
         // BilinirlikSirasi: oyuncu id -> bilinirlik sırası (1 en bilinen). Soru havuzu dışındaki oyuncular yoktur.
-        // Sezonlar, GuncelDegerler, KaynakListeleri ve Hocalar sadece bankayı doldururken okunur (gece işinin canlı hesabı
-        // kullanmaz); null ise S, P ve K / B2 / B3 şablonları liste üretmez (Hocalar null ise hoca ismi kaynaktan yazılır).
+        // Sezonlar, GuncelDegerler, KaynakListeleri, Hocalar ve FormaNumaralari sadece bankayı doldururken okunur (gece
+        // işinin canlı hesabı kullanmaz); null ise S, P, K / B2 / B3 ve F şablonları liste üretmez (Hocalar null ise hoca
+        // ismi kaynaktan yazılır; F1 / F2 Sezonlar da null ise üretilmez).
         public record Veri(
             List<Kulup> Kulupler,
             List<Transfer> Transferler,
@@ -114,7 +121,8 @@ namespace ScoutIQ.API.Oyunlar
             List<SezonSatiri>? Sezonlar = null,
             List<GuncelDeger>? GuncelDegerler = null,
             List<KaynakListesi>? KaynakListeleri = null,
-            IReadOnlyDictionary<string, string>? Hocalar = null);
+            IReadOnlyDictionary<string, string>? Hocalar = null,
+            List<FormaSatiri>? FormaNumaralari = null);
 
         // Deger: ekranda gösterilen değer ("222 M€", "1055 puan")
         public record Satir(int Sira, string OyuncuId, string Deger);
@@ -210,9 +218,9 @@ namespace ScoutIQ.API.Oyunlar
             var parca = anahtar.Split('|');
             return sablon switch
             {
-                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" or "K4" or "K7" or "K11" => new[] { $"kulup:{parca[0]}" },
+                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" or "K4" or "K7" or "K11" or "F1" or "F2" => new[] { $"kulup:{parca[0]}" },
                 "T3" or "T8" or "S1" or "S2" or "S8" or "P2" => new[] { $"lig:{parca[0]}" },
-                "T4" or "P4" or "K5" or "K6" or "K8" => new[] { $"ulke:{parca[0]}" },
+                "T4" or "P4" or "K5" or "K6" or "K8" or "F3" or "F4" => new[] { $"ulke:{parca[0]}" },
                 "S9" when parca.Length == 2 => new[] { $"lig:{parca[0]}", $"ulke:{parca[1]}" },
                 _ => Array.Empty<string>(),
             };

@@ -318,6 +318,40 @@ namespace ScoutIQ.API.Models
         public string Isim { get; set; } = string.Empty;
     }
 
+    // Oyuncunun bir sezonda (kulüp) ya da bir turnuvada (milli takım) giydiği forma numarası (057). Sadece okunur:
+    // Top 10'un F1-F4 listeleri. data_miner/forma_numaralari.py yazar.
+    [Table("oyuncu_forma_numaralari")]
+    public class OyuncuFormaNumarasi : BaseModel
+    {
+        [PrimaryKey("id", false)]
+        public string Id { get; set; } = string.Empty;
+
+        // Veritabanında bulunamayan oyuncuda boş
+        [Column("oyuncu_id")]
+        public string? OyuncuId { get; set; }
+
+        [Column("kaynak_isim")]
+        public string KaynakIsim { get; set; } = string.Empty;
+
+        // Kulüpte sezonun başladığı yıl, milli takımda turnuvanın adındaki yıl
+        [Column("sezon")]
+        public int Sezon { get; set; }
+
+        [Column("kulup_tm_id")]
+        public int? KulupTmId { get; set; }
+
+        // Uyruk ("Brazil")
+        [Column("milli_takim")]
+        public string? MilliTakim { get; set; }
+
+        // DK, EURO, COPA
+        [Column("turnuva")]
+        public string? Turnuva { get; set; }
+
+        [Column("numara")]
+        public int Numara { get; set; }
+    }
+
     // Oyuncunun güncel kulübü, güncel piyasa değeri ve doğum tarihi (015, 032, 049). Top 10'un "şu an" listeleri için
     // sadece okunur; Oyuncu modelinden ayrı tutulur ki bir Oyuncu yazımı bu kolonları boşaltmasın.
     [Table("oyuncular")]
