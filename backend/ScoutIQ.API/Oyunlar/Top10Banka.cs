@@ -121,6 +121,9 @@ namespace ScoutIQ.API.Oyunlar
             new SablonAyari("F2", EksenKaynak, Son10, CevapOyuncu, 6, true, false, false, null, Son10Taninirlik: true),
             new SablonAyari("F3", EksenKaynak, Son10, CevapOyuncu, 6, true, false, false, null, Son10Taninirlik: true),
             new SablonAyari("F4", EksenKaynak, Son10, CevapOyuncu, 6, true, false, false, null, Son10Taninirlik: true),
+            // Hoca döneminin transferleri (Adım 7c, Top10HocaUreticileri): H1 "{Hoca} döneminde {Kulüp}'ün en pahalı 10
+            // transferi". Transfer ekseni, tanınırlık standart kural, eşitlikte eski tarihli üstte.
+            new SablonAyari("H1", EksenTransfer, Sirala, CevapOyuncu, 6, true, false, true, EskiTarihliUstte),
             // Elle eklenen listeler: sırayı ve değeri celal verir, tanınırlık şartı yok, hep aday
             new SablonAyari(ElleSablon, EksenKaynak, Sirala, CevapOyuncu, 0, false, true, true, null),
         }.ToDictionary(a => a.Kod);

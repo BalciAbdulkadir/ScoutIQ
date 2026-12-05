@@ -96,9 +96,12 @@ namespace ScoutIQ.API.Oyunlar
 
         // Kaynaklı listenin bir satırı (050, top10_kaynak_listeleri.satirlar). CevapId: oyuncular / teknik_direktorler /
         // kulupler.id; eşleşmemişse null. Deger: gol, maç ya da ödül puanı; Mac: K4 ve K11'de oyuncunun maç sayısı.
-        public record KaynakSatiri(int Sira, string? CevapId, string KaynakIsim, double? Deger, int? Mac, string? Ipucu);
+        // BasTarih, BitTarih: HOCA_DONEMLERI'nde dönemin kesin tarihleri (H1); bilinmiyorsa ya da dönem sürüyorsa null.
+        public record KaynakSatiri(int Sira, string? CevapId, string KaynakIsim, double? Deger, int? Mac, string? Ipucu,
+            DateTime? BasTarih = null, DateTime? BitTarih = null);
 
-        // top10_kaynak_listeleri'nin bir satırı (Adım 4). Kod: K1-K11, B2, B3. Durum: tamam ya da hatali.
+        // top10_kaynak_listeleri'nin bir satırı (Adım 4). Kod: K1-K11, B2, B3; HOCA_DONEMLERI (K7 sayfalarının bütün
+        // kalıcı hoca dönemleri, anahtar kulübün TM kimliği, H1). Durum: tamam ya da hatali.
         public record KaynakListesi(string Kod, string Anahtar, string BaslikDegiskeni, string KaynakUrl, DateTime CekimTarihi,
             string Durum, List<KaynakSatiri> Satirlar);
 
@@ -218,7 +221,7 @@ namespace ScoutIQ.API.Oyunlar
             var parca = anahtar.Split('|');
             return sablon switch
             {
-                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" or "K4" or "K7" or "K11" or "F1" or "F2" => new[] { $"kulup:{parca[0]}" },
+                "T1" or "T2" or "S3" or "S4" or "S5" or "S6" or "S7" or "P3" or "K4" or "K7" or "K11" or "F1" or "F2" or "H1" => new[] { $"kulup:{parca[0]}" },
                 "T3" or "T8" or "S1" or "S2" or "S8" or "P2" => new[] { $"lig:{parca[0]}" },
                 "T4" or "P4" or "K5" or "K6" or "K8" or "F3" or "F4" => new[] { $"ulke:{parca[0]}" },
                 "S9" when parca.Length == 2 => new[] { $"lig:{parca[0]}", $"ulke:{parca[1]}" },
