@@ -64,8 +64,12 @@ namespace ScoutIQ.API.Jobs
             }
 
             var gecmis = await Top10GecmisiniOku(tarih.AddDays(-Top10Banka.TekrarGunu));
-            var sonuc = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).Sec(tarih, banka.Select(BankaAdayi), gecmis);
+            var yasakli = await Yasakli();
+            var sonuc = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).Sec(tarih, banka.Select(b => BankaAdayi(b, yasakli)), gecmis);
             foreach (var uyari in sonuc.Uyarilar) Console.WriteLine($"Uyarı: {uyari}");
+            int yasakliOnayli = banka.Count(b => b.Durum == Top10Banka.Onayli && BankaAdayi(b, yasakli).Yasakli);
+            if (yasakliOnayli > 0)
+                Console.WriteLine($"Uyarı: Top 10 bankasında yasaklı içerikli {yasakliOnayli} onaylı liste seçilmedi; --top10-banka-doldur çalıştır.");
             if (sonuc.Secilen == null) return null;
 
             var kayit = banka.First(b => b.Id == sonuc.Secilen.Id);
@@ -151,7 +155,8 @@ namespace ScoutIQ.API.Jobs
             var gercekGunler = gecmis.Where(g => g.Tarih.Date >= baslangic.Date).GroupBy(g => g.Tarih.Date)
                 .ToDictionary(g => g.Key, g => g.First());
             var bellek = gecmis.Where(g => g.Tarih.Date < baslangic.Date).ToList();
-            var adaylar = banka.Select(BankaAdayi).ToList();
+            var yasakli = await Yasakli();
+            var adaylar = banka.Select(b => BankaAdayi(b, yasakli)).ToList();
             var kayitlar = banka.ToDictionary(b => b.Id);
             var secici = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik);
             Console.WriteLine($"\nTop 10 takvimi: {baslangic:yyyy-MM-dd} başlangıçlı {gunSayisi} gün, bankadan (veritabanına yazılmadı). " +
@@ -205,7 +210,8 @@ namespace ScoutIQ.API.Jobs
             var sonraki = hedefTarih.Date.AddDays(1);
             var banka = await Top10BankasiniOku();
             var gecmis = await Top10GecmisiniOku(sonraki.AddDays(-Top10Banka.TekrarGunu));
-            return new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).SecilebilirSayisi(sonraki, banka.Select(BankaAdayi), gecmis);
+            var yasakli = await Yasakli();
+            return new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik).SecilebilirSayisi(sonraki, banka.Select(b => BankaAdayi(b, yasakli)), gecmis);
         }
 
         // 20.00 çalışmasında: guncel_degerler.py'nin en son çektiği profilin zamanı (hiç yoksa null)
@@ -243,10 +249,12 @@ namespace ScoutIQ.API.Jobs
         //   - Son 365 günde yayınlanmış satıra dokunulmaz.
         //   - Reddedilen listeler de red ve nedeniyle yazılır.
         //   - Geçmiş Top 10'lar (top10_sorulari) aynı şablon ve anahtarla bankada varsa son_yayin_tarihi işaretlenir.
+        //   - Yasaklı içerikli listeler (058) red / yasakli_icerik yazılır; elle onay bunu ezmez (Top10BankaYazim).
         public async Task Top10BankaDoldur()
         {
             var simdi = DateTime.UtcNow;
             var bugun = UretimCalismasi.TurkiyeBugun(simdi);
+            var yasakli = await Yasakli();
             var kademeler = await KademeleriOku();
             var veri = await Top10VerisiniOku();
             // Sezon ve piyasa değeri şablonlarının verisi sadece doldururken okunur (gece işinin canlı hesabı kullanmaz)
@@ -258,7 +266,7 @@ namespace ScoutIQ.API.Jobs
                 Hocalar = await HocaIsimleriniOku(),
             };
             var listeler = Top10Ureticiler.HepsiniUret(veri, bugun)
-                .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi)).ToList();
+                .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi, yasakli)).ToList();
 
             var mevcut = await Top10BankasiniOku();
             var yayinlar = (await Top10GecmisiniOku(new DateTime(2000, 1, 1)))
@@ -268,7 +276,7 @@ namespace ScoutIQ.API.Jobs
                     Top10Banka.SiraOzeti(m.Satirlar))), bugun, yayinlar);
 
             var (yazilacak, yayinIsaretlenen) = Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, simdi,
-                () => Guid.NewGuid().ToString());
+                () => Guid.NewGuid().ToString(), yasakli);
 
             for (int i = 0; i < yazilacak.Count; i += YazmaParcasi)
                 await _supabaseClient.From<Top10BankaKaydi>().Upsert(yazilacak.Skip(i).Take(YazmaParcasi).ToList());
@@ -293,6 +301,10 @@ namespace ScoutIQ.API.Jobs
                               $"geçmişten yayın tarihi işaretlenen {yayinIsaretlenen}.");
             Console.WriteLine("Yeni üretilen listeler (şablon: onaylı / aday / red): " + string.Join(", ", listeler.GroupBy(l => l.Sablon)
                 .Select(g => $"{g.Key} {g.Count(l => l.Durum == Top10Banka.Onayli)}/{g.Count(l => l.Durum == Top10Banka.Aday)}/{g.Count(l => l.Durum == Top10Banka.Red)}")));
+            var yazilanlar = yazilacak.Select(y => y.Id).ToHashSet();
+            int yasakliSayisi = yazilacak.Concat(mevcut.Where(m => !yazilanlar.Contains(m.Id)))
+                .Count(b => b.DurumNedeni == YasakliIcerik.Neden);
+            Console.WriteLine($"Yasaklı içerik nedeniyle reddedilen liste (bankada): {yasakliSayisi}.");
             Console.WriteLine("Ayrıntı ve aday CSV'si için: --top10-banka-rapor");
         }
 
@@ -304,8 +316,9 @@ namespace ScoutIQ.API.Jobs
         {
             var banka = await Top10BankasiniOku();
             var gecmis = await Top10GecmisiniOku(hedefTarih.AddDays(-Top10Banka.TekrarGunu));
+            var yasakli = await Yasakli();
             var secilebilir = new Top10BankaSecici(yeniTurlerAcik: _top10YeniTurlerAcik)
-                .SecilebilirSayisi(hedefTarih, banka.Select(BankaAdayi), gecmis);
+                .SecilebilirSayisi(hedefTarih, banka.Select(b => BankaAdayi(b, yasakli)), gecmis);
 
             Console.WriteLine($"\nTop 10 bankası raporu ({banka.Count} liste):");
             Console.WriteLine($"   {"Şablon",-7}{"onaylı",8}{"aday",8}{"red",8}{"elle",8}");
@@ -315,7 +328,13 @@ namespace ScoutIQ.API.Jobs
             Console.WriteLine($"   {"Toplam",-7}{banka.Count(b => b.Durum == Top10Banka.Onayli),8}{banka.Count(b => b.Durum == Top10Banka.Aday),8}" +
                               $"{banka.Count(b => b.Durum == Top10Banka.Red),8}{banka.Count(b => b.ElleKarar),8}");
 
-            var redNedenleri = banka.Where(b => b.Durum == Top10Banka.Red && !b.ElleKarar)
+            // Yasaklı içerik ayrı sayılır (058); 058'in işaretlediği satırlar elle karar sayılır, aşağıdaki sayıma girmez
+            int yasakliRed = banka.Count(b => b.Durum == Top10Banka.Red && b.DurumNedeni == YasakliIcerik.Neden);
+            int yasakliIsaretsiz = banka.Count(b => b.DurumNedeni != YasakliIcerik.Neden && BankaAdayi(b, yasakli).Yasakli);
+            Console.WriteLine($"Yasaklı içerik nedeniyle reddedilen: {yasakliRed}" + (yasakliIsaretsiz == 0 ? "." :
+                $"; yasaklı satırlı ama henüz işaretlenmemiş {yasakliIsaretsiz} liste (seçilmez; --top10-banka-doldur işaretler)."));
+
+            var redNedenleri = banka.Where(b => b.Durum == Top10Banka.Red && !b.ElleKarar && b.DurumNedeni != YasakliIcerik.Neden)
                 .GroupBy(b => Regex.Replace(b.DurumNedeni ?? "(nedensiz)", @"^\d+", "N"))
                 .OrderByDescending(g => g.Count()).Take(8).ToList();
             if (redNedenleri.Count > 0)
@@ -328,7 +347,8 @@ namespace ScoutIQ.API.Jobs
                               $"{secilebilir}. Bu kurallarla tekrarsız yaklaşık {secilebilir} gün yeter" +
                               (secilebilir < Top10BankaUyariSiniri ? $" (UYARI: {Top10BankaUyariSiniri}'ün altında)." : "."));
 
-            var adaylar = banka.Where(b => b.Durum == Top10Banka.Aday && !b.ElleKarar)
+            // Yasaklı içerikli liste onaylanamaz: CSV'ye yazılmaz
+            var adaylar = banka.Where(b => b.Durum == Top10Banka.Aday && !b.ElleKarar && !BankaAdayi(b, yasakli).Yasakli)
                 .OrderBy(b => b.Sablon, StringComparer.Ordinal).ThenBy(b => b.Kolaylik ?? double.MaxValue).ToList();
             var csv = Top10Csv.RaporYaz(adaylar.Select(b =>
                 new Top10Csv.RaporSatiri(b.Id, b.Sablon, b.Baslik, b.AltBaslik, b.Satirlar.OrderBy(s => s.Sira).ToList(), b.UnluSayisi, b.Kolaylik)));
@@ -346,12 +366,19 @@ namespace ScoutIQ.API.Jobs
             foreach (var h in hatalar) Console.WriteLine($"HATA: {h}");
 
             var banka = (await Top10BankasiniOku()).ToDictionary(b => b.Id);
+            var yasakli = await Yasakli();
             var degisen = new List<Top10BankaKaydi>();
             foreach (var (id, durum) in kararlar)
             {
                 if (!banka.TryGetValue(id, out var kayit))
                 {
                     Console.WriteLine($"Uyarı: {id} bankada yok, atlandı.");
+                    continue;
+                }
+                // Elle onay yasaklı içeriği ezmez (058)
+                if (durum == Top10Banka.Onayli && BankaAdayi(kayit, yasakli).Yasakli)
+                {
+                    Console.WriteLine($"Uyarı: '{kayit.Baslik}' yasaklı içerikli, onaylanamaz; atlandı.");
                     continue;
                 }
                 if (kayit.Durum == durum && kayit.ElleKarar) continue;
@@ -375,9 +402,11 @@ namespace ScoutIQ.API.Jobs
         // Aynı başlıklı liste bankada varsa ve son 365 günde yayınlanmadıysa üzerine yazılır.
         public async Task<bool> Top10Elle(string dosya)
         {
-            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk, transfermarkt_id", o => o.Id))
+            // Oyuncular süzülmez: yasaklı oyuncu eşleşir, liste Kontrol'de yasaklı içerik nedeniyle reddedilir
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk, transfermarkt_id", o => o.Id, yasakliyiAt: false))
                 .Select(o => new Top10Csv.ElleOyuncu(o.Id, o.Isim, o.Uyruk, o.TransfermarktId)).ToList();
             var sonuclar = Top10Csv.ElleOku(File.ReadAllText(dosya), oyuncular);
+            var yasakli = await Yasakli();
             var kademeler = await KademeleriOku();
             var siralar = await BilinirlikSiralariniOku();
             var banka = (await Top10BankasiniOku()).ToDictionary(b => (b.Sablon, b.Anahtar));
@@ -396,7 +425,7 @@ namespace ScoutIQ.API.Jobs
                     continue;
                 }
 
-                var liste = Top10Banka.Kontrol(s.Liste, kademeler, siralar);
+                var liste = Top10Banka.Kontrol(s.Liste, kademeler, siralar, yasakli);
                 banka.TryGetValue((liste.Sablon, liste.Anahtar), out var onceki);
                 if (onceki?.SonYayinTarihi is DateTime yayin && (bugun - yayin.Date).TotalDays < Top10Banka.TekrarGunu)
                 {
@@ -467,7 +496,7 @@ namespace ScoutIQ.API.Jobs
         public async Task Top10SezonKontrol(int sezon)
         {
             var bugun = UretimCalismasi.TurkiyeBugun(DateTime.UtcNow);
-            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id))
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id, yasakliyiAt: false))
                 .ToDictionary(o => o.Id, o => new Top10SoruSecici.OyuncuBilgisi(o.Isim, o.Uyruk));
             var sezonlar = await SezonIstatistikleriniOku(Top10Ureticiler.SonBitenSezonYili(bugun), oyuncular);
             if (sezonlar == null) return;
@@ -496,7 +525,7 @@ namespace ScoutIQ.API.Jobs
             {
                 var sinir = bugun.Date.AddDays(-DegerUretici.TazelikGunu - 1).ToString("yyyy-MM-dd");
                 var degerler = (await HepsiniOku<OyuncuGuncelDeger>("id, guncel_kulup_tm_id, guncel_piyasa_degeri, profil_cekim_tarihi, dogum_tarihi",
-                        o => o.Id, s => s.Filter("profil_cekim_tarihi", Operator.GreaterThanOrEqual, sinir)))
+                        o => o.Id, s => s.Filter("profil_cekim_tarihi", Operator.GreaterThanOrEqual, sinir), yasakliyiAt: false))
                     .Select(o => new Top10SoruSecici.GuncelDeger(o.Id,
                         o.GuncelKulupTmId?.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         o.GuncelPiyasaDegeri, o.ProfilCekimTarihi, o.DogumTarihi))
@@ -555,7 +584,10 @@ namespace ScoutIQ.API.Jobs
 
         private Task<List<Top10BankaKaydi>> Top10BankasiniOku() => HepsiniOku<Top10BankaKaydi>(BankaKolonlari, b => b.Id);
 
-        private static Top10BankaSecici.Aday BankaAdayi(Top10BankaKaydi b) => new(b.Id, b.Sablon, b.Anahtar, b.Eksen,
-            b.ListeTuru, b.CevapTipi, b.Durum, b.Kolaylik, b.SonYayinTarihi, b.GecerlilikBitis);
+        // Yasakli: satırlarından biri yasaklı oyuncu ya da konusu yasaklı ülke; her okumada bankanın satırlarından
+        // hesaplanır (banka yeniden doldurulmasa da yeni yasak bir sonraki gece etkilidir)
+        private static Top10BankaSecici.Aday BankaAdayi(Top10BankaKaydi b, YasakliIcerik yasakli) => new(b.Id, b.Sablon, b.Anahtar, b.Eksen,
+            b.ListeTuru, b.CevapTipi, b.Durum, b.Kolaylik, b.SonYayinTarihi, b.GecerlilikBitis,
+            yasakli.ListeYasakli(b.Sablon, b.Anahtar, b.CevapTipi, b.Satirlar));
     }
 }

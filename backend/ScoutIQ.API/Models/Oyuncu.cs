@@ -1,11 +1,14 @@
+using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
 namespace ScoutIQ.API.Models
 {
     [Table("oyuncular")]
-    public class Oyuncu : BaseModel
+    public class Oyuncu : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => Id;
+
         [PrimaryKey("id", false)]
         public string Id { get; set; } = string.Empty;
 

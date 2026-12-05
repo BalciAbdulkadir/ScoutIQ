@@ -1,3 +1,4 @@
+using ScoutIQ.API.Oyunlar;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -5,8 +6,10 @@ namespace ScoutIQ.API.Models
 {
     // Oyuncunun kazandığı bir başlık (015_onem_verileri.sql). Bingo'nun başarı kategorileri için okunur.
     [Table("oyuncu_basarilari")]
-    public class OyuncuBasarisi : BaseModel
+    public class OyuncuBasarisi : BaseModel, IOyuncuKaydi
     {
+        string? IOyuncuKaydi.OyuncuKimligi => OyuncuId;
+
         [Column("oyuncu_id")]
         public string OyuncuId { get; set; } = string.Empty;
 

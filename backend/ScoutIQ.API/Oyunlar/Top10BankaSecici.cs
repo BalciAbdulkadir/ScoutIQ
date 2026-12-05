@@ -13,7 +13,10 @@ namespace ScoutIQ.API.Oyunlar
     //   - dünkü şablondan değil; konusu (kulüp, lig, ülke) son SonKonuGunu (7) günde gelmemiş;
     //   - dünkü eksenden değil (başka eksende seçilebilir liste yoksa bu kural uygulanmaz);
     //   - hoca / kulüp cevaplı ya da son10 türündeki listeler YeniTurlerAcik açılana kadar seçilmez;
-    //   - hedef tarih transfer dönemindeyse (1-31 Ocak, 1 Temmuz-1 Eylül) P2 ve P3 seçilmez.
+    //   - hedef tarih transfer dönemindeyse (1-31 Ocak, 1 Temmuz-1 Eylül) P2 ve P3 seçilmez;
+    //   - yasaklı içerikli liste (Aday.Yasakli: satırlarından biri yasaklı oyuncu ya da konusu yasaklı ülke) onaylı olsa
+    //     bile seçilmez. Gece işi bunu her gece bankanın satırlarından hesaplar: yasakli_oyuncular'a eklenen isim banka
+    //     yeniden doldurulmasa da bir sonraki gece etkili olur (058).
     // Seçim: önce eksen (EksenAgirliklari; seçilebilir listesi olmayan eksenin ağırlığı 0), sonra o eksende şablon (eşit
     // ağırlık), sonra liste: hafta içi (hedef tarih Pazartesi-Cuma) şablonun kolaylığı küçük olan yarısından, hafta sonu
     // bütün listelerden rastgele.
@@ -32,7 +35,7 @@ namespace ScoutIQ.API.Oyunlar
 
         // Bankadaki bir satırın seçimde gereken alanları
         public record Aday(string Id, string Sablon, string Anahtar, string Eksen, string ListeTuru, string CevapTipi,
-            string Durum, double? Kolaylik, DateTime? SonYayin, DateTime? GecerlilikBitis);
+            string Durum, double? Kolaylik, DateTime? SonYayin, DateTime? GecerlilikBitis, bool Yasakli = false);
 
         public record Adim(int TekrarGunu, bool KonuKurali, bool DunkuSablonKurali, string Aciklama);
 
@@ -75,7 +78,7 @@ namespace ScoutIQ.API.Oyunlar
 
         // Onaylı, süresi geçmemiş ve türü açık listeler (tekrar ve çeşitlilik kurallarından önce)
         private IEnumerable<Aday> Temel(IEnumerable<Aday> banka, DateTime hedef) => banka.Where(a =>
-            a.Durum == Onayli &&
+            a.Durum == Onayli && !a.Yasakli &&
             (a.GecerlilikBitis == null || a.GecerlilikBitis.Value.Date >= hedef) &&
             (_yeniTurlerAcik || (a.CevapTipi == CevapOyuncu && a.ListeTuru == Sirala)) &&
             !(TransferDonemindeSecilmeyen.Contains(a.Sablon) && TransferDonemi(hedef)));

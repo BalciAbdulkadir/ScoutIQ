@@ -186,6 +186,9 @@ namespace ScoutIQ.API.Oyunlar
 
         private readonly Random _random;
 
+        // Yasaklı ülkelerin milli takımı başlık olmaz (058). Yasaklı oyuncular gece işinde veriden zaten atılmıştır.
+        private readonly YasakliIcerik _yasakli;
+
         // İki başlığın ortak oyuncu sayısı, kademesi ve kapsayan çift olup olmadığı; aramada tekrar tekrar sorulduğu için bir kez hesaplanır
         private readonly Dictionary<(int, int), (int Sayi, Kademe Kademe, int UnluSayisi, bool Kapsayan)> _hucreler = new();
         private List<Aday> _adaylar = new();
@@ -195,9 +198,10 @@ namespace ScoutIQ.API.Oyunlar
         private HashSet<(int, int)> _yasakHucreler = new();
         private HashSet<int> _dunkuBasliklar = new();
 
-        public IzgaraSoruSecici(Random? random = null)
+        public IzgaraSoruSecici(Random? random = null, YasakliIcerik? yasakli = null)
         {
             _random = random ?? new Random();
+            _yasakli = yasakli ?? YasakliIcerik.Bos;
         }
 
         // Kurallara uyan bir tahta ya da bulunamazsa null.
@@ -228,6 +232,7 @@ namespace ScoutIQ.API.Oyunlar
                 : milliKariyer
                     .GroupBy(m => m.MilliTakimTmId)
                     .Where(g => (zorluk == Zorluk.Orta) == OrtaMilliTakimlar.ContainsKey(g.Key))
+                    .Where(g => !_yasakli.UlkeYasakli(g.First().MilliTakimIsim))
                     .OrderBy(g => g.Key, StringComparer.Ordinal)
                     .Select(g =>
                     {

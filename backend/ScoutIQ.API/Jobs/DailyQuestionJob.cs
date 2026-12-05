@@ -39,6 +39,9 @@ namespace ScoutIQ.API.Jobs
         {
             Console.WriteLine($"{tarih:yyyy-MM-dd} için Hub oyunları hazırlanıyor...");
 
+            // Okunamazsa hata fırlatır: hiçbir oyun yasaklı içerik süzülmeden üretilmez
+            await Yasakli();
+
             Dictionary<string, Kademe> kademeler;
             try
             {
@@ -162,7 +165,7 @@ namespace ScoutIQ.API.Jobs
             // Tekrar ve çeşitlilik kuralları için son TekrarGunu günün soruları
             var gecmis = await Top10GecmisiniOku(tarih.AddDays(-Top10SoruSecici.TekrarGunu));
 
-            var sonuc = new Top10SoruSecici().Sec(tarih, veri, kademeler, gecmis);
+            var sonuc = new Top10SoruSecici(yasakli: await Yasakli()).Sec(tarih, veri, kademeler, gecmis);
             Console.WriteLine($"Top 10: {veri.Transferler.Count} bedelli transfer, {veri.BallonDor.Count} Ballon d'Or satırı, " +
                               $"son {Top10SoruSecici.TekrarGunu} günde {gecmis.Count} soru; {sonuc.DenenenSayisi} aday denendi" +
                               (sonuc.Soru == null ? "." : $", kolaylık skoru {sonuc.Soru.Skor:0}" +
@@ -197,19 +200,20 @@ namespace ScoutIQ.API.Jobs
             var kulupler = await KulupleriOku();
 
             // Kiralık ve bedelsiz transferler sayılmaz: sadece bedelli transferler okunur
+            // Top 10'un verisi yasaklı oyuncudan süzülmez: yasaklı satırı olan liste reddedilir (YasakliIcerik)
             var transferler = (await HepsiniOku<TransferKaydi>("id, oyuncu_id, eski_kulup_tm_id, yeni_kulup_tm_id, tarih, sezon, tip, bedel",
-                    t => t.Id, s => s.Filter("tip", Operator.Equals, "transfer").Filter("bedel", Operator.GreaterThan, "0")))
+                    t => t.Id, s => s.Filter("tip", Operator.Equals, "transfer").Filter("bedel", Operator.GreaterThan, "0"), yasakliyiAt: false))
                 .Select(t => new Top10SoruSecici.Transfer(t.OyuncuId, t.EskiKulupTmId, t.YeniKulupTmId, t.Tarih, t.Sezon, t.Bedel ?? 0))
                 .ToList();
 
-            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id))
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id, yasakliyiAt: false))
                 .ToDictionary(o => o.Id, o => new Top10SoruSecici.OyuncuBilgisi(o.Isim, o.Uyruk));
 
             // Ballon d'Or yoksa (028 çalıştırılmamışsa) o şablon atlanır, diğerleri üretilir
             var ballonDor = new List<Top10SoruSecici.BallonDorSatiri>();
             try
             {
-                ballonDor = (await HepsiniOku<BallonDorSiralamasi>("id, yil, sira, oyuncu_id, puan, yuzde", b => b.Id.ToString()))
+                ballonDor = (await HepsiniOku<BallonDorSiralamasi>("id, yil, sira, oyuncu_id, puan, yuzde", b => b.Id.ToString(), yasakliyiAt: false))
                     .Select(b => new Top10SoruSecici.BallonDorSatiri(b.Yil, b.Sira, b.OyuncuId, b.Puan, b.Yuzde))
                     .ToList();
             }
@@ -410,10 +414,13 @@ namespace ScoutIQ.API.Jobs
             }
 
             var kitasizUlkeler = new List<string>();
+            var yasakli = await Yasakli();
             foreach (var g in milliKariyer.GroupBy(m => m.MilliTakimTmId).Where(g => IzgaraSoruSecici.OrtaMilliTakimlar.ContainsKey(g.Key)))
             {
                 var oyuncular = g.Select(m => m.OyuncuId).ToHashSet();
                 var ulke = g.First().MilliTakimIsim;
+                // Yasaklı ülkenin milli takımı kutu olmaz (058); o ülkenin oyuncuları başka kutulara uymaya devam eder
+                if (yasakli.UlkeYasakli(ulke)) continue;
                 // Ülkenin kıtası: milli takım ile kendi kıtası aynı karta konmaz (kapsama kuralı)
                 string? kita = null;
                 if (yeniVeri != null && !yeniVeri.Kitalar.TryGetValue(ulke, out kita)) kitasizUlkeler.Add(ulke);
@@ -463,8 +470,9 @@ namespace ScoutIQ.API.Jobs
                 ["p_min_mac"] = minMac
             });
             using var json = System.Text.Json.JsonDocument.Parse(cevap.Content ?? "[]");
+            var yasakli = await Yasakli();
             HashSet<string> Idler(System.Text.Json.JsonElement e) => e.ValueKind == System.Text.Json.JsonValueKind.Array
-                ? e.EnumerateArray().Select(x => x.GetString()!).ToHashSet()
+                ? yasakli.Suz(e.EnumerateArray().Select(x => x.GetString()!))
                 : new HashSet<string>();
             foreach (var satir in json.RootElement.EnumerateArray())
                 ligler[satir.GetProperty("turnuva_id").GetString()!] = (Idler(satir.GetProperty("oyuncular")), Idler(satir.GetProperty("oynayanlar")));
@@ -509,7 +517,7 @@ namespace ScoutIQ.API.Jobs
             {
                 // oyuncu_basarilari'nın birincil anahtarı (oyuncu_id, baslik, kulup_tm_id), 015
                 var basliklar = kategori.TmBasliklari.Cast<object>().ToList();
-                var oyuncular = (await _okuyucu.Oku("oyuncu_id, baslik, kulup_tm_id", BasariAnahtari,
+                var oyuncular = (await Yasakli()).Suz(await _okuyucu.Oku("oyuncu_id, baslik, kulup_tm_id", BasariAnahtari,
                         s => s.Filter("baslik", Operator.In, basliklar)))
                     .Select(s => s.OyuncuId).ToHashSet();
                 sonuc.Add(new BasariVerisi(kategori.Anahtar, kategori.Isim, oyuncular));
@@ -583,7 +591,7 @@ namespace ScoutIQ.API.Jobs
             var gecmis = await IzgaraGecmisiniOku(tarih);
             foreach (var zorluk in eksikler)
             {
-                var secici = new IzgaraSoruSecici();
+                var secici = new IzgaraSoruSecici(yasakli: await Yasakli());
                 var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler,
                     tarih, gecmis.GetValueOrDefault(zorluk, new List<IzgaraSoruSecici.Gecmis>()), ekBasliklar);
                 if (izgara == null)
@@ -696,8 +704,8 @@ namespace ScoutIQ.API.Jobs
                 int kurulamayan = 0;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++)
                 {
-                    var izgara = new IzgaraSoruSecici().Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler,
-                        ekBasliklar: ekBasliklar);
+                    var izgara = new IzgaraSoruSecici(yasakli: await Yasakli()).Sec(zorluk, veri.Kulupler, veri.Kariyer,
+                        veri.MilliKariyer, kademeler, ekBasliklar: ekBasliklar);
                     if (izgara == null) kurulamayan++;
                     else tahtalar.Add(izgara);
                 }
@@ -724,7 +732,7 @@ namespace ScoutIQ.API.Jobs
                 var gun = ilkGun;
                 for (int i = 0; i < IzgaraOnizlemeDenemesi; i++, gun = gun.AddDays(1))
                 {
-                    var secici = new IzgaraSoruSecici();
+                    var secici = new IzgaraSoruSecici(yasakli: await Yasakli());
                     var izgara = secici.Sec(zorluk, veri.Kulupler, veri.Kariyer, veri.MilliKariyer, kademeler, gun, gecmis, ekBasliklar);
                     if (izgara == null) { gunlukKurulamayan++; continue; }
                     esnetmeler[secici.EsnetmeAdimi]++;
@@ -1091,9 +1099,16 @@ namespace ScoutIQ.API.Jobs
         // "yok" sayabiliyor (PGRST103), bu yüzden son sayfadaki kayıtlar kayboluyordu.
         // anahtarKolon: birincil anahtarı id olmayan tablolarda (top10_sorulari) birincil anahtar kolonu; idSec bu kolonu döndürür.
         // Birincil anahtarı çok kolonlu tablolar (oyuncu_sezon_istatistikleri, oyuncu_basarilari) _okuyucu ile doğrudan okunur.
-        private Task<List<T>> HepsiniOku<T>(string kolonlar, Func<T, string> idSec,
-            Func<IPostgrestTable<T>, IPostgrestTable<T>>? filtre = null, string anahtarKolon = "id") where T : BaseModel, new() =>
-            _okuyucu.Oku(kolonlar, new[] { new SayfaliOkuyucu.Kolon<T>(anahtarKolon, idSec) }, filtre);
+        // Yasaklı oyuncuların satırları burada atılır (YasakliIcerik.Suz, sadece IOyuncuKaydi olan tablolarda): Kesişim,
+        // Izgara, Bingo ve Bonservis yasaklı oyuncuyu hiç görmez. Top 10'un verisi yasakliyiAt: false ile okunur: liste
+        // süzülerek tahrif edilmez, yasaklı satırı olan liste bütünüyle reddedilir (Top10Banka.Kontrol).
+        private async Task<List<T>> HepsiniOku<T>(string kolonlar, Func<T, string> idSec,
+            Func<IPostgrestTable<T>, IPostgrestTable<T>>? filtre = null, string anahtarKolon = "id", bool yasakliyiAt = true)
+            where T : BaseModel, new()
+        {
+            var satirlar = await _okuyucu.Oku(kolonlar, new[] { new SayfaliOkuyucu.Kolon<T>(anahtarKolon, idSec) }, filtre);
+            return yasakliyiAt ? (await Yasakli()).Suz(satirlar) : satirlar;
+        }
 
         // oyuncu_sezon_istatistikleri'nin birincil anahtarı (049); okunan kolonlar bunları içermelidir
         private static readonly SayfaliOkuyucu.Kolon<SezonIstatistigi>[] SezonAnahtari =

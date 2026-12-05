@@ -724,4 +724,38 @@ public class BingoSoruSeciciTests
             Assert.True(uyan <= 4, $"Tohum {tohum}: kalabalık lig kutusuna destede {uyan} oyuncu uyuyor");
         }
     }
+
+    // ---------------- Yasaklı içerik (058) ----------------
+
+    [Fact]
+    public void Sec_DestedeYasakliOyuncuYok_IsrailUyrukluOyuncuOlabilir()
+    {
+        var veri = ZenginVeri();
+        // İkisi de bütün kategorilere uyan ünlü: destenin en kolay adayları. "israilli" İsrail uyruklu (yasakli_ulkeler
+        // oyuncuları etkilemez), "yasakli" yasakli_oyuncular'da.
+        foreach (var (k, (oyuncular, oynayanlar)) in veri.Kategoriler)
+        {
+            oyuncular.UnionWith(new[] { "yasakli", "israilli" });
+            oynayanlar.UnionWith(new[] { "yasakli", "israilli" });
+        }
+        veri.Kademeler["yasakli"] = Kademe.Unlu;
+        veri.Kademeler["israilli"] = Kademe.Unlu;
+        var yasakli = new YasakliIcerik(new[] { "yasakli" }, new[] { "Israel" });
+
+        // Gece işi gibi: kategorilerin oyuncuları ve kademeler yasaklı oyuncudan süzülür
+        var adaylar = veri.Adaylar().Select(a => new Aday(a.Kategori, yasakli.Suz(a.Oyuncular), yasakli.Suz(a.Oynayanlar))).ToList();
+        var kademeler = veri.Kademeler.Where(k => !yasakli.OyuncuYasakli(k.Key)).ToDictionary(k => k.Key, k => k.Value);
+
+        bool suzgecsizYasakli = false, israilliGeldi = false;
+        for (int tohum = 0; tohum < 60; tohum++)
+        {
+            var kart = new BingoSoruSecici(new Random(tohum)).Sec(adaylar, kademeler, veri.EkBilinenler);
+            Assert.NotNull(kart);
+            Assert.DoesNotContain("yasakli", kart!.Deste);
+            israilliGeldi |= kart.Deste.Contains("israilli");
+            suzgecsizYasakli |= veri.Sec(tohum)!.Deste.Contains("yasakli");
+        }
+        Assert.True(suzgecsizYasakli, "Kontrol: süzgeç olmadan yasaklı oyuncu destede hiç çıkmadı");
+        Assert.True(israilliGeldi, "İsrail uyruklu oyuncu desteden çıkarılmamalı");
+    }
 }
