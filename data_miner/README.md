@@ -31,6 +31,20 @@ Hatalı bir liste için önce `kaynakli_sayfalar.json`'da o listenin `sayfa`, `b
 aile tekrar çekilir: `python kaynakli_listeler.py --kod K4`. Sayfada uygun tablo hiç yoksa liste Adım 1'deki elle CSV ile
 (`--top10-elle`, kaynak adresiyle) girilir.
 
+## Forma numaraları (Top 10, Adım 7b)
+
+Önce `supabase/migrations/057_forma_numaralari.sql` çalıştırılmış ve Transfermarkt API açık olmalıdır.
+
+1. `python forma_numaralari.py`: 19 kulübün 2000/01'den son biten sezona Transfermarkt kadrolarındaki forma numaraları
+   (~494 istek) ve 12 milli takımın Dünya Kupası, EURO ve Copa América kadrolarındaki 7 ve 10 numaralar (Wikipedia).
+   `oyuncu_forma_numaralari`'na yazar. Rapor `forma_rapor.txt`'ye de yazılır (repoya girmez). `--dene` veritabanına
+   yazmaz; `--kulup` / `--milli` sadece birini çeker; `--hepsi` çekilmiş kulüp-sezonları da yeniden çeker.
+2. Yeni oyuncu eklendiyse: `python wikipedia.py`, `python milli_takimlar.py`, `python kademeler.py`.
+3. Backend'de `dotnet run -- --top10-forma-kontrol`: Galatasaray ve Real Madrid F1, Brezilya F3 listeleri.
+
+Kadrosu alınamayan kulüp-sezon raporda `!!` ile yazılır; tekrar çalıştırınca sadece eksikler çekilir. Gece işi kadrosu
+olmayan kulüp-sezonu "veri eksik" sayar ve o kulübün listesini reddeder.
+
 ## Düzenli bakım
 
 | Ne zaman | Komut | Neden |
@@ -38,5 +52,7 @@ aile tekrar çekilir: `python kaynakli_listeler.py --kod K4`. Sayfada uygun tabl
 | Her ayın 1'i, kendiliğinden | `guncel_degerler.py` (Cloud Run işi `scoutiq-guncel-degerler`, kurulum: `CLOUD_RUN.md`) | Top 10 bankası "şu an en değerli" listelerini sadece `profil_cekim_tarihi` son 35 gün içindeyse üretir. Elle çalıştırmak gerekmez; en son çekim 35 günden eskiyse backend'in 20.00 çalışması uyarı e-postası gönderir. Yerelde elle de çalıştırılabilir: `python guncel_degerler.py`. |
 | Her yaz, Haziran sonu | `python sezon_istatistikleri.py --guncelle` | Biten sezonun son hâli: son iki sezonda satırı olan oyuncular yeniden çekilir. |
 | Ayda bir | `python kaynakli_listeler.py --kod K7,K8` | Hoca değişince son 10 hoca listeleri değişir. |
+| Her yaz, sezon bitince | `python forma_numaralari.py --kulup` | Biten sezonun kadro numaraları; çekilmezse F1/F2 listeleri "veri eksik" diye reddedilir. |
+| Her büyük turnuvadan sonra | `python forma_numaralari.py --milli` | Yeni turnuva `TURNUVALAR`'a eklenir, sonra çekilir. |
 | Her yaz, finallerden sonra | `python kaynakli_listeler.py` | Biten sezonun gol krallıkları, kupa finalleri ve Kopa/Yashin listeleri. |
 | Yeni oyuncu eklenince | `python toplu_cekim.py` | Sezon istatistikleri dahil bütün adımlar yeni oyuncular için çalışır. |

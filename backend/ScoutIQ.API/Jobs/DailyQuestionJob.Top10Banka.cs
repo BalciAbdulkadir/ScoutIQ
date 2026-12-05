@@ -264,6 +264,7 @@ namespace ScoutIQ.API.Jobs
                 GuncelDegerler = await GuncelDegerleriOku(bugun),
                 KaynakListeleri = await KaynakListeleriniOku(),
                 Hocalar = await HocaIsimleriniOku(),
+                FormaNumaralari = await FormaNumaralariniOku(),
             };
             var listeler = Top10Ureticiler.HepsiniUret(veri, bugun)
                 .Select(a => Top10Banka.Kontrol(a, kademeler, veri.BilinirlikSirasi, yasakli)).ToList();
@@ -577,6 +578,71 @@ namespace ScoutIQ.API.Jobs
             {
                 Console.WriteLine($"Uyarı: Teknik direktör isimleri okunamadı, hoca listelerinde kaynaktaki isim yazıldı: {ex.Message}");
                 return null;
+            }
+        }
+
+        // ---------------- Forma numaraları (Adım 7b) ----------------
+
+        // oyuncu_forma_numaralari (057). Okunamazsa null: F şablonları bu doldurmada liste üretmez, bankadaki F listelerine
+        // dokunulmaz.
+        private async Task<List<Top10SoruSecici.FormaSatiri>?> FormaNumaralariniOku()
+        {
+            try
+            {
+                var satirlar = (await HepsiniOku<OyuncuFormaNumarasi>(
+                        "id, oyuncu_id, kaynak_isim, sezon, kulup_tm_id, milli_takim, turnuva, numara", f => f.Id))
+                    .Select(f => new Top10SoruSecici.FormaSatiri(f.OyuncuId, f.KaynakIsim, f.Sezon,
+                        f.KulupTmId?.ToString(System.Globalization.CultureInfo.InvariantCulture), f.MilliTakim, f.Turnuva, f.Numara))
+                    .ToList();
+                Console.WriteLine($"Top 10: {satirlar.Count} forma numarası satırı okundu " +
+                                  $"({satirlar.Count(f => f.KulupTmId != null)} kulüp, {satirlar.Count(f => f.MilliTakim != null)} milli takım).");
+                return satirlar;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Uyarı: Forma numaraları okunamadı, F şablonları bu doldurmada üretilmedi " +
+                                  $"(057_forma_numaralari.sql çalıştırıldı mı?): {ex.Message}");
+                return null;
+            }
+        }
+
+        // ---------------- --top10-forma-kontrol ----------------
+
+        // Forma listelerini bankaya yazmadan kontrol eder: verilen şablonun (varsayılan F1) Galatasaray, Real Madrid ve
+        // F3'ün Brezilya listesini üretip ortak kontrolden geçirir ve terminale yazar (durum, neden, satırlar, ipuçları).
+        // Wikipedia ve Transfermarkt'la elle karşılaştırmak içindir. F1 kulüp listesi olduğu için Brezilya F3'ten gelir.
+        // dotnet run -- --top10-forma-kontrol
+        public async Task Top10FormaKontrol()
+        {
+            var bugun = UretimCalismasi.TurkiyeBugun(DateTime.UtcNow);
+            var kademeler = await KademeleriOku();
+            var siralar = await BilinirlikSiralariniOku();
+            var oyuncular = (await HepsiniOku<Oyuncu>("id, isim, uyruk", o => o.Id))
+                .ToDictionary(o => o.Id, o => new Top10SoruSecici.OyuncuBilgisi(o.Isim, o.Uyruk));
+            var formalar = await FormaNumaralariniOku();
+            if (formalar == null) return;
+            var veri = new Top10SoruSecici.Veri(new List<Kulup>(), new List<Top10SoruSecici.Transfer>(), oyuncular,
+                new List<Top10SoruSecici.BallonDorSatiri>(), siralar,
+                await SezonIstatistikleriniOku(Top10Ureticiler.SonBitenSezonYili(bugun), oyuncular),
+                FormaNumaralari: formalar);
+
+            foreach (var (sablon, anahtar) in new[] { ("F1", "141"), ("F1", "418"), ("F3", "Brazil") })
+            {
+                var aday = new FormaUretici(sablon).Uret(veri, bugun).FirstOrDefault(l => l.Anahtar == anahtar);
+                if (aday == null)
+                {
+                    Console.WriteLine($"\n[{sablon} {anahtar}] liste üretilmedi (veri yok ya da 10 farklı oyuncu çıkmadı).");
+                    continue;
+                }
+                var liste = Top10Banka.Kontrol(aday, kademeler, siralar);
+                Console.WriteLine($"\n[{sablon} {anahtar}] {liste.Baslik}" + (liste.AltBaslik == null ? "" : $" ({liste.AltBaslik})"));
+                Console.WriteLine($"   Durum: {liste.Durum}, {liste.UnluSayisi} ünlü" + (liste.DurumNedeni == null ? "" : $" · {liste.DurumNedeni}"));
+                foreach (var s in liste.Satirlar)
+                {
+                    var kademe = s.CevapId != null && kademeler.TryGetValue(s.CevapId, out var k) ? k.ToString() : "-";
+                    Console.WriteLine($"   {s.Sira,2}. {s.Isim} ({s.Uyruk}) · {s.SatirIpucu} · {kademe}" +
+                                      (s.CevapId == null ? "  <- eşleşmedi" : ""));
+                }
             }
         }
 
