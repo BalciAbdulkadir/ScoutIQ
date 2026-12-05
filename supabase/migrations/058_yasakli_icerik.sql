@@ -45,7 +45,8 @@
 --   elle_karar işaretlenir.
 --
 -- Kontrol (çalıştırdıktan sonra):
---   select count(*) from public.yasakli_oyuncular;                                                         -> 2
+--   select o.isim, o.transfermarkt_id from public.yasakli_oyuncular y join public.oyuncular o on o.id = y.oyuncu_id;
+--                                                     -> Hakan Şükür, Arif Erdem + veride bulunan 5 ek isim (en fazla 7)
 --   select ulke from public.yasakli_ulkeler;                                                               -> Israel
 --   select relrowsecurity from pg_class where relname in ('yasakli_oyuncular', 'yasakli_ulkeler');        -> true, true
 --   select count(*) from pg_policies where tablename in ('yasakli_oyuncular', 'yasakli_ulkeler');          -> 0
@@ -74,6 +75,31 @@ insert into public.yasakli_oyuncular (oyuncu_id, sebep) values
     ('0b74a521-1b50-4f84-8aab-dad400b2c391', 'celal kararı 5 Aralık 2026'),
     ('657a9b35-0a6d-44a1-985b-c5f384d8720b', 'celal kararı 5 Aralık 2026')
 on conflict do nothing;
+
+-- Ek yasaklı oyuncular (celal kararı 5 Aralık 2026). Kimlikleri repoda olmadığı için isimle (isim_sadelestir, 003)
+-- bulunur: aynı isimde birden fazla oyuncu varsa dosya hata verip hiçbir şey uygulanmaz (yerine kimlik yazılmalı);
+-- hiç yoksa uyarı (notice) verilir, oyuncu veride olmadığı için oyunlarda da çıkamaz.
+do $$
+declare
+    v_isim text;
+    v_sayi integer;
+begin
+    foreach v_isim in array array['Zafer Biryol', 'İsmail Demiriz', 'Bekir İrtegün', 'Uğur Boral', 'Ömer Çatkıç'] loop
+        select count(*) into v_sayi from public.oyuncular o where o.isim_sade = public.isim_sadelestir(v_isim);
+        if v_sayi > 1 then
+            raise exception '058: "%" isminde % oyuncu var, yasakli_oyuncular''a kimlikle eklenmeli', v_isim, v_sayi;
+        elsif v_sayi = 0 then
+            raise notice '058: "%" oyuncular tablosunda yok, eklenmedi', v_isim;
+        else
+            insert into public.yasakli_oyuncular (oyuncu_id, sebep)
+            select o.id, 'celal kararı 5 Aralık 2026'
+            from public.oyuncular o
+            where o.isim_sade = public.isim_sadelestir(v_isim)
+            on conflict do nothing;
+        end if;
+    end loop;
+end;
+$$;
 
 -- 2) Yasaklı ülkeler: sadece başlıklar (milli takım, kulüp, lig); oyuncuları etkilemez
 create table if not exists public.yasakli_ulkeler (
