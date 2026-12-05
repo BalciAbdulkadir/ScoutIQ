@@ -36,6 +36,8 @@
 --   oyuncu_ara (048), kesisim_cevap_kontrol (019), kesisim_cevap (040), get_ortak_oyuncular (000),
 --   kesisim_ornek_cevaplar (037), izgara_baslik_oyunculari (054), izgara_lig_oyunculari (054), izgara_tahmin (046),
 --   izgara_ornek_cevaplar (037), bingo_ornek_cevaplar (037), top10_tahmin_cevap (055).
+--   izgara_baslik_oyunculari ve izgara_lig_oyunculari security invoker'dır ama uygulamaya kapalıdır (054): sadece
+--   security definer fonksiyonlardan ve backend'den (service_role) çağrılır, bu yüzden yasaklı tabloyu görürler.
 --   Yasaklı oyuncu tahmin edilirse "listede / hücrede / çiftte yok" gibi davranılır, ayrı hata mesajı yoktur.
 --
 -- Top 10 bankası: durumu red olmayan ve satırlarından birinin cevabı yasaklı oyuncu olan ya da konusu yasaklı ülke olan
@@ -369,7 +371,7 @@ as $$
     where p_baslik ->> 'tip' = 'kita'
       and u.kita = p_baslik ->> 'tm_id'
     union
-    select x.oyuncu_id
+    select b.oyuncu_id
     from public.basari_kategorileri bk
     join public.oyuncu_basarilari b on b.baslik = any (bk.tm_basliklari)
     where p_baslik ->> 'tip' = 'basari'
