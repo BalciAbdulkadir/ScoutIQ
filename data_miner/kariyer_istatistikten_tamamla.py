@@ -29,7 +29,7 @@ from pathlib import Path
 from main import supabase
 
 SAYFA_BOYUTU = 1000  # Supabase tek istekte en fazla 1000 satır döndürür
-IN_PARCA = 200  # in_() filtresine tek seferde verilen oyuncu sayısı
+IN_PARCA = 100  # in_() filtresine tek seferde verilen oyuncu sayısı (UUID'ler adresi uzatır)
 ILK_GECERLI_SEZON = 2000
 RAPOR = Path(__file__).with_name("kariyer_tamamla_rapor.txt")
 
@@ -221,6 +221,9 @@ if __name__ == "__main__":
     sirali = sorted(eksikler.items(), key=lambda t: (
         kulupler[t[0][1]]["isim"], isimler.get(t[0][0], ""), t[0][0]))
 
+    ligsiz = [c for c in eksikler if not kulupler[c[1]]["lig"]]
+    ligsiz_kulupler = {kulupler[c[1]]["isim"] for c in ligsiz}
+
     satirlar = [
         f"Kariyer tamamlama raporu ({date.today().isoformat()}, {'YAZ' if yaz_modu else 'sadece rapor'})",
         f"Okunan istatistik satırı ({ILK_GECERLI_SEZON}–{son_yil}, maç > 0): {okunan}",
@@ -229,6 +232,9 @@ if __name__ == "__main__":
         f"kulupler'de olmayan kulüp (atlandı): {len(kulupsuz)} kulüp",
         f"Yasaklı ülke ({', '.join(yasakli_ulkeler) or 'yok'}) kulübü: {len(yasakli_kulupler)} kulüp, "
         f"{yasakli_atlanan} çift atlandı",
+        f"Ligi boş kulüpte eksik çift: {len(ligsiz)} çift, {len(ligsiz_kulupler)} kulüp. Yasaklı ülke kontrolü lig "
+        f"kimliğine bakar, bu kulüplerde yapılamaz; --yaz'dan önce isimlerine bakın: "
+        f"{', '.join(sorted(ligsiz_kulupler)) or '-'}",
         "",
         "isim | kulüp | ilk–son sezon | maç",
     ]
