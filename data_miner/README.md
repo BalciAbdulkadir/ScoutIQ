@@ -45,6 +45,22 @@ aile tekrar çekilir: `python kaynakli_listeler.py --kod K4`. Sayfada uygun tabl
 Kadrosu alınamayan kulüp-sezon raporda `!!` ile yazılır; tekrar çalıştırınca sadece eksikler çekilir. Gece işi kadrosu
 olmayan kulüp-sezonu "veri eksik" sayar ve o kulübün listesini reddeder.
 
+## Kariyeri sezon istatistiklerinden tamamlama
+
+`kariyer_gecmisi` sezon kadrolarından (`main.py`) dolar. Devre arasında ayrılan oyuncu kadroda görünmez (ör. Álvaro
+Morata, Milan 2024/25); Kesişim, Izgara ve Bingo'nun kulüp kontrolü sadece `kariyer_gecmisi`'ne baktığı için doğru cevap
+yanlış sayılır. `kariyer_istatistikten_tamamla.py`, `oyuncu_sezon_istatistikleri`'nde maçı olup `kariyer_gecmisi`'nde
+satırı olmayan oyuncu-kulüp çiftlerini bulur. Sadece 2000 ile bugünkü yıl arasındaki sezonlar ve `kulupler`'de olan
+kulüpler sayılır (yeni kulüp eklenmez); yasaklı ülkelerin (İsrail) kulüpleri atlanır. Var olan satırlara dokunmaz,
+tekrar çalıştırmak güvenlidir. Sırayla:
+
+1. `python kariyer_istatistikten_tamamla.py`: sadece rapor. Eksik çiftler ("isim | kulüp | ilk–son sezon | maç")
+   ekrana ve `kariyer_tamamla_rapor.txt`'ye (repoya girmez) yazılır; liste gözle kontrol edilir.
+2. `python kariyer_istatistikten_tamamla.py --yaz`: eksik çiftleri `kariyer_sezon_ekle` ile yazar.
+3. `python kademeler.py`: yeni satırların `mac_sayisi` burada dolar (kademe ve 20 maç sınırı onu kullanır).
+
+Geçmiş skorlar değişmez. `sezon_istatistikleri.py --guncelle` ya da `toplu_cekim.py`'den sonra tekrar çalıştırılabilir.
+
 ## Düzenli bakım
 
 | Ne zaman | Komut | Neden |

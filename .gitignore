@@ -116,6 +116,8 @@ eggs/
 # Sadece Python klasörüyle sınırlı: genel "lib/" kuralı Flutter'ın mobile/lib klasörünü de yok sayıyordu
 data_miner/lib/
 data_miner/lib64/
+# Rapor dosyalari (repoya girmez)
+data_miner/kariyer_tamamla_rapor.txt
 parts/
 sdist/
 var/
