@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/screens/profil_screen.dart';
+import 'package:mobile/services/paylasim.dart';
 
 // Repo kökündeki web_sitesi/ (footylore.web.app): Google izin ekranı ve Google Play için ana sayfa, gizlilik politikası ve
 // hesap silme sayfası. Sitede JavaScript, çerez ve takip kodu olmaz; dışarıya istek atılmaz.
@@ -35,11 +36,13 @@ void main() {
     }
   });
 
-  test('ana sayfa çerez ve takip kodu olmadığını yazar, gizlilik bağlantısı görünür', () {
+  test('ana sayfa çerez ve takip kodu olmadığını yazar, gizlilik ve Google Play bağlantısı görünür', () {
     final ana = oku('index.html');
     expect(ana, contains('çerez, analitik ve takip kodu yoktur'));
     expect(ana, contains('href="/gizlilik"'));
-    expect(ana, contains("Yakında Google Play'de"));
+    // Play bağlantısı uygulamanın paylaşım metnindekiyle aynı
+    expect(ana, contains('<a class="play" href="$playStoreLinki">'));
+    expect(ana, isNot(contains('Yakında')));
   });
 
   test('her sayfanın altında gizlilik, hesap silme, iletişim ve son güncelleme var', () {

@@ -165,14 +165,22 @@ a {
   margin: 0 0 24px;
 }
 
-/* "Yakında Google Play'de": uygulama yayında değilken tıklanamaz */
+/* "Google Play'den indir": uygulamanın Play Store sayfasına gider */
 .play {
   display: inline-block;
   padding: 12px 22px;
-  border: 1.5px dashed var(--vurgu);
+  border: 1.5px solid var(--vurgu);
   border-radius: 6px;
-  color: var(--vurgu);
+  background: var(--vurgu);
+  color: var(--arka-plan);
   font-weight: 600;
+  text-decoration: none;
+}
+
+.play:hover,
+.play:focus-visible {
+  background: transparent;
+  color: var(--vurgu);
 }
 
 /* Oyun kartları */
