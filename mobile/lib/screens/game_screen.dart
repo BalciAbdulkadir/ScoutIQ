@@ -40,7 +40,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final state = ref.watch(gameProvider(_secim));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('KESİŞİM'), actions: const [KurallarDugmesi(oyun: 'kesisim'), SizedBox(width: 4)]),
+      appBar: AppBar(title: const Text('FL KESİŞİM'), actions: const [KurallarDugmesi(oyun: 'kesisim'), SizedBox(width: 4)]),
       body: TahtaZemini(child: SafeArea(child: _govde(state))),
     );
   }

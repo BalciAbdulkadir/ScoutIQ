@@ -40,7 +40,7 @@ class Top10Screen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TOP 10'),
+        title: const Text('FL TOP 10'),
         actions: [
           const KurallarDugmesi(oyun: 'top10'),
           if (oynaniyor)

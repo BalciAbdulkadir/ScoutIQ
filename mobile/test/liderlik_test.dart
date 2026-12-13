@@ -95,8 +95,8 @@ void main() {
 
     await tester.tap(find.text('BU HAFTA'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Izgara'));
-    await tester.tap(find.text('Izgara'));
+    await tester.ensureVisible(find.text('FL Izgara'));
+    await tester.tap(find.text('FL Izgara'));
     await tester.pumpAndSettle();
 
     expect(depo.liderlikIstekleri, [

@@ -23,16 +23,16 @@ class SahtePaylasici implements Paylasici {
 void main() {
   group('Metinler', () {
     test('başlık: zorluk ve süre varsa yazar, yoksa yazmaz', () {
-      expect(paylasimBasligi(oyunAdi: 'Izgara', zorluk: 'zor', sure: 60), 'FootyLore · Izgara · Zor · 60 sn');
-      expect(paylasimBasligi(oyunAdi: 'Bingo', sure: 90), 'FootyLore · Bingo · 90 sn');
-      expect(paylasimBasligi(oyunAdi: 'Top 10'), 'FootyLore · Top 10');
-      expect(paylasimBasligi(oyunAdi: 'Kesişim', zorluk: 'kolay', sure: null), 'FootyLore · Kesişim · Kolay');
+      expect(paylasimBasligi(oyunAdi: 'FL Izgara', zorluk: 'zor', sure: 60), 'FootyLore · FL Izgara · Zor · 60 sn');
+      expect(paylasimBasligi(oyunAdi: 'FL Bingo', sure: 90), 'FootyLore · FL Bingo · 90 sn');
+      expect(paylasimBasligi(oyunAdi: 'FL Top 10'), 'FootyLore · FL Top 10');
+      expect(paylasimBasligi(oyunAdi: 'FL Kesişim', zorluk: 'kolay', sure: null), 'FootyLore · FL Kesişim · Kolay');
     });
 
     test('Izgara: 3x3 kare, skor son satırda, seri ve Play linki', () {
       final metin = izgaraPaylasimi(doluHucreler: {0, 1, 3, 4, 5, 7, 8}, zorluk: 'zor', sure: 60, seri: 6);
 
-      expect(metin, 'FootyLore · Izgara · Zor · 60 sn\n'
+      expect(metin, 'FootyLore · FL Izgara · Zor · 60 sn\n'
           '🟩🟩⬛\n'
           '🟩🟩🟩\n'
           '⬛🟩🟩   7/9\n'
@@ -49,14 +49,14 @@ void main() {
     test('Bonservis: 5 tahmin için doğru/yanlış sırası', () {
       final metin = bonservisPaylasimi(sonuclar: [false, true, true, true, true], zorluk: 'kolay', sure: 90);
 
-      expect(metin.split('\n'), ['FootyLore · Bonservis · Kolay · 90 sn', '🟥🟩🟩🟩🟩   4/5', playStoreLinki]);
+      expect(metin.split('\n'), ['FootyLore · FL Bonservis · Kolay · 90 sn', '🟥🟩🟩🟩🟩   4/5', playStoreLinki]);
     });
 
     test('Bingo: 4x3 kart, zorluk yazmaz', () {
       final metin = bingoPaylasimi(doluKutular: {0, 1, 2, 3, 5, 6, 8, 9, 11}, sure: null);
 
       expect(metin.split('\n'), [
-        'FootyLore · Bingo',
+        'FootyLore · FL Bingo',
         '🟩🟩🟩',
         '🟩⬛🟩',
         '🟩⬛🟩',
@@ -69,7 +69,7 @@ void main() {
       final metin = top10Paylasimi(bulunanSiralar: {1, 2, 4, 6, 7, 9, 10}, kalanCan: 1, seri: 3);
 
       expect(metin.split('\n'), [
-        'FootyLore · Top 10',
+        'FootyLore · FL Top 10',
         '🟩🟩⬛🟩⬛',
         '🟩🟩⬛🟩🟩   7/10',
         '❤️🤍🤍',
@@ -109,7 +109,7 @@ void main() {
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
 
-      expect(paylasici.paylasilanlar.single, startsWith('FootyLore · Top 10\n⬛⬛🟩⬛⬛'));
+      expect(paylasici.paylasilanlar.single, startsWith('FootyLore · FL Top 10\n⬛⬛🟩⬛⬛'));
       expect(paylasici.paylasilanlar.single, contains('🔥 4 gün seri'));
       expect(paylasici.paylasilanlar.single, isNot(contains('Arda')));
       expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'top10'});
@@ -143,7 +143,7 @@ void main() {
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
 
-      expect(paylasici.paylasilanlar.single.split('\n').take(2), ['FootyLore · Kesişim · Zor', '🟩🟥🟩🟥🟥   2/5']);
+      expect(paylasici.paylasilanlar.single.split('\n').take(2), ['FootyLore · FL Kesişim · Zor', '🟩🟥🟩🟥🟥   2/5']);
     });
   });
 }

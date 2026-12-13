@@ -48,7 +48,7 @@ class IzgaraScreen extends ConsumerWidget {
         title: Row(
           children: [
             // Dar ekranlarda "Pes et" butonuna yer kalsın diye isim kısalabilir
-            const Flexible(child: Text('IZGARA', overflow: TextOverflow.ellipsis)),
+            const Flexible(child: Text('FL IZGARA', overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 10),
             OyunEtiketi(metin: zorluk.ad, renk: zorlukRengi(zorluk)),
           ],

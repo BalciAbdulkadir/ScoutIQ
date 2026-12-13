@@ -26,6 +26,13 @@ Future<void> kartiGoster(WidgetTester tester, OyunModu mod, int? skor,
 }
 
 void main() {
+  // 13 Aralık 2026 kararı: her oyunun görünen adı "FL " önekiyle başlar. Yeni eklenen oyunda önek unutulursa kırılır.
+  test('her oyunun adı "FL " ile başlar', () {
+    for (final mod in oyunModlari) {
+      expect(mod.baslik, startsWith('FL '), reason: mod.tip);
+    }
+  });
+
   testWidgets('bugün oynanmamış aktif oyunda "Oyna" yazar', (tester) async {
     await kartiGoster(tester, kesisim, null);
 

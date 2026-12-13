@@ -35,7 +35,7 @@ class BingoScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('BİNGO'),
+        title: const Text('FL BİNGO'),
         actions: [
           const KurallarDugmesi(oyun: 'bingo'),
           if (oynaniyor)

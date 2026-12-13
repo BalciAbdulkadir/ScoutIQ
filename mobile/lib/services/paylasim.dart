@@ -10,7 +10,7 @@ const _dogru = '🟩';
 const _yanlis = '🟥';
 const _bos = '⬛';
 
-// "FootyLore · Izgara · Zor · 60 sn". Zorluksuz oyunda zorluk, süresiz oyunda süre yazmaz.
+// "FootyLore · FL Izgara · Zor · 60 sn". Zorluksuz oyunda zorluk, süresiz oyunda süre yazmaz.
 String paylasimBasligi({required String oyunAdi, String? zorluk, int? sure}) => [
       'FootyLore',
       oyunAdi,
@@ -42,7 +42,7 @@ String _soruSirasi(List<bool> sonuclar, int soruSayisi) => [
 String kesisimPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, String? zorluk, int? sure, int? seri, int? puan}) {
   final dogru = sonuclar.where((d) => d).length;
   return _metin(
-    paylasimBasligi(oyunAdi: 'Kesişim', zorluk: zorluk, sure: sure),
+    paylasimBasligi(oyunAdi: 'FL Kesişim', zorluk: zorluk, sure: sure),
     ['${_soruSirasi(sonuclar, soruSayisi)}   $dogru/$soruSayisi'],
     seri,
     puan,
@@ -52,7 +52,7 @@ String kesisimPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, Strin
 String bonservisPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, String? zorluk, int? sure, int? seri, int? puan}) {
   final dogru = sonuclar.where((d) => d).length;
   return _metin(
-    paylasimBasligi(oyunAdi: 'Bonservis', zorluk: zorluk, sure: sure),
+    paylasimBasligi(oyunAdi: 'FL Bonservis', zorluk: zorluk, sure: sure),
     ['${_soruSirasi(sonuclar, soruSayisi)}   $dogru/$soruSayisi'],
     seri,
     puan,
@@ -70,7 +70,7 @@ List<String> _kutular({required Set<int> dolu, required int satir, required int 
 
 // Izgara: 3x3, hücre sırası satır satır (0 sol üst, 8 sağ alt)
 String izgaraPaylasimi({required Set<int> doluHucreler, String? zorluk, int? sure, int? seri, int? puan}) => _metin(
-      paylasimBasligi(oyunAdi: 'Izgara', zorluk: zorluk, sure: sure),
+      paylasimBasligi(oyunAdi: 'FL Izgara', zorluk: zorluk, sure: sure),
       _kutular(dolu: doluHucreler, satir: 3, sutun: 3),
       seri,
       puan,
@@ -78,7 +78,7 @@ String izgaraPaylasimi({required Set<int> doluHucreler, String? zorluk, int? sur
 
 // Bingo: 4 satır 3 sütunluk kart, zorluk modu yok
 String bingoPaylasimi({required Set<int> doluKutular, int? sure, int? seri, int? puan}) => _metin(
-      paylasimBasligi(oyunAdi: 'Bingo', sure: sure),
+      paylasimBasligi(oyunAdi: 'FL Bingo', sure: sure),
       _kutular(dolu: doluKutular, satir: 4, sutun: 3),
       seri,
       puan,
@@ -97,7 +97,7 @@ String top10Paylasimi({
   String satir(int bas) => [for (var s = bas; s < bas + 5; s++) bulunanSiralar.contains(s) ? _dogru : _bos].join();
   final canlar = '${'❤️' * kalanCan}${'🤍' * (toplamCan - kalanCan).clamp(0, toplamCan)}';
   return _metin(
-    paylasimBasligi(oyunAdi: 'Top 10'),
+    paylasimBasligi(oyunAdi: 'FL Top 10'),
     [satir(1), '${satir(6)}   ${bulunanSiralar.length}/10', if (!cansiz) canlar],
     seri,
     puan,
