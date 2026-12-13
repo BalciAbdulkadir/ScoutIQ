@@ -114,11 +114,11 @@ enum LiderlikDonemi {
 // Liderlik tablosundaki oyun filtresi: null bütün oyunlar
 const liderlikOyunlari = <({String? kod, String ad})>[
   (kod: null, ad: 'Hepsi'),
-  (kod: 'kesisim', ad: 'Kesişim'),
-  (kod: 'bonservis', ad: 'Bonservis'),
-  (kod: 'izgara', ad: 'Izgara'),
-  (kod: 'bingo', ad: 'Bingo'),
-  (kod: 'top10', ad: 'Top 10'),
+  (kod: 'kesisim', ad: 'FL Kesişim'),
+  (kod: 'bonservis', ad: 'FL Bonservis'),
+  (kod: 'izgara', ad: 'FL Izgara'),
+  (kod: 'bingo', ad: 'FL Bingo'),
+  (kod: 'top10', ad: 'FL Top 10'),
 ];
 
 // Kullanıcının takma adı. varsayilan: henüz seçmedi, tabloda "Oyuncu 3FA9" görünüyor.

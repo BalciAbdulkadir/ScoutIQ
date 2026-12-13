@@ -96,9 +96,9 @@ void main() {
   testWidgets("oyunlar kategorisiz tek ızgarada, zorluklu oyunlarda K O Z, Bingo ve Top 10'da tek mod yazar", (tester) async {
     await anaMenuyuAc(tester);
 
-    expect(find.text('KESİŞİM'), findsOneWidget);
-    expect(find.text('BONSERVİS'), findsOneWidget);
-    expect(find.text('IZGARA'), findsOneWidget);
+    expect(find.text('FL KESİŞİM'), findsOneWidget);
+    expect(find.text('FL BONSERVİS'), findsOneWidget);
+    expect(find.text('FL IZGARA'), findsOneWidget);
     expect(find.text('K'), findsNWidgets(3));
     expect(find.text('O'), findsNWidgets(3));
     expect(find.text('Z'), findsNWidgets(3));
@@ -110,7 +110,7 @@ void main() {
     final depo = SahteOyunDeposu();
     await anaMenuyuAc(tester, ekOverridelar: [oyunDeposuProvider.overrideWithValue(depo)]);
 
-    await tester.tap(find.text('KESİŞİM'));
+    await tester.tap(find.text('FL KESİŞİM'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
 
@@ -145,7 +145,7 @@ void main() {
 
     expect(find.text('ZOR'), findsOneWidget);
 
-    await tester.tap(find.text('BONSERVİS'));
+    await tester.tap(find.text('FL BONSERVİS'));
     await tester.pumpAndSettle();
 
     expect(find.text('ZORLUK SEÇ'), findsNothing);
@@ -171,7 +171,7 @@ void main() {
     final depo = SahteOyunDeposu()..oyun = {'id': 'izgara-1', 'soru_verisi': ornekTahta};
     await anaMenuyuAc(tester, ekOverridelar: [oyunDeposuProvider.overrideWithValue(depo)]);
 
-    await tester.tap(find.text('IZGARA'));
+    await tester.tap(find.text('FL IZGARA'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
 
@@ -209,7 +209,7 @@ void main() {
   testWidgets('Bonservis süresiz seçilince sayaçsız açılır', (tester) async {
     await anaMenuyuAc(tester, ekOverridelar: [oyunDeposuProvider.overrideWithValue(SahteOyunDeposu())]);
 
-    await tester.tap(find.text('BONSERVİS'));
+    await tester.tap(find.text('FL BONSERVİS'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
     await tester.tap(find.text('KOLAY'));
@@ -234,7 +234,7 @@ void main() {
       ekOverridelar: [oyunDeposuProvider.overrideWithValue(depo)],
     );
 
-    await tester.tap(find.text('KESİŞİM'));
+    await tester.tap(find.text('FL KESİŞİM'));
     await tester.pumpAndSettle();
 
     expect(find.text('1 · ZORLUK SEÇ'), findsNothing);
@@ -260,7 +260,7 @@ void main() {
     expect(find.text('Devam et'), findsOneWidget);
     expect(find.text('ORTA'), findsOneWidget);
 
-    await tester.tap(find.text('BONSERVİS'));
+    await tester.tap(find.text('FL BONSERVİS'));
     await tester.pumpAndSettle();
 
     expect(find.text('1 · ZORLUK SEÇ'), findsNothing);
@@ -273,7 +273,7 @@ void main() {
   testWidgets('zorluk seçiminden geri dönülebilir', (tester) async {
     await anaMenuyuAc(tester);
 
-    await tester.tap(find.text('IZGARA'));
+    await tester.tap(find.text('FL IZGARA'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
     await tester.tap(find.text('ZOR'));
@@ -295,7 +295,7 @@ void main() {
 
     expect(find.text('Devam et'), findsOneWidget);
 
-    await tester.tap(find.text('IZGARA'));
+    await tester.tap(find.text('FL IZGARA'));
     await tester.pumpAndSettle();
 
     // Seçim açılmadı, doğrudan orta tahta açıldı
@@ -316,7 +316,7 @@ void main() {
       ekOverridelar: [oyunDeposuProvider.overrideWithValue(depo)],
     );
 
-    await tester.tap(find.text('IZGARA'));
+    await tester.tap(find.text('FL IZGARA'));
     await tester.pumpAndSettle();
 
     expect(find.text('1 · ZORLUK SEÇ'), findsNothing);
@@ -344,7 +344,7 @@ void main() {
 
     expect(find.text('YAKINDA'), findsNothing);
 
-    await tester.tap(find.text('BİNGO'));
+    await tester.tap(find.text('FL BİNGO'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
     expect(find.text('1 · ZORLUK SEÇ'), findsNothing);
@@ -367,7 +367,7 @@ void main() {
   testWidgets('oyuna ilk dokunuşta önce kurallar ve puanlama gösterilir, kurallara geri dönülebilir', (tester) async {
     await anaMenuyuAc(tester);
 
-    await tester.tap(find.text('KESİŞİM'));
+    await tester.tap(find.text('FL KESİŞİM'));
     await tester.pumpAndSettle();
 
     expect(find.text('NASIL OYNANIR'), findsOneWidget);
@@ -389,15 +389,15 @@ void main() {
     await anaMenuyuAc(tester);
 
     for (final (oyun, puan) in [
-      ('BONSERVİS', 'Her doğru 12 puan'),
-      ('IZGARA', 'Her dolu kutu 10 puan'),
-      ('BİNGO', 'Her dolu kutu 8 puan'),
+      ('FL BONSERVİS', 'Her doğru 12 puan'),
+      ('FL IZGARA', 'Her dolu kutu 10 puan'),
+      ('FL BİNGO', 'Her dolu kutu 8 puan'),
     ]) {
       await tester.tap(find.text(oyun).first);
       await tester.pumpAndSettle();
       expect(find.text('NASIL OYNANIR'), findsOneWidget);
       expect(find.textContaining(puan), findsOneWidget);
-      if (oyun == 'BİNGO') {
+      if (oyun == 'FL BİNGO') {
         await tester.tap(find.text('ANLADIM · SÜRE SEÇ'));
         await tester.pumpAndSettle();
         expect(find.text('SÜRE SEÇ'), findsWidgets);
@@ -431,7 +431,7 @@ void main() {
 
     // Uygulama açıkken gece yarısı geçti
     bugun.tarih = '2026-11-10';
-    await tester.tap(find.text('KESİŞİM'));
+    await tester.tap(find.text('FL KESİŞİM'));
     await tester.pumpAndSettle();
 
     expect(find.byType(GameScreen), findsNothing);
@@ -481,7 +481,7 @@ void main() {
   testWidgets('seçim sayfasında zorluk ve süre çarpanları, seçime göre puan özeti yazar', (tester) async {
     await anaMenuyuAc(tester);
 
-    await tester.tap(find.text('KESİŞİM'));
+    await tester.tap(find.text('FL KESİŞİM'));
     await tester.pumpAndSettle();
     await kurallariGec(tester);
     expect(find.text('×1'), findsOneWidget);

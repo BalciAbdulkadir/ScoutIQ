@@ -74,7 +74,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
     final durum = ref.watch(bonservisProvider(_secim));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('BONSERVİS'), actions: const [KurallarDugmesi(oyun: 'bonservis'), SizedBox(width: 4)]),
+      appBar: AppBar(title: const Text('FL BONSERVİS'), actions: const [KurallarDugmesi(oyun: 'bonservis'), SizedBox(width: 4)]),
       body: TahtaZemini(child: SafeArea(child: _govde(durum))),
     );
   }

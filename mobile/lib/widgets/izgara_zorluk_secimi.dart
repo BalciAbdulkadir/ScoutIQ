@@ -175,7 +175,7 @@ Future<void> izgaraAc(BuildContext context, WidgetRef ref) async {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => ZorlukSureSecimSayfasi(
-        oyunAdi: 'Izgara',
+        oyunAdi: 'FL Izgara',
         oyun: 'izgara',
         cizim: TebesirCizimi.izgara,
         zorluklar: [for (final z in IzgaraZorlugu.values) (ad: z.ad, aciklama: z.aciklama)],

@@ -77,11 +77,11 @@ enum OyunSuresi {
   const OyunSuresi(this.saniye, this.ad);
 }
 
-// Hub'da gösterilen modlar: Kesişim, Bonservis, Izgara, Bingo ve Top 10.
+// Hub'da gösterilen modlar: FL Kesişim, FL Bonservis, FL Izgara, FL Bingo ve FL Top 10.
 const List<OyunModu> oyunModlari = [
   OyunModu(
     tip: 'kesisim',
-    baslik: 'Kesişim',
+    baslik: 'FL Kesişim',
     aciklama: 'İki kulübün ortak oyuncusunu bul.',
     ikon: Icons.join_inner,
     cizim: TebesirCizimi.kesisim,
@@ -103,7 +103,7 @@ const List<OyunModu> oyunModlari = [
   ),
   OyunModu(
     tip: 'bonservis',
-    baslik: 'Bonservis',
+    baslik: 'FL Bonservis',
     aciklama: 'Toplam bonservis daha mı az, daha mı fazla?',
     ikon: Icons.euro,
     cizim: TebesirCizimi.bonservis,
@@ -125,7 +125,7 @@ const List<OyunModu> oyunModlari = [
   ),
   OyunModu(
     tip: 'izgara',
-    baslik: 'Izgara',
+    baslik: 'FL Izgara',
     aciklama: 'Satır ve sütundaki takımlara uyan oyuncuları bul.',
     ikon: Icons.grid_view_rounded,
     cizim: TebesirCizimi.izgara,
@@ -152,7 +152,7 @@ const List<OyunModu> oyunModlari = [
   ),
   OyunModu(
     tip: 'bingo',
-    baslik: 'Bingo',
+    baslik: 'FL Bingo',
     aciklama: 'Gelen oyuncuyu uyduğu kutuya koy, kartı doldur.',
     ikon: Icons.apps_rounded,
     cizim: TebesirCizimi.bingo,
@@ -179,7 +179,7 @@ const List<OyunModu> oyunModlari = [
   ),
   OyunModu(
     tip: 'top10',
-    baslik: 'Top 10',
+    baslik: 'FL Top 10',
     aciklama: 'Listedeki 10 oyuncuyu bul.',
     ikon: Icons.format_list_numbered_rounded,
     cizim: TebesirCizimi.top10,
