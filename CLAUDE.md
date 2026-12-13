@@ -33,7 +33,7 @@ Kaynak: *ScoutIQ Günlük Futbol Zekası MVP Raporu v2.0*. Bu belgede olmayan bi
 
 ## D. Teknik Mimari
 10. **Frontend (Mobil) – `mobile/`:** Flutter + Riverpod. Siyah/yeşil karanlık tema ve grid liste yapısı.
-   - **Oyun adları (13 Aralık 2026 kararı):** Her oyunun uygulamada ve web sitesinde görünen adı "FL " önekiyle başlar (FL Kesişim, FL Bonservis, FL Izgara, FL Bingo, FL Top 10; büyük harfle "FL IZGARA"). Yeni oyunlar da bu kuralla adlandırılır. Oyun tipi kodları, SQL, backend ve analitik değişmez.
+   - **Oyun adları (13 Aralık 2026 kararı):** Her oyunun uygulamada ve web sitesinde görünen adı "FL " önekiyle başlar (FL Kesişim, FL Bonservis, FL Izgara, FL Bingo, FL Top 10; büyük harfle "FL IZGARA"). Yeni oyunlar da bu kuralla adlandırılır. Oyun tipi kodları, SQL, backend ve analitik değişmez. Cümle içinde geçen oyun adları FL'siz yazılır (ör. "Bugün Izgara'yı tekrar oynayamazsın").
 11. **Backend (Soru Üretim İşi) – `backend/`:** C# (.NET), Google Cloud Run Jobs üzerinde çalışıp kapanan soru üretim işi. Zamanlama Cloud Scheduler'dadır (Coravel kullanılmaz). Supabase secret anahtarı Secret Manager'dadır. Kurulum: `backend/CLOUD_RUN.md`.
 12. **Veri Kaynağı – `data_miner/`:** Python script'i + Dockerize edilmiş Transfermarkt API. 2025/2026 sezonu baz alınarak güncellenmiş oyuncu ve kariyer verileri. İsrail kulüpleri ve İsrail ligi veriye eklenmez (5 Aralık 2026 kararı).
    - Güncel piyasa değerleri (`guncel_degerler.py`) her ayın 1'inde Cloud Run'da zamanlanmış işle (`scoutiq-guncel-degerler`, `data_miner/CLOUD_RUN.md`) çekilir; en son çekim 35 günü geçerse 20.00 çalışması uyarı e-postası verir (3 Aralık 2026 kararı).
