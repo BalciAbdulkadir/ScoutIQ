@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
+import 'package:mobile/kis/kis_temasi.dart';
 import 'package:mobile/providers/auth_provider.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/providers/hub_provider.dart';
@@ -11,6 +13,8 @@ import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/theme/tema.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
 
+// KIŞ TEMASI: geçici, kış bitince silinecek
+import 'home_screen_test.dart' show mevsimDisi;
 import 'yardimcilar/sahte_oyun_deposu.dart';
 
 // Supabase ve Google'a gitmeyen sahte servis: çağrıları sayar, istenirse hata verir
@@ -38,6 +42,8 @@ Future<SahteAuthService> profiliAc(WidgetTester tester, {bool silmeHataVerir = f
     overrides: [
       authServiceProvider.overrideWithValue(servis),
       kullaniciProvider.overrideWithValue(const KullaniciBilgisi(ad: 'Celal Test', eposta: 'test@ornek.com')),
+      // KIŞ TEMASI: geçici, kış bitince silinecek
+      kisSaatiProvider.overrideWithValue(mevsimDisi),
       ...ek,
     ],
     // Ana sayfanın üstüne açılır: çıkış ve silmeden sonra ana sayfaya dönülmeli

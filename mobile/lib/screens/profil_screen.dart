@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
+import '../kis/kis_temasi.dart';
 import '../providers/auth_provider.dart';
 import '../providers/hub_provider.dart';
 import '../models/puan.dart';
@@ -15,9 +17,10 @@ import '../widgets/tebesir.dart';
 // Gizlilik politikasının yayınlandığı sayfa (repo kökündeki web_sitesi/, Firebase Hosting'deki footylore sitesi)
 const gizlilikPolitikasiAdresi = 'https://footylore.web.app/gizlilik';
 
-// Hesap sayfası: giriş yapılan hesap, çıkış, gizlilik politikası ve hesap silme (Google Play zorunluluğu).
+// Profilim (hesap) sayfası: giriş yapılan hesap, çıkış, gizlilik politikası ve hesap silme (Google Play zorunluluğu).
+// Ana kabuğun sağdaki sekmesidir, geri oku yoktur.
 // Çıkış ya da silme sonrası oturum kapanınca uygulama giriş ekranına döner (main.dart oturumu dinler);
-// bu sayfa da kapanır ki giriş ekranının üstünde kalmasın.
+// üstte açık sayfa varsa o da kapanır ki giriş ekranının üstünde kalmasın.
 class ProfilScreen extends ConsumerStatefulWidget {
   const ProfilScreen({super.key});
 
@@ -52,7 +55,7 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
     final profil = ref.watch(profilProvider).value;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('HESAP')),
+      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('PROFİLİM')),
       body: TahtaZemini(
         child: SafeArea(
           child: ListView(
@@ -109,6 +112,8 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
                 value: _hatirlatmaAcik ?? true,
                 onChanged: _hatirlatmaAcik == null || _isleniyor ? null : _hatirlatmayiDegistir,
               ),
+              // KIŞ TEMASI: geçici, kış bitince silinecek
+              const KarYagisiAyari(),
               _Satir(
                 ikon: Icons.privacy_tip_outlined,
                 metin: 'Gizlilik politikası',

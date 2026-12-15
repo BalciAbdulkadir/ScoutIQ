@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/puan.dart';
+import '../providers/ana_sekme_provider.dart';
 import '../providers/puan_provider.dart';
-import '../screens/liderlik_screen.dart';
 import '../services/oyun_deposu.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -89,11 +89,13 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
               Text('puan', style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
           ),
+          // Oyun ekranı kapanır, ana kabuk Sıralama sekmesine "Bugün" dönemiyle kayar (iki sıralama üst üste binmez)
           TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute<void>(builder: (_) => const LiderlikScreen(donem: LiderlikDonemi.gun)),
-            ),
+            onPressed: () {
+              final sekmeler = ref.read(anaSekmeProvider.notifier);
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              sekmeler.sec(AnaSekme.siralama, donem: LiderlikDonemi.gun);
+            },
             style: TextButton.styleFrom(foregroundColor: Renkler.vurgu),
             child: const Text('Sıralamaya bak →'),
           ),

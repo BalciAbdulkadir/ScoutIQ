@@ -86,7 +86,7 @@ class BildirimIzniSayfasi extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             const Text(
-              "Sonra telefonun izin penceresi açılır, oradan 'İzin ver'e dokun. Hesap sayfasından istediğin zaman kapatabilirsin.",
+              "Sonra telefonun izin penceresi açılır, oradan 'İzin ver'e dokun. Profilim sayfasından istediğin zaman kapatabilirsin.",
               textAlign: TextAlign.center,
               style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.4),
             ),
