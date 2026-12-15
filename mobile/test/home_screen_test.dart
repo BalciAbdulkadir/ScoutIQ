@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
 import 'package:mobile/kis/kis_temasi.dart';
 import 'package:mobile/models/izgara.dart';
 import 'package:mobile/models/puan.dart';
@@ -37,6 +38,7 @@ Future<void> anaMenuyuAc(
       bugunOynananlarProvider.overrideWith((ref) async => oynananlar),
       bugunkuIzgaraProvider.overrideWith((ref) async => bugunkuIzgara),
       bugunkuModProvider.overrideWith((ref, oyun) async => bugunkuModlar[oyun]),
+      // KIŞ TEMASI: geçici, kış bitince silinecek
       kisSaatiProvider.overrideWithValue(mevsimDisi),
       ...ekOverridelar,
     ],
@@ -45,6 +47,7 @@ Future<void> anaMenuyuAc(
   await tester.pump();
 }
 
+// KIŞ TEMASI: geçici, kış bitince silinecek
 // Kış teması dışındaki bir an: testler gerçek tarihe bağlı kalmasın (kar teması testleri kis_temasi_test.dart'ta)
 final mevsimDisi = DateTime.utc(2026, 7, 1, 9);
 
@@ -423,6 +426,7 @@ void main() {
         bugunOynananlarProvider.overrideWith((ref) async => {}),
         bugunkuIzgaraProvider.overrideWith((ref) async => null),
         bugunProvider.overrideWith(() => bugun),
+        // KIŞ TEMASI: geçici, kış bitince silinecek
         kisSaatiProvider.overrideWithValue(mevsimDisi),
         // Dün Kesişim'in ortası süresiz açılıp yarım bırakıldı; bugün kayıt yok
         bugunkuModProvider.overrideWith((ref, oyun) async =>

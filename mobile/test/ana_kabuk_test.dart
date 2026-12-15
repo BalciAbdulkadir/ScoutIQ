@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
 import 'package:mobile/kis/kis_temasi.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/providers/hub_provider.dart';
@@ -11,6 +12,7 @@ import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/theme/renkler.dart';
 import 'package:mobile/theme/tema.dart';
 
+// KIŞ TEMASI: geçici, kış bitince "mevsimDisi" adı silinecek
 import 'home_screen_test.dart' show ekraniKapat, mevsimDisi;
 import 'yardimcilar/sahte_analitik.dart';
 import 'yardimcilar/sahte_oyun_deposu.dart';
@@ -21,6 +23,7 @@ Future<void> kabuguAc(
   WidgetTester tester, {
   SahteOyunDeposu? depo,
   Analitik? analitik,
+  // KIŞ TEMASI: geçici, kış bitince silinecek
   DateTime? saat,
   bool animasyonsuz = false,
   List<Override> ekOverridelar = const [],
@@ -37,6 +40,7 @@ Future<void> kabuguAc(
       bugunkuModProvider.overrideWith((ref, oyun) async => null),
       oyunDeposuProvider.overrideWithValue(depo ?? SahteOyunDeposu()),
       analitikProvider.overrideWithValue(analitik ?? SahteAnalitik()),
+      // KIŞ TEMASI: geçici, kış bitince silinecek
       kisSaatiProvider.overrideWithValue(saat ?? mevsimDisi),
       ...ekOverridelar,
     ],

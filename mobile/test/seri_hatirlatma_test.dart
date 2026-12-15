@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
 import 'package:mobile/kis/kis_temasi.dart';
 import 'package:mobile/models/oyuncu_oneri.dart';
 import 'package:mobile/providers/auth_provider.dart';
@@ -15,6 +16,7 @@ import 'package:mobile/theme/tema.dart';
 import 'package:timezone/data/latest.dart' as tz_veri;
 import 'package:timezone/timezone.dart' as tz;
 
+// KIŞ TEMASI: geçici, kış bitince "mevsimDisi" adı silinecek
 import 'home_screen_test.dart' show anaMenuyuAc, ekraniKapat, mevsimDisi;
 import 'profil_test.dart' show SahteAuthService;
 import 'yardimcilar/sahte_hatirlatma.dart';
@@ -140,6 +142,7 @@ void main() {
         authServiceProvider.overrideWithValue(SahteAuthService()),
         kullaniciProvider.overrideWithValue(const KullaniciBilgisi(ad: 'Celal Test')),
         hatirlatmaProvider.overrideWithValue(h),
+        // KIŞ TEMASI: geçici, kış bitince silinecek
         kisSaatiProvider.overrideWithValue(mevsimDisi),
       ],
       child: MaterialApp(theme: uygulamaTemasi(), home: const ProfilScreen()),

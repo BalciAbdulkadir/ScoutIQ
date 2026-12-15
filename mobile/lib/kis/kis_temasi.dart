@@ -1,6 +1,7 @@
 // GEÇİCİ KIŞ TEMASI (15 Aralık 2026). Kış bitince kaldırılacak.
 // Kaldırma: lib/kis/ klasörünü sil, "KIŞ TEMASI" yorumlu satırları (ana_kabuk.dart, home_screen.dart,
-// profil_screen.dart) sil, test/kis_temasi_test.dart'ı sil.
+// profil_screen.dart; testlerde ana_kabuk_test.dart, home_screen_test.dart, profil_test.dart,
+// seri_hatirlatma_test.dart) sil, test/kis_temasi_test.dart'ı sil.
 // Silmeden kapatmak için: kisTemasiAcik = false.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
