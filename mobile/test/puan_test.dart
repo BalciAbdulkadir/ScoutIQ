@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/screens/game_screen.dart';
+import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/screens/liderlik_screen.dart';
 import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/services/paylasim.dart';
@@ -10,6 +11,8 @@ import 'package:mobile/theme/tema.dart';
 import 'package:mobile/widgets/puan_karti.dart';
 import 'package:mobile/widgets/takma_ad_sayfasi.dart';
 
+import 'ana_kabuk_test.dart' show kabuguAc, seciliMi;
+import 'home_screen_test.dart' show ekraniKapat;
 import 'yardimcilar/sahte_oyun_deposu.dart';
 
 // Takma ad sorusunun cihazdaki bayrağı (SharedPreferences yerine)
@@ -161,11 +164,30 @@ void main() {
       expect(find.textContaining('×'), findsNothing);
       expect(find.textContaining('5/5 doğru'), findsOneWidget);
       expect(depo.puanIstekleri, ['kesisim_zor']);
+      expect(find.text('Sıralamaya bak →'), findsOneWidget);
+    });
+
+    testWidgets('"Sıralamaya bak →" oyunu kapatır, ana kabuk Sıralama sekmesine "Bugün" ile kayar', (tester) async {
+      final depo = SahteOyunDeposu()
+        ..kayit = {'skor': 10, 'durum': 'tamamlandi'}
+        ..puan = zorKesisimPuani;
+      await kabuguAc(tester, depo: depo, ekOverridelar: [takmaAdSorusuProvider.overrideWithValue(SahteTakmaAdSorusu())]);
+      await tester.pumpAndSettle();
+
+      // Oyun ana kabuğun üstüne tam ekran açılır: alt menü görünmez
+      Navigator.of(tester.element(find.byType(HomeScreen)))
+          .push(MaterialPageRoute<void>(builder: (_) => const GameScreen(oyunTipi: 'kesisim_zor')));
+      await tester.pumpAndSettle();
+      expect(find.text('Profilim'), findsNothing);
 
       await tester.tap(find.text('Sıralamaya bak →'));
       await tester.pumpAndSettle();
+      expect(find.byType(GameScreen), findsNothing);
       expect(find.byType(LiderlikScreen), findsOneWidget);
-      expect(depo.liderlikIstekleri.single, (LiderlikDonemi.gun, null));
+      expect(find.text('SIRALAMA'), findsOneWidget);
+      expect(seciliMi(tester, 'Sıralama'), isTrue);
+      expect(depo.liderlikIstekleri.last, (LiderlikDonemi.gun, null));
+      await ekraniKapat(tester);
     });
 
     testWidgets('süresiz oyunda kart yerine açıklama yazar', (tester) async {

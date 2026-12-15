@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/kis/kis_temasi.dart';
 import 'package:mobile/models/izgara.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/providers/hub_provider.dart';
@@ -10,8 +11,6 @@ import 'package:mobile/screens/bonservis_screen.dart';
 import 'package:mobile/screens/game_screen.dart';
 import 'package:mobile/screens/home_screen.dart';
 import 'package:mobile/screens/izgara_screen.dart';
-import 'package:mobile/screens/liderlik_screen.dart';
-import 'package:mobile/screens/profil_screen.dart';
 import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/theme/tema.dart';
 import 'package:mobile/widgets/izgara_zorluk_secimi.dart';
@@ -38,12 +37,16 @@ Future<void> anaMenuyuAc(
       bugunOynananlarProvider.overrideWith((ref) async => oynananlar),
       bugunkuIzgaraProvider.overrideWith((ref) async => bugunkuIzgara),
       bugunkuModProvider.overrideWith((ref, oyun) async => bugunkuModlar[oyun]),
+      kisSaatiProvider.overrideWithValue(mevsimDisi),
       ...ekOverridelar,
     ],
     child: MaterialApp(theme: uygulamaTemasi(), home: const HomeScreen()),
   ));
   await tester.pump();
 }
+
+// Kış teması dışındaki bir an: testler gerçek tarihe bağlı kalmasın (kar teması testleri kis_temasi_test.dart'ta)
+final mevsimDisi = DateTime.utc(2026, 7, 1, 9);
 
 // Saati testten ayarlanan "bugün": gerçek saate ve zamanlayıcıya bakmaz
 class _SahteBugun extends BugunNotifier {
@@ -420,6 +423,7 @@ void main() {
         bugunOynananlarProvider.overrideWith((ref) async => {}),
         bugunkuIzgaraProvider.overrideWith((ref) async => null),
         bugunProvider.overrideWith(() => bugun),
+        kisSaatiProvider.overrideWithValue(mevsimDisi),
         // Dün Kesişim'in ortası süresiz açılıp yarım bırakıldı; bugün kayıt yok
         bugunkuModProvider.overrideWith((ref, oyun) async =>
             ref.watch(bugunProvider) == '2026-11-09' && oyun == 'kesisim' ? (zorluk: 1, bitti: false) : null),
@@ -440,23 +444,17 @@ void main() {
     await ekraniKapat(tester);
   });
 
-  testWidgets('profil fotoğrafına dokununca hesap sayfası açılır, geri dönülebilir', (tester) async {
+  // Sıralama ve profil artık alt menüde (ana_kabuk_test.dart); üst barda sadece logo (ve kışın kar düğmesi)
+  testWidgets('üst barda sıralama ve profil düğmesi yok', (tester) async {
     await anaMenuyuAc(tester);
 
-    await tester.tap(find.byTooltip('Hesap'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ProfilScreen), findsOneWidget);
-    expect(find.text('test@ornek.com'), findsOneWidget);
-    expect(find.text('Hesabımı sil'), findsOneWidget);
-
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(ProfilScreen), findsNothing);
-    expect(find.text('Merhaba, Celal'), findsOneWidget);
+    expect(find.byTooltip('Sıralama'), findsNothing);
+    expect(find.byTooltip('Hesap'), findsNothing);
+    expect(find.byTooltip('Karı kapat'), findsNothing);
     await ekraniKapat(tester);
   });
 
-  testWidgets('bugün puan varsa seri satırında yıldızla yazar, kupa sıralamayı açar', (tester) async {
+  testWidgets('bugün puan varsa seri satırında yıldızla yazar', (tester) async {
     await anaMenuyuAc(tester, ekOverridelar: [
       bugunkuPuanProvider.overrideWith((ref) async => 1240),
       oyunDeposuProvider.overrideWithValue(SahteOyunDeposu()),
@@ -464,9 +462,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('⭐ 1.240'), findsOneWidget);
-    await tester.tap(find.byTooltip('Sıralama'));
-    await tester.pumpAndSettle();
-    expect(find.byType(LiderlikScreen), findsOneWidget);
     await ekraniKapat(tester);
   });
 

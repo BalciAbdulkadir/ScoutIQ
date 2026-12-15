@@ -11,7 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'providers/auth_provider.dart';
 import 'screens/guncelleme_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/ana_kabuk.dart';
 import 'services/analitik.dart';
 import 'services/hata_kaydi.dart';
 import 'services/hatirlatma.dart';
@@ -98,8 +98,8 @@ class FootyLoreApp extends StatelessWidget {
               data: (data) {
                 final session = data.session;
                 if (session != null) {
-                  // Giriş başarılıysa Hub (HomeScreen) ekranına gidiyoruz!
-                  return const HomeScreen();
+                  // Giriş başarılıysa alt menülü ana kabuk (Ana Sayfa · Sıralama · Profilim) açılır
+                  return const AnaKabuk();
                 }
                 return const LoginScreen();
               },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/puan.dart';
+import '../providers/ana_sekme_provider.dart';
 import '../providers/liderlik_provider.dart';
 import '../services/analitik.dart';
 import '../theme/renkler.dart';
@@ -11,23 +12,38 @@ import '../widgets/tebesir.dart';
 // Liderlik tablosu (038_puan_ve_liderlik.sql, CLAUDE.md madde 15).
 // Dönem sekmeleri (Bugün · Bu Hafta · Tüm Zamanlar), oyun filtresi, ilk üç için kürsü, 4. sıradan itibaren liste.
 // Takma adla gösterilir; Google adı ve fotoğrafı gösterilmez. Kullanıcı ilk 50'de değilse kendi satırı altta durur.
+// Ana kabuğun Sıralama sekmesidir (sekmede: true): geri oku yoktur, sayfa canlı tutulur; kullanıcı sekmeye her
+// geçtiğinde liste yenilenir ve liderlik_acildi gönderilir. Seçili dönem siralamaDonemiProvider'dadır, sekme
+// dışarıdan bir dönemle açılabilir (⭐ rozeti, bitiş ekranındaki "Sıralamaya bak →").
 class LiderlikScreen extends ConsumerStatefulWidget {
-  final LiderlikDonemi donem;
+  final bool sekmede;
 
-  const LiderlikScreen({super.key, this.donem = LiderlikDonemi.gun});
+  const LiderlikScreen({super.key, this.sekmede = false});
 
   @override
   ConsumerState<LiderlikScreen> createState() => _LiderlikScreenState();
 }
 
 class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
-  late LiderlikDonemi _donem = widget.donem;
   String? _oyun;
+  // Sekmede: sayfanın en son gördüğü açık sekme. Sıralamaya geçiş buradan anlaşılır.
+  AnaSekme? _sonSekme;
+
+  LiderlikDonemi get _donem => ref.read(siralamaDonemiProvider);
 
   @override
   void initState() {
     super.initState();
-    ref.read(analitikProvider).liderlikAcildi(donem: widget.donem.kod);
+    // Tek başına açıldıysa açılışta; sekmedeyse kullanıcı Sıralama'ya geçince (build'de)
+    if (!widget.sekmede) ref.read(analitikProvider).liderlikAcildi(donem: _donem.kod);
+  }
+
+  // Kullanıcı Sıralama sekmesine geçti. Sayfa daha önce kurulduysa liste yenilenir: oyun bitince puan değişmiş
+  // olabilir (ilk kuruluşta liste zaten yeni okunuyor).
+  void _sekmeyeGelindi({required bool yenile}) {
+    if (!mounted) return;
+    ref.read(analitikProvider).liderlikAcildi(donem: _donem.kod);
+    if (yenile) ref.invalidate(liderlikProvider);
   }
 
   LiderlikSecimi get _secim => (_donem, _oyun);
@@ -71,11 +87,24 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sonuc = ref.watch(liderlikProvider(_secim));
+    final donem = ref.watch(siralamaDonemiProvider);
+    final sonuc = ref.watch(liderlikProvider((donem, _oyun)));
     final profil = ref.watch(profilProvider).value;
+
+    if (widget.sekmede) {
+      final sekme = ref.watch(anaSekmeProvider);
+      if (sekme != _sonSekme) {
+        final yenile = _sonSekme != null;
+        _sonSekme = sekme;
+        if (sekme == AnaSekme.siralama) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _sekmeyeGelindi(yenile: yenile));
+        }
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.sekmede,
         title: const Text('SIRALAMA'),
         actions: [
           IconButton(
@@ -90,7 +119,7 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              _DonemSekmeleri(secili: _donem, onSec: (d) => setState(() => _donem = d)),
+              _DonemSekmeleri(secili: donem, onSec: ref.read(siralamaDonemiProvider.notifier).sec),
               const SizedBox(height: 10),
               _OyunFiltresi(secili: _oyun, onSec: (o) => setState(() => _oyun = o)),
               const SizedBox(height: 8),
@@ -102,14 +131,14 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
                   backgroundColor: Renkler.yuzey,
                   onRefresh: () => ref.refresh(liderlikProvider(_secim).future),
                   child: sonuc.hasValue
-                      ? _Tablo(sonuc: sonuc.requireValue, donem: _donem, onBildir: _bildirmeyiSor)
+                      ? _Tablo(sonuc: sonuc.requireValue, donem: donem, onBildir: _bildirmeyiSor)
                       : sonuc.hasError
                           ? _Hata(onTekrar: () => ref.invalidate(liderlikProvider(_secim)))
                           : const _Iskelet(),
                 ),
               ),
               if (sonuc.hasValue && !sonuc.requireValue.benListede)
-                _BenimSatirim(ben: sonuc.requireValue.ben, donem: _donem),
+                _BenimSatirim(ben: sonuc.requireValue.ben, donem: donem),
             ],
           ),
         ),

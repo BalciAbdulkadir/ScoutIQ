@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/oyun_modu.dart';
 import '../models/puan.dart';
+// KIŞ TEMASI: geçici, kış bitince silinecek
+import '../kis/kis_temasi.dart';
+import '../providers/ana_sekme_provider.dart';
 import '../providers/hub_provider.dart';
 import '../providers/liderlik_provider.dart';
 import '../services/hatirlatma.dart';
@@ -11,7 +14,6 @@ import '../theme/yazi.dart';
 import '../widgets/bildirim_izni_sayfasi.dart';
 import '../widgets/gunluk_kart.dart';
 import '../widgets/izgara_zorluk_secimi.dart';
-import '../widgets/kullanici_avatari.dart';
 import '../widgets/oyun_karti.dart';
 import '../widgets/logo.dart';
 import '../widgets/takma_ad_sayfasi.dart';
@@ -19,11 +21,13 @@ import '../widgets/tebesir.dart';
 import 'bingo_screen.dart';
 import 'bonservis_screen.dart';
 import 'game_screen.dart';
-import 'liderlik_screen.dart';
-import 'profil_screen.dart';
 
+// Ana Sayfa: oyun kutucukları. Ana kabuğun ilk sekmesidir (alt menünün üstünde bir sayfa olarak durur).
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  // Ana kabuk verir: açık sekmeye tekrar dokununca liste en üste kayar
+  final ScrollController? kaydirma;
+
+  const HomeScreen({super.key, this.kaydirma});
 
   Future<void> _modaTiklandi(BuildContext context, WidgetRef ref, OyunModu mod) async {
     // Her oyunda önce zorluk seçilir (bugün bir zorluk açıldıysa o açılır). Izgara'da zorluktan sonra süre de seçilir.
@@ -113,10 +117,11 @@ class HomeScreen extends ConsumerWidget {
                 return ref.refresh(bugunOynananlarProvider.future);
               },
               child: ListView(
+                controller: kaydirma,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(18, 6, 18, 32),
                 children: [
-                  _UstBar(kullanici: kullanici),
+                  const _UstBar(),
                   const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -199,50 +204,37 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-// Logo ve profil fotoğrafı. Fotoğrafa dokununca hesap sayfası açılır (çıkış, gizlilik, hesap silme).
+// Solda logo. Sıralama ve profil alt menüdedir; sağ üstte (kış boyunca) kar düğmesi durur.
 class _UstBar extends StatelessWidget {
-  final KullaniciBilgisi? kullanici;
-
-  const _UstBar({required this.kullanici});
+  const _UstBar();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return const Row(
       children: [
-        const FootyLoreLogo(),
-        const Spacer(),
-        IconButton(
-          tooltip: 'Sıralama',
-          onPressed: () => liderligiAc(context),
-          icon: const Icon(Icons.emoji_events_outlined, color: Renkler.metin, size: 26),
-        ),
-        IconButton(
-          tooltip: 'Hesap',
-          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ProfilScreen())),
-          icon: KullaniciAvatari(kullanici: kullanici, yaricap: 17),
-        ),
+        FootyLoreLogo(),
+        Spacer(),
+        // KIŞ TEMASI: geçici, kış bitince silinecek
+        KarDugmesi(),
       ],
     );
   }
 }
 
-void liderligiAc(BuildContext context) =>
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const LiderlikScreen()));
-
 // Bugün biten oyunların puan toplamı, tebeşirle "⭐ 316". Dokununca sıralama "Bugün" sekmesiyle açılır.
-class BugunkuPuanRozeti extends StatelessWidget {
+class BugunkuPuanRozeti extends ConsumerWidget {
   final int puan;
 
   const BugunkuPuanRozeti({super.key, required this.puan});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Semantics(
       button: true,
       label: 'Bugün $puan puan, sıralamayı aç',
       child: ExcludeSemantics(
         child: InkWell(
-          onTap: () => liderligiAc(context),
+          onTap: () => liderligiAc(ref, donem: LiderlikDonemi.gun),
           borderRadius: BorderRadius.circular(6),
           child: Padding(
             padding: const EdgeInsets.only(left: 12, bottom: 4),

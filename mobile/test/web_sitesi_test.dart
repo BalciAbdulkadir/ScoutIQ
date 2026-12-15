@@ -63,7 +63,9 @@ void main() {
       expect(silme, contains('<strong>$metin</strong>'));
       expect(profil, contains("'$metin'"));
     }
-    expect(profil, contains("title: const Text('HESAP')"));
+    // Sayfa alt menüdeki Profilim düğmesinden açılır
+    expect(silme, contains('<strong>Profilim</strong>'));
+    expect(profil, contains("title: const Text('PROFİLİM')"));
   });
 
   test("uygulamadaki gizlilik bağlantısı sitedeki sayfayı gösterir", () {
