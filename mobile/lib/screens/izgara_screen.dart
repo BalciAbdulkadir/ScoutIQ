@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/paylasim_karti.dart';
+import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/izgara.dart';
 import '../models/oyuncu_oneri.dart';
 import '../providers/izgara_provider.dart';
@@ -236,6 +238,14 @@ class IzgaraScreen extends ConsumerWidget {
             doluHucreler: state.hucreler.keys.toSet(),
             zorluk: oyunVeZorluk(_acilis.zorluk.oyunTipi).zorluk,
             sure: _acilis.sure,
+            seri: seri,
+            puan: puan,
+          ),
+          kart: (seri, puan) => izgaraKarti(
+            doluHucreler: state.hucreler.keys.toSet(),
+            zorluk: oyunVeZorluk(_acilis.zorluk.oyunTipi).zorluk,
+            sure: _acilis.sure,
+            tarih: oyunGunu(null),
             seri: seri,
             puan: puan,
           ),

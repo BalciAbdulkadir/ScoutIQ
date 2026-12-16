@@ -6,11 +6,13 @@ import 'package:mobile/providers/hub_provider.dart';
 import 'package:mobile/screens/game_screen.dart';
 import 'package:mobile/screens/top10_screen.dart';
 import 'package:mobile/services/analitik.dart';
+import 'package:mobile/services/kart_paylasimi.dart';
 import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/services/paylasim.dart';
 
 import 'top10_test.dart' show top10Deposu;
 import 'yardimcilar/sahte_analitik.dart';
+import 'yardimcilar/sahte_kart_paylasici.dart';
 import 'yardimcilar/sahte_oyun_deposu.dart';
 
 class SahtePaylasici implements Paylasici {
@@ -85,11 +87,12 @@ void main() {
   });
 
   group('Düğme', () {
-    testWidgets('Top 10 bitince "Sonucu paylaş" metni paylaşır, analitiğe sonuc_paylasildi gider', (tester) async {
+    testWidgets('Top 10 bitince "Sonucu paylaş" kartı ve metni paylaşır, analitiğe sonuc_paylasildi gider', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       final paylasici = SahtePaylasici();
+      final kartPaylasici = SahteKartPaylasici();
       final analitik = SahteAnalitik();
 
       await tester.pumpWidget(ProviderScope(
@@ -98,6 +101,7 @@ void main() {
             ..kayit = {'skor': 1, 'durum': 'tamamlandi'}
             ..top10TahminListesi = [const Top10Tahmini(oyuncuIsim: 'Arda Güler', sira: 3)]),
           paylasiciProvider.overrideWithValue(paylasici),
+          kartPaylasiciProvider.overrideWithValue(kartPaylasici),
           analitikProvider.overrideWithValue(analitik),
           seriProvider.overrideWith((ref) async => 4),
         ],
@@ -108,11 +112,17 @@ void main() {
       await tester.scrollUntilVisible(find.text('Sonucu paylaş'), 300);
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
+      // Paylaşım alt sayfası: resim ve metin "Diğer uygulamalar"la telefonun paylaşım penceresine gider
+      await tester.tap(find.text('Diğer uygulamalar'));
+      await tester.pumpAndSettle();
 
-      expect(paylasici.paylasilanlar.single, startsWith('FootyLore · FL Top 10\n⬛⬛🟩⬛⬛'));
-      expect(paylasici.paylasilanlar.single, contains('🔥 4 gün seri'));
-      expect(paylasici.paylasilanlar.single, isNot(contains('Arda')));
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'top10'});
+      final paylasilan = kartPaylasici.paylasilanlar.single;
+      expect(paylasilan.yol, endsWith('_hikaye.png'));
+      expect(paylasilan.metin, startsWith('FootyLore · FL Top 10\n⬛⬛🟩⬛⬛'));
+      expect(paylasilan.metin, contains('🔥 4 gün seri'));
+      expect(paylasilan.metin, isNot(contains('Arda')));
+      expect(paylasici.paylasilanlar, isEmpty);
+      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'top10', 'hedef': 'diger_hikaye'});
     });
 
     testWidgets('bugün oynanmış Kesişim açılınca da paylaşılabilir', (tester) async {
@@ -120,6 +130,7 @@ void main() {
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       final paylasici = SahtePaylasici();
+      final kartPaylasici = SahteKartPaylasici();
 
       await tester.pumpWidget(ProviderScope(
         overrides: [
@@ -133,6 +144,7 @@ void main() {
               {'dogru': false},
             ]),
           paylasiciProvider.overrideWithValue(paylasici),
+          kartPaylasiciProvider.overrideWithValue(kartPaylasici),
           seriProvider.overrideWith((ref) async => 0),
         ],
         child: const MaterialApp(home: GameScreen(oyunTipi: 'kesisim_zor')),
@@ -142,8 +154,11 @@ void main() {
       expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Diğer uygulamalar'));
+      await tester.pumpAndSettle();
 
-      expect(paylasici.paylasilanlar.single.split('\n').take(2), ['FootyLore · FL Kesişim · Zor', '🟩🟥🟩🟥🟥   2/5']);
+      expect(kartPaylasici.paylasilanlar.single.metin.split('\n').take(2),
+          ['FootyLore · FL Kesişim · Zor', '🟩🟥🟩🟥🟥   2/5']);
     });
   });
 }

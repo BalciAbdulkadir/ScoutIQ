@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/paylasim_karti.dart';
+import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bonservis_sorusu.dart';
 import '../providers/bonservis_provider.dart';
 import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
@@ -256,6 +258,15 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
         soruSayisi: durum.soruSayisi,
         zorluk: oyun.zorluk,
         sure: widget.sure,
+        seri: seri,
+        puan: puan,
+      ),
+      kart: (seri, puan) => bonservisKarti(
+        sonuclar: durum.sonuclar,
+        soruSayisi: durum.soruSayisi,
+        zorluk: oyun.zorluk,
+        sure: widget.sure,
+        tarih: oyunGunu(durum.tarih),
         seri: seri,
         puan: puan,
       ),

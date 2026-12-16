@@ -10,13 +10,15 @@ class FootyLoreLogo extends StatelessWidget {
   // Görselin en / boy oranı (1200 x 262)
   static const enBoyOrani = 1200 / 262;
 
+  static const varlik = 'assets/images/footylore_logo.png';
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'FootyLore',
       image: true,
       child: Image.asset(
-        'assets/images/footylore_logo.png',
+        varlik,
         width: genislik,
         height: genislik / enBoyOrani,
         fit: BoxFit.contain,

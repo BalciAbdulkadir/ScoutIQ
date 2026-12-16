@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/paylasim_karti.dart';
+import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bingo.dart';
 import '../providers/bingo_provider.dart';
 import '../services/gunluk_oyun.dart';
@@ -203,6 +205,15 @@ class BingoScreen extends ConsumerWidget {
           oyunTipi: oyunTipi,
           metin: (seri, puan) =>
               bingoPaylasimi(doluKutular: state.hucreler.keys.toSet(), sure: sure, seri: seri, puan: puan),
+          kart: (seri, puan) => bingoKarti(
+            doluKutular: state.hucreler.keys.toSet(),
+            kutuSayisi: kutuSayisi,
+            sutun: state.kart!.sutunSayisi,
+            sure: sure,
+            tarih: oyunGunu(null),
+            seri: seri,
+            puan: puan,
+          ),
         ),
         const SizedBox(height: 12),
         FilledButton(

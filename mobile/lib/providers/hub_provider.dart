@@ -19,6 +19,12 @@ const _gunler = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumar
 // "25 Ekim, Cumartesi"
 String tarihMetni(DateTime tarih) => '${tarih.day} ${_aylar[tarih.month - 1]}, ${_gunler[tarih.weekday - 1]}';
 
+// "16 Aralık 2026" (paylaşım kartı)
+String gunAyYil(DateTime tarih) => '${tarih.day} ${_aylar[tarih.month - 1]} ${tarih.year}';
+
+// Oyun günü: sunucudan gelen tarih (yyyy-MM-dd) okunamazsa bugün (Türkiye saatiyle)
+DateTime oyunGunu(String? tarih) => (tarih == null ? null : DateTime.tryParse(tarih)) ?? turkiyeSaati();
+
 Duration yenilenmeyeKalanSure() {
   final simdi = turkiyeSaati();
   final geceYarisi = DateTime.utc(simdi.year, simdi.month, simdi.day + 1);

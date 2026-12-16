@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PaylasimDosyaSaglayici sadece geçici klasördeki paylasim/ klasörünü açar (lib/services/kart_paylasimi.dart) -->
+<paths>
+    <cache-path name="paylasim" path="paylasim/" />
+</paths>

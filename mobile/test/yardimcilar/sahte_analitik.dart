@@ -27,7 +27,8 @@ class SahteAnalitik implements Analitik {
       olaylar.add(('oyun_yarida_birakildi', {'oyun_tipi': oyunTipi}));
 
   @override
-  Future<void> sonucPaylasildi({required String oyunTipi}) async => olaylar.add(('sonuc_paylasildi', {'oyun_tipi': oyunTipi}));
+  Future<void> sonucPaylasildi({required String oyunTipi, required String hedef}) async =>
+      olaylar.add(('sonuc_paylasildi', {'oyun_tipi': oyunTipi, 'hedef': hedef}));
 
   @override
   Future<void> bildirimAcildi() async => olaylar.add(('bildirim_acildi', {}));

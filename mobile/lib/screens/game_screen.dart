@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/paylasim_karti.dart';
+import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/oyuncu_oneri.dart';
 import '../providers/game_provider.dart';
 import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
@@ -164,6 +166,15 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         soruSayisi: state.soruSayisi,
         zorluk: oyun.zorluk,
         sure: widget.sure,
+        seri: seri,
+        puan: puan,
+      ),
+      kart: (seri, puan) => kesisimKarti(
+        sonuclar: state.sonuclar,
+        soruSayisi: state.soruSayisi,
+        zorluk: oyun.zorluk,
+        sure: widget.sure,
+        tarih: oyunGunu(state.tarih),
         seri: seri,
         puan: puan,
       ),

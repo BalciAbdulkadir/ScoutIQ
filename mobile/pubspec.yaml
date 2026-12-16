@@ -54,6 +54,8 @@ dependencies:
   package_info_plus: ^10.2.2
   # Zorunlu güncelleme: Play'de daha yeni sürüm var mı, varsa Play'in tam ekran güncellemesi (sadece Android)
   in_app_update: ^5.0.0
+  # Paylaşım kartının PNG'si geçici klasöre yazılır (services/kart_paylasimi.dart)
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
