@@ -235,21 +235,14 @@ void main() {
 
   group('Alt sayfa', () {
     late SahteKartPaylasici kartPaylasici;
-    late SahteInstagramPaylasici instagram;
     late SahtePaylasici paylasici;
     late SahteAnalitik analitik;
 
-    Future<void> sayfayiAc(
-      WidgetTester tester, {
-      bool cizimHatasi = false,
-      bool yuklu = false,
-      bool acilir = true,
-    }) async {
+    Future<void> sayfayiAc(WidgetTester tester, {bool cizimHatasi = false}) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
       kartPaylasici = SahteKartPaylasici(cizimHatasi: cizimHatasi);
-      instagram = SahteInstagramPaylasici(yuklu: yuklu, acilir: acilir);
       paylasici = SahtePaylasici();
       analitik = SahteAnalitik();
 
@@ -257,7 +250,6 @@ void main() {
         ProviderScope(
           overrides: [
             kartPaylasiciProvider.overrideWithValue(kartPaylasici),
-            instagramPaylasiciProvider.overrideWithValue(instagram),
             paylasiciProvider.overrideWithValue(paylasici),
             analitikProvider.overrideWithValue(analitik),
           ],
@@ -291,53 +283,32 @@ void main() {
       expect(find.text('16 Aralık 2026 · Günün tahtası'), findsOneWidget); // Sadece hikayede
     });
 
-    testWidgets('Instagram yüklü ve açılıyorsa hikaye kartı Instagram\'a gider', (tester) async {
-      await sayfayiAc(tester, yuklu: true);
-      await dokun(tester, 'Kare'); // Kare sekmesindeyken de 9:16 kart gider
-      await dokun(tester, 'Instagram Hikayesi');
-
-      expect(kartPaylasici.kaydedilenler.single, 'footylore_izgara_orta_2026-12-16_hikaye.png');
-      expect(instagram.paylasilanlar.single, endsWith('_hikaye.png'));
-      expect(kartPaylasici.paylasilanlar, isEmpty);
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'instagram_hikaye'});
-    });
-
-    testWidgets('Instagram yoksa hikaye kartı paylaşım penceresinde açılır ve bilgi verilir', (tester) async {
+    testWidgets('tek paylaşım düğmesi var, Instagram düğmesi yok', (tester) async {
       await sayfayiAc(tester);
-      await dokun(tester, 'Instagram Hikayesi');
 
-      expect(kartPaylasici.paylasilanlar.single.yol, endsWith('_hikaye.png'));
-      expect(kartPaylasici.paylasilanlar.single.metin, 'FootyLore · FL Izgara');
-      expect(find.text('Instagram bulunamadı, paylaşım penceresi açıldı.'), findsOneWidget);
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'diger_hikaye'});
+      expect(find.text('Paylaş'), findsOneWidget);
+      expect(find.textContaining('Instagram'), findsNothing);
+      expect(find.text('Diğer uygulamalar'), findsNothing);
     });
 
-    testWidgets('App ID boşken (intent açılmaz) paylaşım penceresi açılır, bilgi yazmaz', (tester) async {
-      await sayfayiAc(tester, yuklu: true, acilir: false);
-      await dokun(tester, 'Instagram Hikayesi');
-
-      expect(kartPaylasici.paylasilanlar.single.yol, endsWith('_hikaye.png'));
-      expect(find.textContaining('Instagram bulunamadı'), findsNothing);
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'diger_hikaye'});
-    });
-
-    testWidgets('"Diğer uygulamalar" seçili sekmedeki kartı gönderir', (tester) async {
+    testWidgets('"Paylaş" seçili sekmedeki kartı ve metni paylaşım penceresiyle gönderir', (tester) async {
       await sayfayiAc(tester);
       await dokun(tester, 'Kare');
-      await dokun(tester, 'Diğer uygulamalar');
+      await dokun(tester, 'Paylaş');
 
       expect(kartPaylasici.paylasilanlar.single.yol, '/gecici/paylasim/footylore_izgara_orta_2026-12-16_kare.png');
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'diger_kare'});
+      expect(kartPaylasici.paylasilanlar.single.metin, 'FootyLore · FL Izgara');
+      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'kare'});
 
       await dokun(tester, 'Hikaye');
-      await dokun(tester, 'Diğer uygulamalar');
+      await dokun(tester, 'Paylaş');
       expect(kartPaylasici.paylasilanlar.last.yol, endsWith('_hikaye.png'));
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'diger_hikaye'});
+      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'izgara', 'hedef': 'hikaye'});
     });
 
     testWidgets('kart çizilemezse sadece metin paylaşılır', (tester) async {
       await sayfayiAc(tester, cizimHatasi: true);
-      await dokun(tester, 'Diğer uygulamalar');
+      await dokun(tester, 'Paylaş');
 
       expect(paylasici.paylasilanlar.single, 'FootyLore · FL Izgara');
       expect(kartPaylasici.paylasilanlar, isEmpty);
