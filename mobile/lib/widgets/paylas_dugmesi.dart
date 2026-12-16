@@ -7,7 +7,7 @@ import '../theme/renkler.dart';
 import 'paylasim_sayfasi.dart';
 
 // Bitiş ekranındaki "Sonucu paylaş" düğmesi. Basınca paylaşım alt sayfası açılır (widgets/paylasim_sayfasi.dart):
-// kartın önizlemesi, "Instagram Hikayesi" ve "Diğer uygulamalar". Kart ve emojili metin (services/paylasim.dart) bilinen
+// kartın önizlemesi ve "Paylaş". Kart ve emojili metin (services/paylasim.dart) bilinen
 // seri ve liderlik puanıyla kurulur; analitiğe sonuc_paylasildi alt sayfadan, paylaşım açılınca gider.
 class PaylasDugmesi extends ConsumerStatefulWidget {
   final String oyun; // kesisim, bonservis, izgara, bingo, top10

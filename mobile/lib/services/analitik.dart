@@ -23,7 +23,7 @@ abstract class Analitik {
   // puan: liderlik puanı (038); puansız oyunda gönderilmez
   Future<void> oyunBitti({required String oyunTipi, String? zorluk, required int skor, required BitisSebebi sebep, int? puan});
   Future<void> oyunYaridaBirakildi({required String oyunTipi});
-  // hedef: instagram_hikaye, diger_hikaye, diger_kare ya da metin (kart çizilemedi, sadece metin paylaşıldı)
+  // hedef: hikaye, kare (paylaşılan kart) ya da metin (kart çizilemedi, sadece metin paylaşıldı)
   Future<void> sonucPaylasildi({required String oyunTipi, required String hedef});
   Future<void> bildirimAcildi();
   // Liderlik tablosu açıldı. donem: gun, hafta, tum

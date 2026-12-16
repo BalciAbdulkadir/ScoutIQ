@@ -12,10 +12,9 @@ import '../theme/yazi.dart';
 import 'logo.dart';
 import 'paylasim_karti.dart';
 
-// "Sonucu paylaş" düğmesinin açtığı alt sayfa: kartın önizlemesi (Hikaye / Kare sekmeleri), "Instagram Hikayesi" ve
-// "Diğer uygulamalar". İki kart da her zaman çizili tutulur (seçili olmayan, seçilinin arkasında kalır ve kırpılır):
-// Kare sekmesindeyken "Instagram Hikayesi"ne basılınca 9:16 kartın PNG'si de alınabilsin. Opacity(0) ya da Offstage
-// kartı çizmez, PNG'si boş çıkar.
+// "Sonucu paylaş" düğmesinin açtığı alt sayfa: kartın önizlemesi (Hikaye / Kare sekmeleri) ve "Paylaş" (seçili kart
+// telefonun paylaşım penceresiyle; Instagram, WhatsApp vb. orada çıkar). İki kart da her zaman çizili tutulur (seçili
+// olmayan, seçilinin arkasında kalır ve kırpılır). Opacity(0) ya da Offstage kartı çizmez, PNG'si boş çıkar.
 Future<void> paylasimSayfasiniAc(
   BuildContext context, {
   required String oyun,
@@ -35,7 +34,7 @@ class PaylasimSayfasi extends ConsumerStatefulWidget {
   final String oyun; // Analitik: kesisim, bonservis, izgara, bingo, top10
   final String oyunTipi; // Dosya adı: günlük oyun tipi (ör. izgara_zor)
   final PaylasimKartiVerisi veri;
-  final String metin; // Emojili metin: "Diğer uygulamalar"da resmin açıklaması, kart çizilemezse tek başına
+  final String metin; // Emojili metin: resmin açıklaması, kart çizilemezse tek başına
 
   const PaylasimSayfasi({
     super.key,
@@ -49,12 +48,10 @@ class PaylasimSayfasi extends ConsumerStatefulWidget {
   ConsumerState<PaylasimSayfasi> createState() => _PaylasimSayfasiState();
 }
 
-enum _Dugme { instagram, diger }
-
 class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
   KartBicimi _secili = KartBicimi.hikaye;
-  _Dugme? _hazirlanan; // PNG hazırlanırken basılan düğme; çift basma engellenir
-  String? _bilgi; // Düğmelerin altındaki kısa bilgi ("Instagram bulunamadı ...")
+  bool _hazirlaniyor = false; // PNG hazırlanırken çift basma engellenir
+  String? _bilgi; // Düğmenin altındaki kısa bilgi ("Paylaşım açılamadı.")
   final _sinirlar = {for (final b in KartBicimi.values) b: GlobalKey()};
   Future<void>? _logo;
 
@@ -94,50 +91,29 @@ class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
     _analitik('metin');
   }
 
-  Future<void> _calistir(_Dugme dugme, Future<void> Function() is_) async {
-    if (_hazirlanan != null) return;
+  // Seçili sekmedeki kart ve emojili metin, telefonun paylaşım penceresiyle
+  Future<void> _paylas() async {
+    if (_hazirlaniyor) return;
     setState(() {
-      _hazirlanan = dugme;
+      _hazirlaniyor = true;
       _bilgi = null;
     });
     try {
-      await is_();
+      final bicim = _secili;
+      final yol = await _hazirla(bicim);
+      if (yol == null) return await _sadeceMetin();
+      await ref.read(kartPaylasiciProvider).paylas(yol, widget.metin);
+      _analitik(bicim.name);
     } catch (_) {
       _bilgi = 'Paylaşım açılamadı.';
     } finally {
-      if (mounted) setState(() => _hazirlanan = null);
+      if (mounted) setState(() => _hazirlaniyor = false);
     }
   }
-
-  // Her zaman 9:16 kart. Instagram yoksa, App ID boşsa ya da intent açılamazsa telefonun paylaşım penceresi açılır
-  // (orada Instagram'ın kendi "Hikayeler" hedefi de çıkar).
-  Future<void> _instagram() => _calistir(_Dugme.instagram, () async {
-    final yol = await _hazirla(KartBicimi.hikaye);
-    if (yol == null) return _sadeceMetin();
-    final instagram = ref.read(instagramPaylasiciProvider);
-    final yuklu = await instagram.yukluMu();
-    if (yuklu && await instagram.hikayeyePaylas(yol)) {
-      _analitik('instagram_hikaye');
-      return;
-    }
-    await ref.read(kartPaylasiciProvider).paylas(yol, widget.metin);
-    _analitik('diger_hikaye');
-    if (!yuklu) _bilgi = 'Instagram bulunamadı, paylaşım penceresi açıldı.';
-  });
-
-  // Seçili sekmedeki kart ve emojili metin, telefonun paylaşım penceresiyle
-  Future<void> _diger() => _calistir(_Dugme.diger, () async {
-    final bicim = _secili;
-    final yol = await _hazirla(bicim);
-    if (yol == null) return _sadeceMetin();
-    await ref.read(kartPaylasiciProvider).paylas(yol, widget.metin);
-    _analitik(bicim == KartBicimi.hikaye ? 'diger_hikaye' : 'diger_kare');
-  });
 
   @override
   Widget build(BuildContext context) {
     final azamiYukseklik = MediaQuery.sizeOf(context).height * 0.55;
-    final mesgul = _hazirlanan != null;
 
     return SafeArea(
       top: false,
@@ -169,27 +145,9 @@ class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
               width: double.infinity,
               height: 52,
               child: FilledButton.icon(
-                onPressed: mesgul ? null : _instagram,
-                icon: _hazirlanan == _Dugme.instagram
-                    ? const _Yukleniyor(renk: Renkler.metinSoluk)
-                    : const _InstagramSimgesi(renk: Renkler.arkaPlan),
-                label: const Text('Instagram Hikayesi'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                onPressed: mesgul ? null : _diger,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Renkler.vurgu,
-                  side: const BorderSide(color: Renkler.vurgu, width: 1.4),
-                ),
-                icon: _hazirlanan == _Dugme.diger
-                    ? const _Yukleniyor(renk: Renkler.vurgu)
-                    : const Icon(Icons.share_rounded),
-                label: const Text('Diğer uygulamalar'),
+                onPressed: _hazirlaniyor ? null : _paylas,
+                icon: _hazirlaniyor ? const _Yukleniyor(renk: Renkler.metinSoluk) : const Icon(Icons.share_rounded),
+                label: const Text('Paylaş'),
               ),
             ),
             if (_bilgi case final bilgi?) ...[
@@ -297,36 +255,4 @@ class _Yukleniyor extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: renk));
-}
-
-// Kamera çerçevesi simgesi (yuvarlak kare, mercek ve flaş noktası)
-class _InstagramSimgesi extends StatelessWidget {
-  final Color renk;
-
-  const _InstagramSimgesi({required this.renk});
-
-  @override
-  Widget build(BuildContext context) =>
-      SizedBox.square(dimension: 20, child: CustomPaint(painter: _InstagramCizimi(renk)));
-}
-
-class _InstagramCizimi extends CustomPainter {
-  final Color renk;
-
-  _InstagramCizimi(this.renk);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width;
-    final kalem = Paint()
-      ..color = renk
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.1;
-    canvas.drawRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(s * 0.06), Radius.circular(s * 0.28)), kalem);
-    canvas.drawCircle(Offset(s / 2, s / 2), s * 0.21, kalem);
-    canvas.drawCircle(Offset(s * 0.75, s * 0.25), s * 0.06, Paint()..color = renk);
-  }
-
-  @override
-  bool shouldRepaint(_InstagramCizimi eski) => eski.renk != renk;
 }

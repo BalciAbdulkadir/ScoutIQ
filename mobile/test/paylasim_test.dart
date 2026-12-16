@@ -112,8 +112,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Sonucu paylaş'), 300);
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
-      // Paylaşım alt sayfası: resim ve metin "Diğer uygulamalar"la telefonun paylaşım penceresine gider
-      await tester.tap(find.text('Diğer uygulamalar'));
+      // Paylaşım alt sayfası: resim ve metin "Paylaş"la telefonun paylaşım penceresine gider
+      await tester.tap(find.text('Paylaş'));
       await tester.pumpAndSettle();
 
       final paylasilan = kartPaylasici.paylasilanlar.single;
@@ -122,7 +122,7 @@ void main() {
       expect(paylasilan.metin, contains('🔥 4 gün seri'));
       expect(paylasilan.metin, isNot(contains('Arda')));
       expect(paylasici.paylasilanlar, isEmpty);
-      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'top10', 'hedef': 'diger_hikaye'});
+      expect(analitik.son('sonuc_paylasildi'), {'oyun_tipi': 'top10', 'hedef': 'hikaye'});
     });
 
     testWidgets('bugün oynanmış Kesişim açılınca da paylaşılabilir', (tester) async {
@@ -154,7 +154,7 @@ void main() {
       expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Diğer uygulamalar'));
+      await tester.tap(find.text('Paylaş'));
       await tester.pumpAndSettle();
 
       expect(kartPaylasici.paylasilanlar.single.metin.split('\n').take(2),

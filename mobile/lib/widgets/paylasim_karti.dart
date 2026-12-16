@@ -12,8 +12,8 @@ import 'logo.dart';
 // (hikaye 1080 x 1920, kare 1080 x 1080). Cevap ele vermez: sadece kutular, skor, puan, seri, oyun, zorluk, süre, tarih.
 
 enum KartBicimi {
-  hikaye(Size(360, 640)), // Instagram Hikayesi (9:16)
-  kare(Size(360, 360)); // Diğer uygulamalar (1:1)
+  hikaye(Size(360, 640)), // Hikaye (9:16)
+  kare(Size(360, 360)); // Kare (1:1)
 
   final Size boyut;
   const KartBicimi(this.boyut);

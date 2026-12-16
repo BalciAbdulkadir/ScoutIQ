@@ -1,8 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -37,8 +37,6 @@ class SistemKartPaylasici implements KartPaylasici {
 
   @override
   Future<String> kaydet(Uint8List png, String dosyaAdi) async {
-    // Android'de geçici klasör uygulamanın cache klasörüdür; Instagram'a giden FileProvider sadece
-    // cache/paylasim/ klasörünü açar (res/xml/paylasim_dosyalari.xml)
     final klasor = Directory('${(await getTemporaryDirectory()).path}/paylasim');
     await klasor.create(recursive: true);
     final dosya = File('${klasor.path}/$dosyaAdi');
@@ -58,39 +56,3 @@ class SistemKartPaylasici implements KartPaylasici {
 }
 
 final kartPaylasiciProvider = Provider<KartPaylasici>((ref) => const SistemKartPaylasici());
-
-// Instagram Hikayesi: Meta'nın "Sharing to Stories" intent'i (com.instagram.share.ADD_TO_STORY), MainActivity.kt'deki
-// footylore/instagram kanalıyla. Facebook App ID (res/values/strings.xml, facebook_app_id) boşsa hikayeyePaylas false döner.
-abstract class InstagramPaylasici {
-  Future<bool> yukluMu();
-  // Hikaye düzenleyicisi açıldıysa true
-  Future<bool> hikayeyePaylas(String dosyaYolu);
-}
-
-class KanalInstagramPaylasici implements InstagramPaylasici {
-  static const _kanal = MethodChannel('footylore/instagram');
-
-  const KanalInstagramPaylasici();
-
-  @override
-  Future<bool> yukluMu() async {
-    if (!Platform.isAndroid) return false;
-    try {
-      return await _kanal.invokeMethod<bool>('yukluMu') ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  @override
-  Future<bool> hikayeyePaylas(String dosyaYolu) async {
-    if (!Platform.isAndroid) return false;
-    try {
-      return await _kanal.invokeMethod<bool>('hikayeyePaylas', {'dosyaYolu': dosyaYolu}) ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
-}
-
-final instagramPaylasiciProvider = Provider<InstagramPaylasici>((ref) => const KanalInstagramPaylasici());

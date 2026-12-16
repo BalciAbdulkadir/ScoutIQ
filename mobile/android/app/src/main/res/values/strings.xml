@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Instagram Hikayesi paylaşımı için Facebook App ID (developers.facebook.com). Gizli değildir.
-         Boşken "Instagram Hikayesi" düğmesi telefonun paylaşım penceresini açar. -->
-    <string name="facebook_app_id" translatable="false"></string>
-</resources>
