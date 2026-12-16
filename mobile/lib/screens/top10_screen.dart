@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/paylasim_karti.dart';
+import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/oyuncu_oneri.dart';
 import '../models/top10.dart';
 import '../providers/top10_provider.dart';
@@ -228,6 +230,15 @@ class Top10Screen extends ConsumerWidget {
             kalanCan: state.kalanCan,
             toplamCan: top10Can,
             cansiz: state.cansiz,
+            seri: seri,
+            puan: puan,
+          ),
+          kart: (seri, puan) => top10Karti(
+            bulunanSiralar: state.bulunanlar.keys.toSet(),
+            kalanCan: state.kalanCan,
+            toplamCan: top10Can,
+            cansiz: state.cansiz,
+            tarih: oyunGunu(null),
             seri: seri,
             puan: puan,
           ),

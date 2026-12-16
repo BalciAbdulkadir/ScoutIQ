@@ -14,7 +14,7 @@ enum BitisSebebi {
 }
 
 // Kullanım olayları. Kişisel veri, takma ad ve oyuncu ismi gönderilmez: sadece oyun tipi, zorluk, süre, skor, puan,
-// bitiş sebebi ve liderlik dönemi.
+// bitiş sebebi, paylaşım hedefi ve liderlik dönemi.
 // Ekranlar Firebase'i doğrudan çağırmaz, bu arayüzü kullanır; testlerde sahtesi verilir.
 abstract class Analitik {
   // oyun_tipi: kesisim, bonservis, izgara, bingo, top10. zorluk: kolay, orta, zor (zorluksuz oyunda yok).
@@ -23,7 +23,8 @@ abstract class Analitik {
   // puan: liderlik puanı (038); puansız oyunda gönderilmez
   Future<void> oyunBitti({required String oyunTipi, String? zorluk, required int skor, required BitisSebebi sebep, int? puan});
   Future<void> oyunYaridaBirakildi({required String oyunTipi});
-  Future<void> sonucPaylasildi({required String oyunTipi});
+  // hedef: instagram_hikaye, diger_hikaye, diger_kare ya da metin (kart çizilemedi, sadece metin paylaşıldı)
+  Future<void> sonucPaylasildi({required String oyunTipi, required String hedef});
   Future<void> bildirimAcildi();
   // Liderlik tablosu açıldı. donem: gun, hafta, tum
   Future<void> liderlikAcildi({required String donem});
@@ -71,7 +72,8 @@ class FirebaseAnalitik implements Analitik {
   Future<void> oyunYaridaBirakildi({required String oyunTipi}) => _gonder('oyun_yarida_birakildi', {'oyun_tipi': oyunTipi});
 
   @override
-  Future<void> sonucPaylasildi({required String oyunTipi}) => _gonder('sonuc_paylasildi', {'oyun_tipi': oyunTipi});
+  Future<void> sonucPaylasildi({required String oyunTipi, required String hedef}) =>
+      _gonder('sonuc_paylasildi', {'oyun_tipi': oyunTipi, 'hedef': hedef});
 
   @override
   Future<void> bildirimAcildi() => _gonder('bildirim_acildi');
@@ -94,7 +96,7 @@ class BosAnalitik implements Analitik {
   Future<void> oyunYaridaBirakildi({required String oyunTipi}) async {}
 
   @override
-  Future<void> sonucPaylasildi({required String oyunTipi}) async {}
+  Future<void> sonucPaylasildi({required String oyunTipi, required String hedef}) async {}
 
   @override
   Future<void> bildirimAcildi() async {}
