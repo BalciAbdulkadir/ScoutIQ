@@ -8,6 +8,7 @@ import '../providers/nadirlik_provider.dart';
 import '../services/gunluk_oyun.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
@@ -206,6 +207,7 @@ class BingoScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         PuanKarti(oyunTipi: oyunTipi),
+        GunlukKiyasi(oyunId: state.oyunId, oyun: 'bingo', enYuksek: kutuSayisi, skor: state.skor),
         SeriKorumaNotu(oyunTipi: oyunTipi),
         const SizedBox(height: 20),
         BingoKartiGorunumu(state: state, oranlar: kutuOranlari),

@@ -9,6 +9,7 @@ import '../providers/bonservis_provider.dart';
 import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/bonservis_oyuncu_karti.dart';
@@ -106,6 +107,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
           aciklama: 'Skorun: ${durum.skor ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
+            GunlukKiyasi(oyunId: null, oyunTipi: widget.oyunTipi, oyun: 'bonservis', soruSayisi: _soruSayisi),
             if (durum.sonuclar.isNotEmpty) ...[const SizedBox(height: 12), _paylas(durum)],
           ]),
         );
@@ -237,7 +239,16 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
       paylas: _paylas(durum),
       skor: '$dogruSayisi/${durum.soruSayisi}',
       skorAciklamasi: 'doğru',
-      puan: Column(children: [PuanKarti(oyunTipi: widget.oyunTipi), SeriKorumaNotu(oyunTipi: widget.oyunTipi)]),
+      puan: Column(children: [
+        PuanKarti(oyunTipi: widget.oyunTipi),
+        GunlukKiyasi(
+          oyunId: ref.read(bonservisProvider(_secim).notifier).oyunId,
+          oyun: 'bonservis',
+          soruSayisi: durum.soruSayisi,
+          skor: durum.skor,
+        ),
+        SeriKorumaNotu(oyunTipi: widget.oyunTipi),
+      ]),
       baslik: durum.sureDoldu ? 'Süre doldu' : bitisBasligi(dogruSayisi, durum.soruSayisi),
       renk: Renkler.bonservis,
       ozetSatirlari: [

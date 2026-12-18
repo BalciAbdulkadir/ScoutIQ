@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:mobile/models/bingo.dart';
 import 'package:mobile/models/bonservis_sorusu.dart';
+import 'package:mobile/models/gunluk_kiyas.dart';
 import 'package:mobile/models/kesisim.dart';
 import 'package:mobile/models/nadirlik.dart';
 import 'package:mobile/models/izgara.dart';
@@ -446,6 +447,28 @@ class SahteOyunDeposu implements OyunDeposu {
   Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId) async {
     if (kayit?['durum'] != 'tamamlandi') throw Exception('Oyun bitmedi');
     return kutuOranlari ?? (throw Exception('bingo_kutu_oranlari yok'));
+  }
+
+  // Günlük kıyas (063): null ise sunucuda fonksiyon yokmuş gibi hata verir. Bekletici doluysa cevap onu bekler.
+  GunlukKiyas? kiyas;
+  Completer<void>? kiyasBekletici;
+  final List<String> kiyasIstekleri = [];
+
+  // Bugünkü bitmiş kaydın oyun kimliği: kayıt bitmişse oyun['id'], değilse null; hata verdirilebilir
+  bool bugunkuOyunIdHataVerir = false;
+
+  @override
+  Future<String?> bugunkuBitmisOyunId(String oyunTipi) async {
+    if (bugunkuOyunIdHataVerir) throw Exception('bağlantı yok');
+    if (kayit?['durum'] != 'tamamlandi') return null;
+    return oyun?['id'] as String?;
+  }
+
+  @override
+  Future<GunlukKiyas> gunlukKiyas(String oyunId) async {
+    kiyasIstekleri.add(oyunId);
+    await kiyasBekletici?.future;
+    return kiyas ?? (throw Exception('gunluk_kiyas yok'));
   }
 
   @override

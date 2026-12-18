@@ -11,6 +11,7 @@ import '../providers/izgara_provider.dart';
 import '../providers/nadirlik_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
@@ -244,6 +245,7 @@ class IzgaraScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         PuanKarti(oyunTipi: _acilis.zorluk.oyunTipi),
+        GunlukKiyasi(oyunId: state.oyunId, oyun: 'izgara', skor: state.skor),
         SeriKorumaNotu(oyunTipi: _acilis.zorluk.oyunTipi),
         const SizedBox(height: 20),
         IzgaraTahtasiGorunumu(
