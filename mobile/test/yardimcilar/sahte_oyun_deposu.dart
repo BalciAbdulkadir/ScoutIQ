@@ -88,6 +88,10 @@ class SahteOyunDeposu implements OyunDeposu {
   int? izgaraSureKalan;
   // Doluysa sunucu süre dolmuş gibi tahmini reddeder
   bool izgaraSuresiDoldu = false;
+  // 060_izgara_yanlis_ceza.sql çalıştırılmış sunucu: süreli tahtada yanlış tahmin 2 saniye götürür, dönüşte 'kalan' var.
+  // false: eski sunucu (kalan dönmez, ceza yok)
+  bool izgaraCezaVar = false;
+  int? get _izgaraKalan => izgaraCezaVar && izgaraSureToplam != null ? (izgaraSureKalan ?? izgaraSureToplam) : null;
 
   // Kulüp ID'si -> logo (Kesişim'de logosu olmayan eski sorular için)
   Map<String, String> logolar = {};
@@ -376,7 +380,7 @@ class SahteOyunDeposu implements OyunDeposu {
 
     if (izgaraTahminListesi.any((t) => t.oyuncuIsim == isim)) {
       return IzgaraTahminSonucu(
-        dogru: false, tekrar: true, oyuncuIsim: isim, skor: dolu, bitti: false);
+        dogru: false, tekrar: true, oyuncuIsim: isim, skor: dolu, bitti: false, kalan: _izgaraKalan);
     }
 
     // Oyuncunun uyduğu boş hücreler
@@ -389,7 +393,7 @@ class SahteOyunDeposu implements OyunDeposu {
       yer = hucre;
     } else if (boslar.length > 1) {
       return IzgaraTahminSonucu(
-          dogru: false, secim: true, secenekler: boslar, oyuncuIsim: isim, skor: dolu, bitti: false);
+          dogru: false, secim: true, secenekler: boslar, oyuncuIsim: isim, skor: dolu, bitti: false, kalan: _izgaraKalan);
     } else {
       yer = boslar.isEmpty ? null : boslar.first;
     }
@@ -399,11 +403,16 @@ class SahteOyunDeposu implements OyunDeposu {
       IzgaraTahmini(sira: izgaraTahminListesi.length + 1, oyuncuIsim: isim, hucre: yer),
     ];
     final skor = dolu + (bos ? 1 : 0);
-    // Tahmin hakkı sınırı yoktur: oyun sadece dokuz kutu dolunca biter
-    final bitti = skor == 9;
+    // Tahmin hakkı sınırı yoktur: oyun dokuz kutu dolunca ya da ceza süreyi bitirince biter
+    var bitti = skor == 9;
+    var cezaBitirdi = false;
+    if (!bos && _izgaraKalan != null) {
+      izgaraSureKalan = (_izgaraKalan! - 2).clamp(0, izgaraSureToplam!);
+      if (izgaraSureKalan == 0) bitti = cezaBitirdi = true;
+    }
     kayit = {'skor': skor, 'durum': bitti ? 'tamamlandi' : 'basladi'};
     return IzgaraTahminSonucu(
-        dogru: bos, hucre: yer, oyuncuIsim: isim, skor: skor, bitti: bitti);
+        dogru: bos, hucre: yer, oyuncuIsim: isim, skor: skor, bitti: bitti, sureDoldu: cezaBitirdi, kalan: _izgaraKalan);
   }
 
   @override

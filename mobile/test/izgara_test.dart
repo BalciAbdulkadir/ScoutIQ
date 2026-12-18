@@ -387,6 +387,61 @@ void main() {
     });
   });
 
+  group('Yanlış tahmin cezası (060)', () {
+    test('süreli tahtada yanlış tahmin sayacı sunucunun kalan süresine çeker, "−2 sn" sayısı artar', () async {
+      final (c, _) = await tahtayiAc((d) => d.izgaraCezaVar = true, 60);
+      final once = durum(c).bitisZamani!;
+
+      await notifier(c).tahminEt(yanlisOyuncu);
+
+      expect(durum(c).cezaSayisi, 1);
+      expect(durum(c).sonTahmin!.kalan, 58);
+      expect(once.difference(durum(c).bitisZamani!).inMilliseconds, greaterThan(1500));
+      expect(durum(c).durum, IzgaraDurumu.oynaniyor);
+    });
+
+    test('doğru tahmin ve aynı oyuncuyu tekrar yazmak ceza değildir', () async {
+      final (c, _) = await tahtayiAc((d) => d.izgaraCezaVar = true, 60);
+
+      await notifier(c).tahminEt(dogruOyuncu);
+      await notifier(c).tahminEt(dogruOyuncu);
+
+      expect(durum(c).cezaSayisi, 0);
+      expect(durum(c).sonTahmin!.kalan, 60);
+    });
+
+    test('eski sunucu (kalan dönmez): sayaç yerelde düşmez, ceza işareti çıkmaz', () async {
+      final (c, _) = await tahtayiAc(null, 60);
+      final once = durum(c).bitisZamani!;
+
+      await notifier(c).tahminEt(yanlisOyuncu);
+
+      expect(durum(c).cezaSayisi, 0);
+      expect(durum(c).bitisZamani, once);
+    });
+
+    test('süresiz tahtada ceza yoktur', () async {
+      final (c, _) = await tahtayiAc((d) => d.izgaraCezaVar = true);
+
+      await notifier(c).tahminEt(yanlisOyuncu);
+
+      expect(durum(c).cezaSayisi, 0);
+      expect(durum(c).bitisZamani, isNull);
+      expect(durum(c).sonTahmin!.kalan, isNull);
+    });
+
+    test('ceza süreyi bitirirse oyun o anki skorla biter', () async {
+      final (c, depo) = await tahtayiAc((d) => d.izgaraCezaVar = true, 60);
+      depo.izgaraSureKalan = 2; // Sunucuda 2 saniye kaldı
+
+      await notifier(c).tahminEt(yanlisOyuncu);
+
+      expect(durum(c).durum, IzgaraDurumu.bitti);
+      expect(durum(c).sureDoldu, isTrue);
+      expect(durum(c).skor, 0);
+    });
+  });
+
   group('Ekran', () {
     Future<SahteOyunDeposu> ekraniAc(WidgetTester tester, [void Function(SahteOyunDeposu)? ayarla, int? sure]) async {
       tester.view.physicalSize = const Size(1080, 2400);

@@ -145,6 +145,7 @@ const List<OyunModu> oyunModlari = [
             'başlıkları da gelir; başlığın altındaki küçük yazı ne sorulduğunu söyler.',
         'Örnek: "Şampiyonlar Ligi" başlığı o kupayı kazanmış oyuncular demek. "Afrika" başlığı Afrika ülkelerinden oyuncular demek.',
         'Tahmin hakkın sınırsız. Aynı oyuncuyu iki kez kullanamazsın.',
+        'Süreli oyunda her yanlış tahmin süreden 2 saniye düşer.',
         'Oyun dokuz kutu dolunca, pes edince ya da süre bitince sona erer.',
       ],
       puanlama: 'Her dolu kutu 10 puan, tahta dolarsa +10. Zor mod ve kısa süre puanı artırır. Süresiz oynarsan puan yok.',

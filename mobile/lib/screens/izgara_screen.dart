@@ -149,7 +149,13 @@ class IzgaraScreen extends ConsumerWidget {
             skor: state.skor,
             sayac: state.bitisZamani == null
                 ? null
-                : SureSayaci(bitisZamani: state.bitisZamani!, onBitti: notifier.sureDoldu),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CezaIsareti(sayi: state.cezaSayisi),
+                      SureSayaci(bitisZamani: state.bitisZamani!, onBitti: notifier.sureDoldu),
+                    ],
+                  ),
           ),
           const SizedBox(height: 16),
           IzgaraTahtasiGorunumu(state: state, kutuSec: (hucre) => _kutuSec(context, ref, hucre)),
