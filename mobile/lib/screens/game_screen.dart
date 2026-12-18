@@ -9,6 +9,7 @@ import '../providers/game_provider.dart';
 import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
@@ -217,7 +218,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       paylas: _paylas(state),
       skor: '$dogruSayisi/${state.soruSayisi}',
       skorAciklamasi: 'doğru',
-      puan: Column(children: [PuanKarti(oyunTipi: widget.oyunTipi), SeriKorumaNotu(oyunTipi: widget.oyunTipi)]),
+      puan: Column(children: [
+        PuanKarti(oyunTipi: widget.oyunTipi),
+        GunlukKiyasi(oyunId: state.gameId, oyun: 'kesisim', soruSayisi: state.soruSayisi, skor: state.score),
+        SeriKorumaNotu(oyunTipi: widget.oyunTipi),
+      ]),
       baslik: state.sureDoldu ? 'Süre doldu' : bitisBasligi(dogruSayisi, state.soruSayisi),
       renk: Renkler.kesisim,
       ozetSatirlari: [

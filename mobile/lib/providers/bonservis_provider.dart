@@ -132,6 +132,8 @@ class BonservisNotifier extends Notifier<BonservisState> {
     });
   }
   String? _oyunId;
+  // Bitiş ekranındaki günlük kıyas (063) için
+  String? get oyunId => _oyunId;
 
   @override
   BonservisState build() {
