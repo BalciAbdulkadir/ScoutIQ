@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/izgara.dart';
+import 'package:mobile/models/nadirlik.dart';
 import 'package:mobile/models/paylasim_karti.dart';
 import 'package:mobile/providers/hub_provider.dart';
 import 'package:mobile/screens/izgara_screen.dart';
@@ -73,6 +74,7 @@ final _kalabaliklar = {
     tarih: _tarih,
     seri: 365,
     puan: 9999,
+    nadirlik: 900,
   ),
   'bingo': bingoKarti(doluKutular: {0, 1, 2, 3, 5, 6, 8, 9, 11}, sure: 90, tarih: _tarih, seri: 365, puan: 9999),
   'top10': top10Karti(bulunanSiralar: {1, 2, 4, 6, 7, 9, 10}, kalanCan: 1, tarih: _tarih, seri: 365, puan: 9999),
@@ -184,6 +186,7 @@ void main() {
         expect(find.textContaining('seri'), findsNothing);
         expect(find.textContaining('SN'), findsNothing);
         expect(find.byIcon(Icons.star_rounded), findsNothing);
+        expect(find.textContaining('Nadirlik'), findsNothing); // Nadirlik okunamadıysa satır yok
       }
     });
 
@@ -352,6 +355,14 @@ void main() {
       final depo = izgaraDeposu((d) {
         d.kayit = {'skor': 1, 'durum': 'tamamlandi'};
         d.izgaraTahminListesi = const [IzgaraTahmini(sira: 1, oyuncuIsim: 'Arda Güler', hucre: 4)];
+        d.nadirlik = const IzgaraNadirlik(
+          bitiren: 1240,
+          yeterli: true,
+          nadirlik: 143,
+          hucreler: {
+            4: NadirlikHucresi(hucre: 4, dolduran: 980, benim: NadirlikOyuncusu(isim: 'Arda Güler', yuzde: 4)),
+          },
+        );
       });
 
       await tester.pumpWidget(
@@ -376,6 +387,7 @@ void main() {
       expect(_kartta(find.text('FL IZGARA')), findsNWidgets(2));
       expect(_kartta(find.text('1 / 9')), findsNWidgets(2));
       expect(_kartta(find.text('ORTA')), findsNWidgets(2)); // Hikayede hap, karede etiket
+      expect(_kartta(find.text('Nadirlik 143')), findsNWidgets(2)); // Sadece sayı (062)
       for (final ad in ['Arda', 'Güler', 'Galatasaray', 'Real Madrid', 'Fenerbahçe', 'Türkiye', 'Fransa', 'Juventus']) {
         expect(_kartta(find.textContaining(ad)), findsNothing, reason: ad);
       }
@@ -387,7 +399,7 @@ void main() {
       expect(
         yazilar.every(
           (y) => RegExp(
-            r'^(FL IZGARA|ORTA|\d+ / 9|\d+ gün seri|Sen kaç kutu doldurursun\?|Sen kaç yaparsın\?|'
+            r'^(FL IZGARA|ORTA|\d+ / 9|\d+ gün seri|Nadirlik \d+|Sen kaç kutu doldurursun\?|Sen kaç yaparsın\?|'
             r'Google Play · FootyLore|\d+ \S+ \d{4}( · Günün tahtası)?)$',
           ).hasMatch(y),
         ),

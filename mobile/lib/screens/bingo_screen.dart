@@ -4,6 +4,7 @@ import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bingo.dart';
 import '../providers/bingo_provider.dart';
+import '../providers/nadirlik_provider.dart';
 import '../services/gunluk_oyun.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -18,6 +19,7 @@ import '../widgets/oyun_kurallari.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
 import '../widgets/cevap_bildirimi.dart';
+import '../widgets/nadirlik.dart';
 
 // Bingo: destedeki oyuncular sırayla gelir; kullanıcı her oyuncuyu uyduğu kutuya koyar ya da pas geçer.
 // Yanlış kutuya konan oyuncu gitmez, başka kutu denenebilir; oyuncu sadece pas geçilince gider. Amaç 12 kutuyu doldurmak.
@@ -118,7 +120,7 @@ class BingoScreen extends ConsumerWidget {
       case BingoDurumu.oynaniyor:
         return _oyun(context, ref, state);
       case BingoDurumu.bitti:
-        return _bitis(context, state);
+        return _bitis(context, ref, state);
     }
   }
 
@@ -166,9 +168,15 @@ class BingoScreen extends ConsumerWidget {
     );
   }
 
-  Widget _bitis(BuildContext context, BingoState state) {
+  Widget _bitis(BuildContext context, WidgetRef ref, BingoState state) {
     final kutuSayisi = state.kart!.hucreSayisi;
     final tamDolu = state.skor == kutuSayisi;
+    // Kutu oranları (062): yüklenirken, okunamazsa ya da bitiren 10 kişiden azsa gösterilmez, ekran eskisi gibi kalır
+    final oranlar = switch (state.oyunId) {
+      final oyunId? => ref.watch(bingoKutuOranlariProvider(oyunId)).value,
+      null => null,
+    };
+    final kutuOranlari = oranlar != null && oranlar.yeterli && oranlar.kutular.isNotEmpty ? oranlar.kutular : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -200,7 +208,15 @@ class BingoScreen extends ConsumerWidget {
         PuanKarti(oyunTipi: oyunTipi),
         SeriKorumaNotu(oyunTipi: oyunTipi),
         const SizedBox(height: 20),
-        BingoKartiGorunumu(state: state),
+        BingoKartiGorunumu(state: state, oranlar: kutuOranlari),
+        if (kutuOranlari != null) ...[
+          const SizedBox(height: 10),
+          const Text(
+            'Kutulardaki sayı, bugün o kutuyu dolduranların oranı.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+          ),
+        ],
         const SizedBox(height: 28),
         PaylasDugmesi(
           oyun: 'bingo',
@@ -339,11 +355,15 @@ class _SonHamle extends StatelessWidget {
 }
 
 // Kart: 4 satır, 3 sütun (eski kartlarda 4x4). onKutu doluysa boş kutulara dokunulabilir.
+// Bitiş ekranında kutu oranları (062) geldiyse her kutunun altında "%38" yazar.
 class BingoKartiGorunumu extends StatelessWidget {
   final BingoState state;
   final void Function(int hucre)? onKutu;
+  final Map<int, int>? oranlar;
 
-  const BingoKartiGorunumu({super.key, required this.state, this.onKutu});
+  const BingoKartiGorunumu({super.key, required this.state, this.onKutu, this.oranlar});
+
+  static const _oranYuksekligi = 14.0;
 
   static const _bosluk = 6.0;
 
@@ -367,15 +387,29 @@ class BingoKartiGorunumu extends StatelessWidget {
                     if (t > 0) const SizedBox(width: _bosluk),
                     SizedBox(
                       width: kenar,
-                      height: yukseklik,
-                      child: _Kutu(
-                        kategori: kart.hucreler[s * sutun + t],
-                        oyuncu: state.hucreler[s * sutun + t],
-                        ornekCevap: state.ornekCevaplar[s * sutun + t],
-                        yanlis: state.yanlisKutu == s * sutun + t,
-                        onTap: onKutu == null || state.hucreler.containsKey(s * sutun + t)
-                            ? null
-                            : () => onKutu!(s * sutun + t),
+                      height: yukseklik + (oranlar == null ? 0 : _oranYuksekligi),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: _Kutu(
+                              kategori: kart.hucreler[s * sutun + t],
+                              oyuncu: state.hucreler[s * sutun + t],
+                              ornekCevap: state.ornekCevaplar[s * sutun + t],
+                              yanlis: state.yanlisKutu == s * sutun + t,
+                              onTap: onKutu == null || state.hucreler.containsKey(s * sutun + t)
+                                  ? null
+                                  : () => onKutu!(s * sutun + t),
+                            ),
+                          ),
+                          if (oranlar case final o?)
+                            SizedBox(
+                              height: _oranYuksekligi,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: o[s * sutun + t] == null ? null : KutuOraniYazisi(yuzde: o[s * sutun + t]!),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],

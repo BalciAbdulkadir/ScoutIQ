@@ -68,10 +68,18 @@ List<String> _kutular({required Set<int> dolu, required int satir, required int 
   return satirlar;
 }
 
-// Izgara: 3x3, hücre sırası satır satır (0 sol üst, 8 sağ alt)
-String izgaraPaylasimi({required Set<int> doluHucreler, String? zorluk, int? sure, int? seri, int? puan}) => _metin(
+// Izgara: 3x3, hücre sırası satır satır (0 sol üst, 8 sağ alt). Nadirlik (062) geldiyse sadece sayısı yazar.
+String izgaraPaylasimi({
+  required Set<int> doluHucreler,
+  String? zorluk,
+  int? sure,
+  int? seri,
+  int? puan,
+  int? nadirlik,
+}) =>
+    _metin(
       paylasimBasligi(oyunAdi: 'FL Izgara', zorluk: zorluk, sure: sure),
-      _kutular(dolu: doluHucreler, satir: 3, sutun: 3),
+      [..._kutular(dolu: doluHucreler, satir: 3, sutun: 3), if (nadirlik != null) '💎 Nadirlik $nadirlik'],
       seri,
       puan,
     );

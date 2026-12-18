@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:mobile/models/bingo.dart';
 import 'package:mobile/models/bonservis_sorusu.dart';
 import 'package:mobile/models/kesisim.dart';
+import 'package:mobile/models/nadirlik.dart';
 import 'package:mobile/models/izgara.dart';
 import 'package:mobile/models/oyun_paketi.dart';
 import 'package:mobile/models/oyuncu_oneri.dart';
@@ -427,6 +428,24 @@ class SahteOyunDeposu implements OyunDeposu {
   Future<Map<int, IzgaraOyuncusu>> izgaraOrnekCevaplar(String oyunId) async {
     if (kayit?['durum'] != 'tamamlandi') return {};
     return izgaraOrnekleri;
+  }
+
+  // Nadirlik ve kutu oranları (062): null ise sunucuda fonksiyon yokmuş gibi hata verir
+  IzgaraNadirlik? nadirlik;
+  BingoKutuOranlari? kutuOranlari;
+  int nadirlikIstekSayisi = 0;
+
+  @override
+  Future<IzgaraNadirlik> izgaraNadirlik(String oyunId) async {
+    nadirlikIstekSayisi++;
+    if (kayit?['durum'] != 'tamamlandi') throw Exception('Oyun bitmedi');
+    return nadirlik ?? (throw Exception('izgara_nadirlik yok'));
+  }
+
+  @override
+  Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId) async {
+    if (kayit?['durum'] != 'tamamlandi') throw Exception('Oyun bitmedi');
+    return kutuOranlari ?? (throw Exception('bingo_kutu_oranlari yok'));
   }
 
   @override
