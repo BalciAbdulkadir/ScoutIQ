@@ -15,8 +15,9 @@ import '../widgets/tebesir.dart';
 class IstatistikScreen extends ConsumerWidget {
   const IstatistikScreen({super.key});
 
-  // Kesişim ve Bonservis'te her doğru 2 skordur (034): çubuklar 2'şer çizilir
-  static const _skorAdimi = {'kesisim': 2, 'bonservis': 2};
+  // Kesişim ve Bonservis'te her doğru 2 skordur (034): ortalama, en iyi ve dağılım doğru sayısıyla (skor / 2, 0–5)
+  // gösterilir. Sadece gösterim; sunucudaki skor değişmez.
+  static const _skorBoleni = {'kesisim': 2, 'bonservis': 2};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -34,7 +35,7 @@ class IstatistikScreen extends ConsumerWidget {
             child: sonuc.hasValue
                 ? (sonuc.requireValue.bos
                     ? const _Bos()
-                    : _Liste(istatistik: sonuc.requireValue, bugun: bugun, skorAdimi: _skorAdimi))
+                    : _Liste(istatistik: sonuc.requireValue, bugun: bugun, skorBoleni: _skorBoleni))
                 : sonuc.hasError
                     ? _Hata(onTekrar: () => ref.invalidate(istatistiklerProvider))
                     : ListView(
@@ -54,9 +55,9 @@ class IstatistikScreen extends ConsumerWidget {
 class _Liste extends StatelessWidget {
   final Istatistikler istatistik;
   final DateTime bugun;
-  final Map<String, int> skorAdimi;
+  final Map<String, int> skorBoleni;
 
-  const _Liste({required this.istatistik, required this.bugun, required this.skorAdimi});
+  const _Liste({required this.istatistik, required this.bugun, required this.skorBoleni});
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +78,7 @@ class _Liste extends StatelessWidget {
         for (final mod in oyunModlari)
           if (istatistik.oyunlar[mod.tip] case final oyun?) ...[
             const SizedBox(height: 14),
-            _OyunKarti(mod: mod, oyun: oyun, bugun: bugun, adim: skorAdimi[mod.tip] ?? 1),
+            _OyunKarti(mod: mod, oyun: oyun, bugun: bugun, bolen: skorBoleni[mod.tip] ?? 1),
           ],
         const SizedBox(height: 20),
         const Text(
@@ -129,15 +130,21 @@ class _OyunKarti extends StatelessWidget {
   final OyunModu mod;
   final OyunIstatistigi oyun;
   final DateTime bugun;
-  final int adim;
+  final int bolen; // Gösterimde skor bu sayıya bölünür (Kesişim ve Bonservis'te 2: doğru sayısı)
 
-  const _OyunKarti({required this.mod, required this.oyun, required this.bugun, required this.adim});
+  const _OyunKarti({required this.mod, required this.oyun, required this.bugun, required this.bolen});
 
   @override
   Widget build(BuildContext context) {
     final seri = oyun.seri;
     final kalan = seri.korumayaKalanGun(bugun);
     final zorluk = oyun.zorluk;
+    final dagilim = <int, int>{};
+    for (final MapEntry(:key, :value) in oyun.dagilim.entries) {
+      dagilim[key ~/ bolen] = (dagilim[key ~/ bolen] ?? 0) + value;
+    }
+    final enYuksek = (mod.maksimumSkor ?? 0) ~/ bolen;
+    final enSik = oyun.enSikSkor;
 
     return TebesirKutusu(
       kenarRengi: mod.renk.withValues(alpha: 0.6),
@@ -156,13 +163,13 @@ class _OyunKarti extends StatelessWidget {
           Row(
             children: [
               Expanded(child: _Sayi(baslik: 'Oynanan gün', deger: '${oyun.gun}')),
-              Expanded(child: _Sayi(baslik: 'Ortalama', deger: oyun.ortalama.toStringAsFixed(1).replaceAll('.', ','))),
+              Expanded(child: _Sayi(baslik: 'Ortalama', deger: (oyun.ortalama / bolen).toStringAsFixed(1).replaceAll('.', ','))),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _Sayi(baslik: 'En iyi', deger: '${oyun.enIyi}')),
+              Expanded(child: _Sayi(baslik: 'En iyi', deger: '${oyun.enIyi ~/ bolen}')),
               Expanded(child: _Sayi(baslik: 'Puan', deger: binlik(oyun.puan))),
             ],
           ),
@@ -176,9 +183,9 @@ class _OyunKarti extends StatelessWidget {
             kalan == 0 ? '🛡️ Seri koruma hazır' : '🛡️ Seri koruma $kalan gün sonra hazır',
             style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13),
           ),
-          if (oyun.dagilim.isNotEmpty && (mod.maksimumSkor ?? 0) > 0) ...[
+          if (dagilim.isNotEmpty && enYuksek > 0) ...[
             const SizedBox(height: 14),
-            SkorCubuklari(dagilim: oyun.dagilim, enYuksek: mod.maksimumSkor!, adim: adim, vurgu: oyun.enSikSkor),
+            SkorCubuklari(dagilim: dagilim, enYuksek: enYuksek, vurgu: enSik == null ? null : enSik ~/ bolen),
           ],
           if (zorluk != null) ...[
             const SizedBox(height: 12),

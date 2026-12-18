@@ -98,7 +98,9 @@ void main() {
       expect(find.text('1.214'), findsOneWidget);
       expect(find.text('18.420'), findsOneWidget);
       expect(find.text('20 Kasım 2026'), findsOneWidget);
-      expect(find.text('6,4'), findsOneWidget);
+      expect(find.text('3,2'), findsOneWidget); // Kesişim ortalaması doğru sayısıyla: 6,4 / 2
+      expect(find.text('5'), findsWidgets); // En iyi 10 / 2
+      expect(find.text('9,4'), findsOneWidget); // Bingo bölünmez
       expect(find.text('4.210'), findsOneWidget);
       // Kesişim, ana menüde Bingo'dan önce
       final kesisim = tester.getTopLeft(find.text('FL KESİŞİM')).dy;
@@ -121,13 +123,14 @@ void main() {
       expect(find.textContaining('Seri koruma: Bir gün oynamazsan'), findsOneWidget);
     });
 
-    testWidgets('skor dağılımı: Kesişim 2şer, en sık skor vurgulu', (tester) async {
+    testWidgets('skor dağılımı: Kesişim doğru sayısıyla (0–5), en sık skor vurgulu', (tester) async {
       await _ekran(tester);
 
       final cubuklar = tester.widgetList<SkorCubuklari>(find.byType(SkorCubuklari)).toList();
       expect(cubuklar.length, 2);
-      final kesisim = cubuklar.firstWhere((c) => c.enYuksek == 10);
-      expect((kesisim.adim, kesisim.vurgu), (2, 6));
+      final kesisim = cubuklar.firstWhere((c) => c.enYuksek == 5);
+      expect((kesisim.adim, kesisim.vurgu), (1, 3));
+      expect(kesisim.dagilim, {2: 9, 3: 9, 5: 4});
       final bingo = cubuklar.firstWhere((c) => c.enYuksek == 12);
       expect((bingo.adim, bingo.vurgu), (1, 12));
     });
