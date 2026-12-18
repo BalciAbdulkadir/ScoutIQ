@@ -97,6 +97,9 @@ abstract class OyunDeposu {
   // Bitmiş oyunda kullanıcının skorunun aynı günlük oyunu bitirenlerle kıyası (063). Oyun bitmediyse hata fırlatır.
   Future<GunlukKiyas> gunlukKiyas(String oyunId);
 
+  // Kullanıcının bugünkü bitmiş kaydının oyun kimliği (kendi kullanici_oyun_gecmisi satırı); yoksa null
+  Future<String?> bugunkuBitmisOyunId(String oyunTipi);
+
   // Bingo: hamleler ve skor sunucuda tutulur (020_bingo.sql)
 
   // Kullanıcının bu karttaki hamleleri, sırayla. Uygulama yeniden açılınca kart bunlarla kurulur.
@@ -313,6 +316,20 @@ class SupabaseOyunDeposu implements OyunDeposu {
   Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId) async {
     final sonuc = await _supabase.rpc('bingo_kutu_oranlari', params: {'p_oyun_id': oyunId});
     return BingoKutuOranlari.fromJson(sonuc as Map<String, dynamic>);
+  }
+
+  @override
+  Future<String?> bugunkuBitmisOyunId(String oyunTipi) async {
+    if (kullaniciId == null) return null;
+    final kayit = await _supabase
+        .from('kullanici_oyun_gecmisi')
+        .select('oyun_id')
+        .eq('kullanici_id', kullaniciId!)
+        .eq('oyun_tipi', oyunTipi)
+        .eq('tarih', await oyunTarihi())
+        .eq('durum', 'tamamlandi')
+        .maybeSingle();
+    return kayit?['oyun_id'] as String?;
   }
 
   @override

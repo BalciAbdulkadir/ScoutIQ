@@ -174,7 +174,7 @@ void main() {
   });
 
   group('Bütün bitiş ekranları', () {
-    testWidgets('Kesişim: soru başı 2 skor, çubuklar 2şer', (tester) async {
+    testWidgets('Kesişim: çubuklar doğru sayısıyla (skor / 2, 0–5), yüzde sunucu skoruyla', (tester) async {
       final depo = SahteOyunDeposu()
         ..kayit = {'skor': 2, 'durum': 'basladi'}
         ..ilerleme = [
@@ -182,12 +182,25 @@ void main() {
         ]
         ..oyunSureToplam = 60
         ..oyunSureKalan = 0
-        ..kiyas = _kiyas(skor: 2);
+        ..kiyas = GunlukKiyas(
+          diger: 1239,
+          yeterli: true,
+          sendenDusuk: 892,
+          esit: 120,
+          skor: 2,
+          dagilim: const {0: 12, 2: 40, 6: 121, 10: 30},
+        );
       await _ekran(tester, depo, const GameScreen(oyunTipi: 'kesisim_kolay', sure: 60));
 
       expect(find.byType(GunlukKiyasi), findsOneWidget);
+      expect(find.textContaining("%71'inden iyisin", findRichText: true), findsOneWidget);
       final cubuklar = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
-      expect((cubuklar.enYuksek, cubuklar.adim, cubuklar.vurgu), (10, 2, 2));
+      expect((cubuklar.enYuksek, cubuklar.adim, cubuklar.vurgu), (5, 1, 1));
+      expect(cubuklar.dagilim, {0: 12, 1: 40, 3: 121, 5: 30});
+      for (final s in ['0', '1', '2', '3', '4', '5']) {
+        expect(find.descendant(of: find.byType(SkorCubuklari), matching: find.text(s)), findsOneWidget, reason: s);
+      }
+      expect(find.descendant(of: find.byType(SkorCubuklari), matching: find.text('10')), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -204,7 +217,7 @@ void main() {
 
       expect(depo.kiyasIstekleri, ['oyun-b']);
       final cubuklar = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
-      expect((cubuklar.enYuksek, cubuklar.adim), (10, 2));
+      expect((cubuklar.enYuksek, cubuklar.adim, cubuklar.vurgu), (5, 1, 1));
       expect(tester.takeException(), isNull);
     });
 
@@ -229,6 +242,60 @@ void main() {
       final cubuklar = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
       expect((cubuklar.enYuksek, cubuklar.vurgu), (10, 0));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('"Bugünkü oyununu oynadın" kartı', () {
+    SahteOyunDeposu oynanmis(SahteOyunDeposu depo) => depo
+      ..kayit = {'skor': 6, 'durum': 'tamamlandi'}
+      ..kiyas = GunlukKiyas(
+        diger: 40,
+        yeterli: true,
+        sendenDusuk: 20,
+        esit: 5,
+        skor: 6,
+        dagilim: const {2: 10, 6: 6, 10: 30},
+      );
+
+    testWidgets('Kesişim: bugünkü kaydın oyun kimliğiyle kıyas', (tester) async {
+      final depo = oynanmis(SahteOyunDeposu());
+      await _ekran(tester, depo, const GameScreen(oyunTipi: 'kesisim_kolay'));
+
+      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(depo.kiyasIstekleri, ['oyun-1']);
+      expect(find.textContaining("%50'sinden iyisin", findRichText: true), findsOneWidget);
+      final cubuklar = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
+      expect((cubuklar.enYuksek, cubuklar.vurgu), (5, 3));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Bonservis', (tester) async {
+      final depo = oynanmis(bonservisDeposu());
+      await _ekran(tester, depo, const BonservisScreen(oyunTipi: 'bonservis_zor'));
+
+      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(depo.kiyasIstekleri, ['oyun-b']);
+      expect(find.byType(SkorCubuklari), findsOneWidget);
+    });
+
+    testWidgets('oyun kimliği okunamazsa kart eskisi gibi', (tester) async {
+      final depo = oynanmis(SahteOyunDeposu())..bugunkuOyunIdHataVerir = true;
+      await _ekran(tester, depo, const GameScreen(oyunTipi: 'kesisim_kolay'));
+
+      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(depo.kiyasIstekleri, isEmpty);
+      expect(find.byType(SkorCubuklari), findsNothing);
+      expect(find.textContaining('iyisin', findRichText: true), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('kıyas okunamazsa kart eskisi gibi', (tester) async {
+      final depo = oynanmis(bonservisDeposu())..kiyas = null;
+      await _ekran(tester, depo, const BonservisScreen(oyunTipi: 'bonservis_zor'));
+
+      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.byType(SkorCubuklari), findsNothing);
+      expect(find.textContaining('iyisin', findRichText: true), findsNothing);
     });
   });
 }

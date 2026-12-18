@@ -454,6 +454,16 @@ class SahteOyunDeposu implements OyunDeposu {
   Completer<void>? kiyasBekletici;
   final List<String> kiyasIstekleri = [];
 
+  // Bugünkü bitmiş kaydın oyun kimliği: kayıt bitmişse oyun['id'], değilse null; hata verdirilebilir
+  bool bugunkuOyunIdHataVerir = false;
+
+  @override
+  Future<String?> bugunkuBitmisOyunId(String oyunTipi) async {
+    if (bugunkuOyunIdHataVerir) throw Exception('bağlantı yok');
+    if (kayit?['durum'] != 'tamamlandi') return null;
+    return oyun?['id'] as String?;
+  }
+
   @override
   Future<GunlukKiyas> gunlukKiyas(String oyunId) async {
     kiyasIstekleri.add(oyunId);
