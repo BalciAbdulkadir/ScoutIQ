@@ -42,6 +42,22 @@ void main() {
           '$playStoreLinki');
     });
 
+    test('Izgara: nadirlik varsa kutuların altında yazar', () {
+      final metin = izgaraPaylasimi(doluHucreler: {0, 1, 3, 4, 5, 7, 8}, zorluk: 'zor', sure: 60, seri: 6, puan: 120, nadirlik: 143);
+      expect(metin, 'FootyLore · FL Izgara · Zor · 60 sn\n'
+          '🟩🟩⬛\n'
+          '🟩🟩🟩\n'
+          '⬛🟩🟩   7/9\n'
+          '💎 Nadirlik 143\n'
+          '⭐ 120 puan\n'
+          '🔥 6 gün seri\n'
+          '$playStoreLinki');
+    });
+
+    test('Izgara: nadirlik yoksa satır yazmaz', () {
+      expect(izgaraPaylasimi(doluHucreler: {4}, seri: 1), isNot(contains('💎')));
+    });
+
     test('Kesişim: 5 soru için doğru/yanlış sırası; süre dolunca cevaplanmayanlar boş', () {
       expect(kesisimPaylasimi(sonuclar: [true, false, true, true, false], zorluk: 'orta').split('\n')[1],
           '🟩🟥🟩🟩🟥   3/5');

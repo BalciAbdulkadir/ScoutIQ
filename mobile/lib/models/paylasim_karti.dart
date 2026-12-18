@@ -1,6 +1,6 @@
 // Bitiş ekranındaki paylaşım kartının verisi (widgets/paylasim_karti.dart çizer).
 // Kart cevap ele vermez: bu modelde oyuncu, kulüp, başlık, soru ya da bedel tutulacak alan yoktur. Sadece kutuların
-// durumu, skor, puan, seri, oyun, zorluk, süre ve tarih.
+// durumu, skor, puan, seri, oyun, zorluk, süre, tarih ve Izgara'da nadirlik skoru (sadece sayı, 062).
 
 enum KutuDurumu { dolu, yanlis, bos }
 
@@ -17,6 +17,7 @@ class PaylasimKartiVerisi {
   final int? toplamCan;
   final int? puan; // Puansız bitişte ya da okunamadıysa null
   final int? seri; // Okunamadıysa null
+  final int? nadirlik; // Sadece Izgara; okunamadıysa ya da bitiren azsa null (satır yer kaplamaz)
 
   const PaylasimKartiVerisi({
     required this.oyun,
@@ -31,6 +32,7 @@ class PaylasimKartiVerisi {
     this.toplamCan,
     this.puan,
     this.seri,
+    this.nadirlik,
   });
 
   int get skor => kutular.where((k) => k == KutuDurumu.dolu).length;
@@ -120,6 +122,7 @@ PaylasimKartiVerisi izgaraKarti({
   required DateTime tarih,
   int? seri,
   int? puan,
+  int? nadirlik,
 }) => PaylasimKartiVerisi(
   oyun: 'izgara',
   zorluk: zorluk,
@@ -130,6 +133,7 @@ PaylasimKartiVerisi izgaraKarti({
   sutun: 3,
   seri: seri,
   puan: puan,
+  nadirlik: nadirlik,
 );
 
 // Bingo: 4 satır 3 sütunluk kart, zorluk modu yok

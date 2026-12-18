@@ -9,7 +9,8 @@ import '../theme/yazi.dart';
 import 'logo.dart';
 
 // Sonuç paylaşım kartı (Tebeşir Tahtası). Kart her zaman sabit mantıksal boyutta çizilir; PNG'ye 3 katıyla çevrilir
-// (hikaye 1080 x 1920, kare 1080 x 1080). Cevap ele vermez: sadece kutular, skor, puan, seri, oyun, zorluk, süre, tarih.
+// (hikaye 1080 x 1920, kare 1080 x 1080). Cevap ele vermez: sadece kutular, skor, puan, seri, oyun, zorluk, süre, tarih
+// ve Izgara'da nadirlik skoru.
 
 enum KartBicimi {
   hikaye(Size(360, 640)), // Hikaye (9:16)
@@ -102,6 +103,7 @@ class _HikayeYerlesimi extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 _TekSatir(_Skor(veri, buyuk: 48, kucuk: 30)),
+                if (veri.nadirlik case final n?) ...[const SizedBox(height: 4), _TekSatir(_NadirlikYazisi(n))],
                 if (_puanSeri(veri, boyut: 14) case final satir?) ...[const SizedBox(height: 8), _TekSatir(satir)],
               ],
             ),
@@ -205,6 +207,7 @@ class _KareYerlesimi extends StatelessWidget {
                       ],
                       const SizedBox(height: 6),
                       _TekSatir(_Skor(veri, buyuk: 46, kucuk: 26), hiza: Alignment.centerLeft),
+                      if (veri.nadirlik case final n?) _TekSatir(_NadirlikYazisi(n), hiza: Alignment.centerLeft),
                       if (altSatir.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         _TekSatir(
@@ -253,6 +256,17 @@ class _KareYerlesimi extends StatelessWidget {
 }
 
 // --- Ortak parçalar ---
+
+// Skorun altındaki "Nadirlik 143" (sadece Izgara)
+class _NadirlikYazisi extends StatelessWidget {
+  final int nadirlik;
+
+  const _NadirlikYazisi(this.nadirlik);
+
+  @override
+  Widget build(BuildContext context) =>
+      Text('Nadirlik $nadirlik', maxLines: 1, style: Yazi.tebesir(16, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400));
+}
 
 // Tek satırlık yazı: sığmazsa küçülür, alt satıra geçmez ve taşmaz (gerçek yazı tipiyle normalde sığar)
 class _TekSatir extends StatelessWidget {

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/bingo.dart';
 import '../models/bonservis_sorusu.dart';
 import '../models/kesisim.dart';
+import '../models/nadirlik.dart';
 import '../models/izgara.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
@@ -87,6 +88,10 @@ abstract class OyunDeposu {
 
   // Kulüplerin logo adresleri: kulüp ID'si -> logo. Logosuz kulüpler dönmez.
   Future<Map<String, String>> kulupLogolari(List<String> kulupIdleri);
+
+  // Bitmiş oyunun nadirliği (Izgara) ve kutu oranları (Bingo), 062. Oyun bitmediyse ya da fonksiyon yoksa hata fırlatır.
+  Future<IzgaraNadirlik> izgaraNadirlik(String oyunId);
+  Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId);
 
   // Bingo: hamleler ve skor sunucuda tutulur (020_bingo.sql)
 
@@ -292,6 +297,18 @@ class SupabaseOyunDeposu implements OyunDeposu {
             fotoUrl: satir['foto_url'] as String?,
           ),
     };
+  }
+
+  @override
+  Future<IzgaraNadirlik> izgaraNadirlik(String oyunId) async {
+    final sonuc = await _supabase.rpc('izgara_nadirlik', params: {'p_oyun_id': oyunId});
+    return IzgaraNadirlik.fromJson(sonuc as Map<String, dynamic>);
+  }
+
+  @override
+  Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId) async {
+    final sonuc = await _supabase.rpc('bingo_kutu_oranlari', params: {'p_oyun_id': oyunId});
+    return BingoKutuOranlari.fromJson(sonuc as Map<String, dynamic>);
   }
 
   @override

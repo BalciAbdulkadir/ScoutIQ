@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/izgara.dart';
+import '../models/nadirlik.dart';
 import '../models/oyuncu_oneri.dart';
 import '../providers/izgara_provider.dart';
+import '../providers/nadirlik_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../widgets/seri_koruma_notu.dart';
@@ -22,6 +24,7 @@ import '../services/analitik.dart';
 import '../services/paylasim.dart';
 import '../widgets/paylas_dugmesi.dart';
 import '../widgets/cevap_bildirimi.dart';
+import '../widgets/nadirlik.dart';
 
 // Izgara: satır ve sütun başlığının ikisine de uyan oyuncularla 3x3 tahtayı doldurma oyunu.
 // Kullanıcı hücre seçmez; yazdığı oyuncu uyduğu boş hücreye sunucu tarafından yerleştirilir.
@@ -133,7 +136,7 @@ class IzgaraScreen extends ConsumerWidget {
       case IzgaraDurumu.oynaniyor:
         return _oyun(context, ref, state);
       case IzgaraDurumu.bitti:
-        return _bitis(context, state);
+        return _bitis(context, ref, state);
     }
   }
 
@@ -204,8 +207,14 @@ class IzgaraScreen extends ConsumerWidget {
     }
   }
 
-  Widget _bitis(BuildContext context, IzgaraState state) {
+  Widget _bitis(BuildContext context, WidgetRef ref, IzgaraState state) {
     final tamDolu = state.skor == izgaraBoyutu * izgaraBoyutu;
+    // Nadirlik (062): yüklenirken ve okunamazsa null, ekran eskisi gibi kalır
+    final nadirlik = switch (state.oyunId) {
+      final oyunId? => ref.watch(izgaraNadirlikProvider(oyunId)).value,
+      null => null,
+    };
+    final tahta = state.tahta;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -237,7 +246,19 @@ class IzgaraScreen extends ConsumerWidget {
         PuanKarti(oyunTipi: _acilis.zorluk.oyunTipi),
         SeriKorumaNotu(oyunTipi: _acilis.zorluk.oyunTipi),
         const SizedBox(height: 20),
-        IzgaraTahtasiGorunumu(state: state),
+        IzgaraTahtasiGorunumu(
+          state: state,
+          nadirlik: nadirlik,
+          kutuyaDokun: nadirlik == null || tahta == null
+              ? null
+              : (h) => enCokYazilanlariGoster(
+                    context,
+                    nadirlik: nadirlik,
+                    hucre: h,
+                    kutuAdi: '${tahta.satiri(h).isim} × ${tahta.sutunu(h).isim}',
+                  ),
+        ),
+        if (nadirlik != null) ...[const SizedBox(height: 16), NadirlikSatiri(nadirlik: nadirlik)],
         const SizedBox(height: 28),
         PaylasDugmesi(
           oyun: 'izgara',
@@ -248,6 +269,7 @@ class IzgaraScreen extends ConsumerWidget {
             sure: _acilis.sure,
             seri: seri,
             puan: puan,
+            nadirlik: nadirlik?.nadirlik,
           ),
           kart: (seri, puan) => izgaraKarti(
             doluHucreler: state.hucreler.keys.toSet(),
@@ -256,6 +278,7 @@ class IzgaraScreen extends ConsumerWidget {
             tarih: oyunGunu(null),
             seri: seri,
             puan: puan,
+            nadirlik: nadirlik?.nadirlik,
           ),
         ),
         const SizedBox(height: 12),
@@ -264,7 +287,7 @@ class IzgaraScreen extends ConsumerWidget {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           child: const Text('Ana menüye dön'),
         ),
-        if ((state.oyunId, state.tahta) case (final oyunId?, final tahta?)) ...[
+        if ((state.oyunId, tahta) case (final oyunId?, final tahta?)) ...[
           const SizedBox(height: 8),
           CevapBildirDugmesi(
             oyunId: oyunId,
@@ -416,11 +439,32 @@ class _KutuSecimi extends StatelessWidget {
 
 // 3x3 tahta: üstte sütun başlıkları, solda satır başlıkları.
 // Kutu seçimi beklenirken (state.kutuSecimi) oyuncunun uyduğu kutular vurgulanır, dokununca kutuSec çağrılır.
+// Bitiş ekranında nadirlik (062) geldiyse dolu kutuların sağ altında yüzde hapı olur, kutuya dokununca kutuyaDokun.
 class IzgaraTahtasiGorunumu extends StatelessWidget {
   final IzgaraState state;
   final ValueChanged<int>? kutuSec;
+  final IzgaraNadirlik? nadirlik;
+  final ValueChanged<int>? kutuyaDokun;
 
-  const IzgaraTahtasiGorunumu({super.key, required this.state, this.kutuSec});
+  const IzgaraTahtasiGorunumu({super.key, required this.state, this.kutuSec, this.nadirlik, this.kutuyaDokun});
+
+  // Bitiş ekranında kutu: yüzde hapı ve dokunma (nadirlik yoksa kutu aynen döner)
+  Widget _bitisKutusu(Widget kutu, int h) {
+    final yuzde = state.hucreler.containsKey(h) ? nadirlik?.yuzde(h) : null;
+    final dokun = kutuyaDokun;
+    if (yuzde == null && dokun == null) return kutu;
+    return GestureDetector(
+      onTap: dokun == null ? null : () => dokun(h),
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          kutu,
+          if (yuzde != null) Positioned(right: 3, bottom: 3, child: YuzdeHapi(yuzde: yuzde)),
+        ],
+      ),
+    );
+  }
 
   static const _bosluk = 6.0;
 
@@ -457,15 +501,18 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
                 _Baslik(baslik: tahta.satirlar[s], logoBoyutu: hucre * 0.48),
                 [
                   for (var t = 0; t < izgaraBoyutu; t++)
-                    _Hucre(
-                      secilebilir: state.durum == IzgaraDurumu.oynaniyor &&
-                          (state.kutuSecimi?.hucreler.contains(s * izgaraBoyutu + t) ?? false),
-                      onSec: kutuSec == null || state.gonderiliyor ? null : () => kutuSec!(s * izgaraBoyutu + t),
-                      oyuncu: state.hucreler[s * izgaraBoyutu + t],
-                      ornekCevap: state.ornekCevaplar[s * izgaraBoyutu + t],
-                      yeni: state.durum == IzgaraDurumu.oynaniyor &&
-                          state.sonTahmin?.dogru == true &&
-                          state.sonTahmin?.hucre == s * izgaraBoyutu + t,
+                    _bitisKutusu(
+                      _Hucre(
+                        secilebilir: state.durum == IzgaraDurumu.oynaniyor &&
+                            (state.kutuSecimi?.hucreler.contains(s * izgaraBoyutu + t) ?? false),
+                        onSec: kutuSec == null || state.gonderiliyor ? null : () => kutuSec!(s * izgaraBoyutu + t),
+                        oyuncu: state.hucreler[s * izgaraBoyutu + t],
+                        ornekCevap: state.ornekCevaplar[s * izgaraBoyutu + t],
+                        yeni: state.durum == IzgaraDurumu.oynaniyor &&
+                            state.sonTahmin?.dogru == true &&
+                            state.sonTahmin?.hucre == s * izgaraBoyutu + t,
+                      ),
+                      s * izgaraBoyutu + t,
                     ),
                 ],
                 hucre,
