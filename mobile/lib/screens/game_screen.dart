@@ -73,6 +73,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           aciklama: 'Skorun: ${state.score ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
+            GunlukKiyasi(oyunId: null, oyunTipi: widget.oyunTipi, oyun: 'kesisim', soruSayisi: _soruSayisi),
             if (state.sonuclar.isNotEmpty) ...[const SizedBox(height: 12), _paylas(state)],
           ]),
         );
