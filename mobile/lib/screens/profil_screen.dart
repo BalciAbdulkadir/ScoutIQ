@@ -11,6 +11,7 @@ import '../services/hatirlatma.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../widgets/kullanici_avatari.dart';
+import 'istatistik_screen.dart';
 import '../widgets/takma_ad_sayfasi.dart';
 import '../widgets/tebesir.dart';
 
@@ -97,6 +98,16 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded, color: Renkler.metinSoluk),
                   onTap: _isleniyor ? null : () => _takmaAdiDegistir(profil),
                 ),
+              // Kendi bitmiş oyunlarının özeti (064). Kök navigasyonda açılır: alt menü görünmez, geri okuyla döner.
+              _Satir(
+                ikon: Icons.bar_chart_rounded,
+                metin: 'İstatistiklerim',
+                sonIkon: Icons.chevron_right_rounded,
+                onTap: _isleniyor
+                    ? null
+                    : () => Navigator.of(context, rootNavigator: true)
+                        .push(MaterialPageRoute<void>(builder: (_) => const IstatistikScreen())),
+              ),
               SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 secondary: const Icon(Icons.notifications_outlined, color: Renkler.metinIkincil),

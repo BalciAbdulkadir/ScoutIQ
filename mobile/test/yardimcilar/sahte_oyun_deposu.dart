@@ -5,6 +5,7 @@ import 'package:mobile/models/bonservis_sorusu.dart';
 import 'package:mobile/models/gunluk_kiyas.dart';
 import 'package:mobile/models/kesisim.dart';
 import 'package:mobile/models/nadirlik.dart';
+import 'package:mobile/models/istatistik.dart';
 import 'package:mobile/models/izgara.dart';
 import 'package:mobile/models/oyun_paketi.dart';
 import 'package:mobile/models/oyuncu_oneri.dart';
@@ -447,6 +448,16 @@ class SahteOyunDeposu implements OyunDeposu {
   Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId) async {
     if (kayit?['durum'] != 'tamamlandi') throw Exception('Oyun bitmedi');
     return kutuOranlari ?? (throw Exception('bingo_kutu_oranlari yok'));
+  }
+
+  // İstatistiklerim (064): null ise sunucuda fonksiyon yokmuş gibi hata verir
+  Istatistikler? istatistikler;
+  int istatistikIstekSayisi = 0;
+
+  @override
+  Future<Istatistikler> istatistiklerim() async {
+    istatistikIstekSayisi++;
+    return istatistikler ?? (throw Exception('istatistiklerim yok'));
   }
 
   // Günlük kıyas (063): null ise sunucuda fonksiyon yokmuş gibi hata verir. Bekletici doluysa cevap onu bekler.
