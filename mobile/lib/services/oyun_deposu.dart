@@ -5,6 +5,7 @@ import '../models/bonservis_sorusu.dart';
 import '../models/gunluk_kiyas.dart';
 import '../models/kesisim.dart';
 import '../models/nadirlik.dart';
+import '../models/istatistik.dart';
 import '../models/izgara.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
@@ -99,6 +100,9 @@ abstract class OyunDeposu {
 
   // Kullanıcının bugünkü bitmiş kaydının oyun kimliği (kendi kullanici_oyun_gecmisi satırı); yoksa null
   Future<String?> bugunkuBitmisOyunId(String oyunTipi);
+
+  // Profilim → İstatistiklerim (064): kullanıcının kendi bitmiş oyunlarının özeti
+  Future<Istatistikler> istatistiklerim();
 
   // Bingo: hamleler ve skor sunucuda tutulur (020_bingo.sql)
 
@@ -330,6 +334,12 @@ class SupabaseOyunDeposu implements OyunDeposu {
         .eq('durum', 'tamamlandi')
         .maybeSingle();
     return kayit?['oyun_id'] as String?;
+  }
+
+  @override
+  Future<Istatistikler> istatistiklerim() async {
+    final sonuc = await _supabase.rpc('istatistiklerim');
+    return Istatistikler.fromJson(sonuc as Map<String, dynamic>);
   }
 
   @override
