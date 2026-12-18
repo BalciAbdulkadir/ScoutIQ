@@ -32,7 +32,8 @@ String hatirlatmaMetni(int? seri) => seri != null && seri > 0
 // Önümüzdeki günlerin bildirimleri. simdi Türkiye saatindedir.
 // - Bugün bir oyun bitirildiyse ya da saat 20.00'yi geçtiyse bugünün bildirimi kurulmaz.
 // - Seri sadece seriyi o akşam kurtarabilecek günün bildiriminde yazar: bugün oynanmadıysa bugün,
-//   bugün oynandıysa yarın. Daha sonraki günlerde seri zaten bozulmuş olur, genel metin yazar.
+//   bugün oynandıysa yarın. Daha sonraki günlerde seri ya bozulmuş olur ya da seri koruma (061) kurtarmıştır; ikisinde de
+//   o gün için bilinen seri yoktur, genel metin yazar.
 List<PlanliHatirlatma> hatirlatmaPlani({required tz.TZDateTime simdi, required int seri, required bool bugunBitirdi}) {
   final plan = <PlanliHatirlatma>[];
   for (var gun = 0; gun < hatirlatmaGunSayisi; gun++) {

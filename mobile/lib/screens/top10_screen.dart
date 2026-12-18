@@ -7,6 +7,7 @@ import '../models/top10.dart';
 import '../providers/top10_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
 import '../widgets/oyun_mesaj_karti.dart';
@@ -217,6 +218,7 @@ class Top10Screen extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         PuanKarti(oyunTipi: oyunTipi),
+        SeriKorumaNotu(oyunTipi: oyunTipi),
         const SizedBox(height: 20),
         _Baslik(soru: state.soru!),
         const SizedBox(height: 14),
