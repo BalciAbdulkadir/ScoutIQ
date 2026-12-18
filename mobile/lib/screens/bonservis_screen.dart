@@ -9,6 +9,7 @@ import '../providers/bonservis_provider.dart';
 import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/bonservis_oyuncu_karti.dart';
 import '../widgets/oyun_mesaj_karti.dart';
@@ -236,7 +237,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
       paylas: _paylas(durum),
       skor: '$dogruSayisi/${durum.soruSayisi}',
       skorAciklamasi: 'doğru',
-      puan: PuanKarti(oyunTipi: widget.oyunTipi),
+      puan: Column(children: [PuanKarti(oyunTipi: widget.oyunTipi), SeriKorumaNotu(oyunTipi: widget.oyunTipi)]),
       baslik: durum.sureDoldu ? 'Süre doldu' : bitisBasligi(dogruSayisi, durum.soruSayisi),
       renk: Renkler.bonservis,
       ozetSatirlari: [

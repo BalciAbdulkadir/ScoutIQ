@@ -6,12 +6,13 @@ import 'tebesir.dart';
 
 // Ana menüdeki oyun kutucuğu. Dört hâli var: oynanmadı ("Oyna"), yarım kaldı ("Devam et", sarı kesik kenar),
 // bitti (soluk, sağ üstte o oyundan bugün kazanılan puan) ve yakında (silik, kesik kenar).
-// Oyunun serisi varsa sağ üstte "🔥 3" yazar (CLAUDE.md madde 15).
+// Oyunun serisi varsa sağ üstte "🔥 3" yazar (CLAUDE.md madde 15). Seri koruma hazırsa (061) alevin yanında küçük kalkan.
 class OyunKarti extends StatelessWidget {
   final OyunModu mod;
   final int? bugunkuSkor; // null ise bugün henüz oynanmadı (skor gösterilmez, sadece bitti mi diye bakılır)
   final int? bugunkuPuan; // Bugün bu oyundan kazanılan puan; süresiz oynandıysa ya da okunamadıysa null
   final int seri; // Art arda bu oyunun bitirildiği gün sayısı; 0 ise gösterilmez
+  final bool korumaHazir; // Seri koruma hazır: seri en az 2 ise alevin yanında kalkan
   final String? oynananZorluk; // Zorluklu modlarda bugün oynanan zorluğun adı (ör. "Orta")
   final bool devamEdiyor; // Yarım kalan oyun var: "Oyna" yerine "Devam et"
   final VoidCallback? onTap;
@@ -22,6 +23,7 @@ class OyunKarti extends StatelessWidget {
     required this.bugunkuSkor,
     this.bugunkuPuan,
     this.seri = 0,
+    this.korumaHazir = false,
     this.onTap,
     this.oynananZorluk,
     this.devamEdiyor = false,
@@ -137,6 +139,14 @@ class OyunKarti extends StatelessWidget {
           Semantics(
             label: '$seri günlük seri',
             child: ExcludeSemantics(child: Text('🔥 $seri', style: Yazi.tebesir(16, renk: Renkler.vurgu))),
+          ),
+        if (seri >= 2 && korumaHazir)
+          Padding(
+            padding: const EdgeInsets.only(left: 3),
+            child: Semantics(
+              label: 'Seri koruma hazır',
+              child: const Icon(Icons.shield_outlined, size: 12, color: Renkler.metinIkincil),
+            ),
           ),
         if (seri > 0 && durum != null) const SizedBox(width: 8),
         ?durum,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/oyun_modu.dart';
 import '../models/puan.dart';
+import '../models/seri.dart';
 // KIŞ TEMASI: geçici, kış bitince silinecek
 import '../kis/kis_temasi.dart';
 import '../providers/ana_sekme_provider.dart';
@@ -58,6 +59,7 @@ class HomeScreen extends ConsumerWidget {
     final bugunkuPuan = ref.watch(bugunkuPuanProvider).value ?? 0;
     final puanlar = ref.watch(bugunkuPuanlarProvider).value ?? const <String, int>{};
     final seriler = ref.watch(seriOyunlarProvider).value ?? const <String, int>{};
+    final ayrintilar = ref.watch(seriAyrintilariProvider).value ?? const <String, SeriAyrintisi>{};
 
     // Seri ya da bugünkü sonuçlar değişince akşam hatırlatmaları yeniden kurulur
     ref.listen(seriProvider, (_, yeni) {
@@ -99,7 +101,9 @@ class HomeScreen extends ConsumerWidget {
     final tamamlanan = aktifModlar.where((m) => m.oyunTipleri.any(skorlar.containsKey)).length;
 
     final kutucuklar = [
-      for (final mod in modlar) _kutucuk(context, ref, mod, skorlar, puanlar, seriler[mod.tip] ?? 0, bugunku(mod)),
+      for (final mod in modlar)
+        _kutucuk(context, ref, mod, skorlar, puanlar, seriler[mod.tip] ?? 0, ayrintilar[mod.tip]?.korumaHazir ?? false,
+            bugunku(mod)),
     ];
 
     // Ana menüde AppBar yok: durum çubuğu simgelerinin koyu zeminde açık renk olduğunu kendimiz söylüyoruz
@@ -175,6 +179,7 @@ class HomeScreen extends ConsumerWidget {
     Map<String, int> skorlar,
     Map<String, int> puanlar,
     int seri,
+    bool korumaHazir,
     BugunkuMod? bugunku,
   ) {
     if (mod.zorluklu) {
@@ -188,6 +193,7 @@ class HomeScreen extends ConsumerWidget {
         bugunkuSkor: oynanan >= 0 ? skorlar[altTipler[oynanan]] : null,
         bugunkuPuan: oynanan >= 0 ? puanlar[altTipler[oynanan]] : null,
         seri: seri,
+        korumaHazir: korumaHazir,
         oynananZorluk: oynanan >= 0 ? zorlukAdlari[oynanan] : (bugunku != null ? zorlukAdlari[bugunku.zorluk] : null),
         devamEdiyor: devamEdiyor,
         onTap: () => _modaTiklandi(context, ref, mod),
@@ -198,6 +204,7 @@ class HomeScreen extends ConsumerWidget {
       bugunkuSkor: skorlar[mod.tip],
       bugunkuPuan: puanlar[mod.tip],
       seri: seri,
+      korumaHazir: korumaHazir,
       devamEdiyor: bugunku != null && !bugunku.bitti,
       onTap: () => _modaTiklandi(context, ref, mod),
     );

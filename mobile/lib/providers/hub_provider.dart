@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/izgara.dart';
 import '../models/oyun_modu.dart';
+import '../models/seri.dart';
 
 // Oyunlar Türkiye saatiyle 00.00'da yenilendiği için cihazın saat dilimine güvenmiyoruz.
 // Türkiye'de yaz saati uygulaması yok, saat her zaman UTC+3.
@@ -160,6 +161,19 @@ final seriOyunlarProvider = FutureProvider.autoDispose<Map<String, int>>((ref) a
     };
   } catch (_) {
     return {};
+  }
+});
+
+// Oyun başına seri ayrıntıları (061 seri_ayrintilari): seri, seri koruma durumu, son korunan gün ve en uzun seri.
+// Ana menüdeki kalkan, bitiş ekranındaki "seri koruman serini kurtardı" ve İstatistiklerim kullanır.
+// Okunamazsa (fonksiyon yoksa, bağlantı yoksa) boş: hiçbir ekranı bozmaz.
+final seriAyrintilariProvider = FutureProvider.autoDispose<Map<String, SeriAyrintisi>>((ref) async {
+  ref.watch(bugunProvider);
+  try {
+    await ref.watch(bugunOynananlarProvider.future);
+    return seriAyrintilariniOku(await Supabase.instance.client.rpc('seri_ayrintilari'));
+  } catch (_) {
+    return const {};
   }
 });
 
