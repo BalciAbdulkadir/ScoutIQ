@@ -27,6 +27,7 @@ class IzgaraState {
   final DateTime? bitisZamani; // Süreli tahtada sürenin dolacağı an (cihaz saatine göre)
   final bool sureDoldu; // Oyun süre dolduğu için bitti
   final IzgaraKutuSecimi? kutuSecimi; // Oyuncu birden fazla boş kutuya uyuyor: kullanıcının seçmesi bekleniyor
+  final int cezaSayisi; // Süreli tahtada yanlış tahmin cezası (2 sn) sayısı: sayacın yanındaki "−2 sn" her artışta görünür
 
   const IzgaraState({
     this.durum = IzgaraDurumu.yukleniyor,
@@ -42,6 +43,7 @@ class IzgaraState {
     this.bitisZamani,
     this.sureDoldu = false,
     this.kutuSecimi,
+    this.cezaSayisi = 0,
   });
 
   // Skor dolu hücre sayısıdır
@@ -61,6 +63,7 @@ class IzgaraState {
     DateTime? bitisZamani,
     bool? sureDoldu,
     IzgaraKutuSecimi? Function()? kutuSecimi, // null'a çekmek için: kutuSecimi: () => null
+    int? cezaSayisi,
   }) {
     return IzgaraState(
       durum: durum ?? this.durum,
@@ -76,6 +79,7 @@ class IzgaraState {
       bitisZamani: bitisZamani ?? this.bitisZamani,
       sureDoldu: sureDoldu ?? this.sureDoldu,
       kutuSecimi: kutuSecimi != null ? kutuSecimi() : this.kutuSecimi,
+      cezaSayisi: cezaSayisi ?? this.cezaSayisi,
     );
   }
 }
@@ -225,6 +229,13 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       hucreler[sonuc.hucre!] = IzgaraOyuncusu(isim: sonuc.oyuncuIsim, fotoUrl: sonuc.fotoUrl ?? oyuncu.fotoUrl);
     }
 
+    // Süreli tahtada yanlış tahmin 2 saniye götürür (060): sayaç sunucunun döndürdüğü kalan süreye göre düzeltilir.
+    // Bingo'dan farkı: kalan gelmediyse (060'tan önceki sunucu ceza uygulamaz) yerel olarak süre düşülmez.
+    final cezaGeldi = state.bitisZamani != null && !sonuc.bitti && !sonuc.tekrar && !sonuc.dogru && sonuc.kalan != null;
+    final bitisZamani = sonuc.kalan != null && state.bitisZamani != null && !sonuc.bitti
+        ? DateTime.now().add(Duration(seconds: sonuc.kalan!))
+        : null;
+
     state = state.copyWith(
       durum: sonuc.bitti ? IzgaraDurumu.bitti : IzgaraDurumu.oynaniyor,
       hucreler: hucreler,
@@ -233,6 +244,8 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       gonderiliyor: false,
       sureDoldu: sonuc.sureDoldu,
       kutuSecimi: () => null,
+      bitisZamani: bitisZamani,
+      cezaSayisi: cezaGeldi ? state.cezaSayisi + 1 : null,
     );
 
     if (sonuc.bitti) await _ornekCevaplariYukle();

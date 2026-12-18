@@ -121,6 +121,9 @@ class IzgaraTahminSonucu {
   final String? fotoUrl;
   final int skor;
   final bool bitti;
+  // Süreli tahtada kalan süre (saniye). Yanlış tahminde 2 saniye ceza düşülmüştür (060). Süresiz tahtada ve 060'tan
+  // önceki sunucuda null.
+  final int? kalan;
 
   const IzgaraTahminSonucu({
     required this.dogru,
@@ -133,6 +136,7 @@ class IzgaraTahminSonucu {
     this.fotoUrl,
     required this.skor,
     required this.bitti,
+    this.kalan,
   });
 
   factory IzgaraTahminSonucu.fromJson(Map<String, dynamic> json) {
@@ -147,6 +151,7 @@ class IzgaraTahminSonucu {
       fotoUrl: json['foto_url'] as String?,
       skor: (json['skor'] as num).toInt(),
       bitti: json['bitti'] == true,
+      kalan: (json['kalan'] as num?)?.toInt(),
     );
   }
 }
