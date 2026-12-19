@@ -29,6 +29,9 @@ namespace ScoutIQ.API.Jobs
 
         // 20.00 çalışmasında: guncel_degerler.py'nin en son çektiği profilin zamanı (hiç çekilmediyse null)
         Task<DateTime?> SonProfilCekimi();
+
+        // 20.00 çalışmasında, KariyerYoluAcik açıkken: her kademede uygun ve Kariyer'de hiç sorulmamış oyuncu sayısı
+        Task<IReadOnlyDictionary<Kademe, int>> KariyerKullanilmamisAdaySayilari(DateTime hedefTarih);
     }
 
     // Programın bir kez çalışıp kapanan üretim akışı. Google Cloud Run Jobs'ta çalışır, Cloud Scheduler her gün
@@ -44,6 +47,9 @@ namespace ScoutIQ.API.Jobs
     // --tarih ile elle çalıştırmada ikisi de yapılmaz.
     // Her şeyden önce yasaklı içerik okunur (058); okunamazsa hiçbir şey yapılmadan program başarısız biter: oyunlar
     // yasaklı içerik süzülmeden üretilmez, 20.00 çalışması da uyarı e-postası verir.
+    // FL Kariyer (Mod 6) sadece KariyerYoluAcik açıkken beklenir; kapalıyken üretilmez ve eksik sayılmaz. Açıkken 20.00
+    // çalışmasında bir kademede uygun ve hiç sorulmamış oyuncu KariyerYoluSoruSecici.UyariSiniri'nın altındaysa da
+    // program başarısız biter (bilgi amaçlı e-posta; oyunlar yazılmıştır).
     public static class UretimCalismasi
     {
         public const int BasariliCikis = 0;
@@ -57,12 +63,17 @@ namespace ScoutIQ.API.Jobs
         public static readonly TimeZoneInfo TurkiyeSaatDilimi = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
         // Hedef gün için üretilmesi gereken bütün oyunlar: Kesişim, Bonservis ve Izgara'nın üç modu, Bingo ve Top 10
+        // (KariyerYoluAcik kapalıyken)
         public static IReadOnlyList<string> BeklenenOyunTipleri { get; } =
             new[] { "kesisim", "bonservis", "izgara" }
                 .SelectMany(oyun => Enum.GetValues<Zorluk>().Select(zorluk => ZorlukDagilimi.OyunTipi(oyun, zorluk)))
                 .Append(BingoSoruSecici.OyunTipi)
                 .Append(DailyQuestionJob.Top10OyunTipi)
                 .ToList();
+
+        // KariyerYoluAcik açıkken Kariyer'in üç modu da beklenir
+        public static IReadOnlyList<string> Beklenenler(bool kariyerYoluAcik) =>
+            kariyerYoluAcik ? BeklenenOyunTipleri.Concat(DailyQuestionJob.KariyerOyunTipleri).ToList() : BeklenenOyunTipleri;
 
         public static DateTime TurkiyeBugun(DateTime utcSimdi) =>
             TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcSimdi, DateTimeKind.Utc), TurkiyeSaatDilimi).Date;
@@ -111,18 +122,22 @@ namespace ScoutIQ.API.Jobs
             sonCekim == null || (utcSimdi - sonCekim.Value.ToUniversalTime()).TotalDays > DegerUretici.TazelikGunu;
 
         // Beklenen oyunlardan veritabanında olmayanlar, beklenen sırayla
-        public static List<string> EksikOyunlar(IEnumerable<string> mevcutOyunTipleri)
+        public static List<string> EksikOyunlar(IEnumerable<string> mevcutOyunTipleri, bool kariyerYoluAcik = false)
         {
             var mevcut = mevcutOyunTipleri.ToHashSet();
-            return BeklenenOyunTipleri.Where(t => !mevcut.Contains(t)).ToList();
+            return Beklenenler(kariyerYoluAcik).Where(t => !mevcut.Contains(t)).ToList();
         }
+
+        // Uyarı sınırının altında kalan kademeler (KariyerYoluSoruSecici.UyariSiniri), kolaydan zora
+        public static List<Kademe> AzKalanKariyerKademeleri(IReadOnlyDictionary<Kademe, int> sayilar) =>
+            Enum.GetValues<Kademe>().Where(k => sayilar.GetValueOrDefault(k) < KariyerYoluSoruSecici.UyariSiniri).ToList();
 
         // Aynı oyunu aynı anda iki çalışma üretirse ikinci kayıt gunluk_oyunlar'daki (oyun_tipi, tarih) tekilliğine
         // takılır (Postgres hata kodu 23505). Bu hata "oyun zaten var" demektir, hata sayılmaz.
         public static bool TekillikIhlali(Exception ex) =>
             ex is PostgrestException p && (p.Content ?? p.Message).Contains("23505", StringComparison.Ordinal);
 
-        public static async Task<int> Calistir(string[] args, DateTime utcSimdi, IOyunUretici uretici)
+        public static async Task<int> Calistir(string[] args, DateTime utcSimdi, IOyunUretici uretici, bool kariyerYoluAcik = false)
         {
             DateTime hedef;
             try
@@ -183,18 +198,18 @@ namespace ScoutIQ.API.Jobs
                 return BasarisizCikis;
             }
 
-            var eksikler = EksikOyunlar(mevcut);
+            var eksikler = EksikOyunlar(mevcut, kariyerYoluAcik);
             if (eksikler.Count > 0)
             {
                 Console.WriteLine($"HATA: {hedef:yyyy-MM-dd} için {eksikler.Count} oyun eksik: {string.Join(", ", eksikler)}");
                 return BasarisizCikis;
             }
 
-            Console.WriteLine($"Tamam: {hedef:yyyy-MM-dd} için beklenen {BeklenenOyunTipleri.Count} oyunun hepsi veritabanında.");
+            Console.WriteLine($"Tamam: {hedef:yyyy-MM-dd} için beklenen {Beklenenler(kariyerYoluAcik).Count} oyunun hepsi veritabanında.");
 
             if (!elle && son)
             {
-                // İki uyarı da bakılır; biri bile varsa çalışma başarısız biter (uyarı e-postası). Oyunlar yazılmıştır.
+                // Uyarıların hepsine bakılır; biri bile varsa çalışma başarısız biter (uyarı e-postası). Oyunlar yazılmıştır.
                 bool uyari = false;
                 try
                 {
@@ -228,6 +243,29 @@ namespace ScoutIQ.API.Jobs
                 {
                     Console.WriteLine($"HATA: Güncel piyasa değerlerinin tarihi okunamadı: {ex.Message}");
                     uyari = true;
+                }
+
+                if (kariyerYoluAcik)
+                {
+                    try
+                    {
+                        var sayilar = await uretici.KariyerKullanilmamisAdaySayilari(hedef);
+                        var azlar = AzKalanKariyerKademeleri(sayilar);
+                        var metin = string.Join(", ", Enum.GetValues<Kademe>().Select(k => $"{ZorlukDagilimi.Metin(k)} {sayilar.GetValueOrDefault(k)}"));
+                        if (azlar.Count > 0)
+                        {
+                            Console.WriteLine($"HATA: Kariyer'de hiç sorulmamış uygun oyuncu {KariyerYoluSoruSecici.UyariSiniri}'nin altına indi ({metin}). " +
+                                              "Oyunlar üretildi; tekrarlar sıklaşacak (data_miner/kariyer_yollari.py, kademeler).");
+                            uyari = true;
+                        }
+                        else
+                            Console.WriteLine($"Kariyer'de hiç sorulmamış uygun oyuncu: {metin}.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"HATA: Kariyer havuzu kontrol edilemedi (067_kariyer_yolu.sql çalıştırıldı mı?): {ex.Message}");
+                        uyari = true;
+                    }
                 }
 
                 if (uyari) return BasarisizCikis;

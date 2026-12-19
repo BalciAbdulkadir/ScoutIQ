@@ -66,7 +66,26 @@ public class UretimCalismasiTests
             Sira.Add("cekim");
             return Task.FromResult(SonCekim);
         }
+
+        // Kariyer havuzu: varsayılan her kademede 100 hiç sorulmamış oyuncu
+        public Dictionary<Kademe, int> KariyerSayilari { get; set; } = new()
+        {
+            [Kademe.Unlu] = 100, [Kademe.Bilinen] = 100, [Kademe.Diger] = 100,
+        };
+        public Exception? KariyerHatasi { get; set; }
+
+        public Task<IReadOnlyDictionary<Kademe, int>> KariyerKullanilmamisAdaySayilari(DateTime hedefTarih)
+        {
+            Sira.Add("kariyer");
+            return KariyerHatasi == null
+                ? Task.FromResult<IReadOnlyDictionary<Kademe, int>>(KariyerSayilari)
+                : Task.FromException<IReadOnlyDictionary<Kademe, int>>(KariyerHatasi);
+        }
     }
+
+    // Kariyer açıkken veritabanında bütün oyunlar (Kariyer'in üç modu dahil) var
+    private static SahteUretici KariyerliUretici() =>
+        new() { Mevcut = new HashSet<string>(Beklenenler(kariyerYoluAcik: true)) };
 
     // ---------------- Hedef tarih ----------------
 
@@ -419,5 +438,68 @@ public class UretimCalismasiTests
         Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 11, 20, 17), uretici));
         Assert.Contains("say", uretici.Sira);
         Assert.Contains("cekim", uretici.Sira);
+    }
+
+    // ---------------- FL Kariyer (KariyerYoluAcik) ----------------
+
+    [Fact]
+    public void Beklenenler_KariyerKapaliyken_KariyerYok()
+    {
+        Assert.Equal(BeklenenOyunTipleri, Beklenenler(kariyerYoluAcik: false));
+        Assert.DoesNotContain(Beklenenler(false), t => t.StartsWith("kariyer", StringComparison.Ordinal));
+        Assert.Empty(EksikOyunlar(BeklenenOyunTipleri));
+    }
+
+    [Fact]
+    public void Beklenenler_KariyerAcikken_UcModEklenir()
+    {
+        Assert.Equal(BeklenenOyunTipleri.Concat(new[] { "kariyer_kolay", "kariyer_orta", "kariyer_zor" }), Beklenenler(true));
+        Assert.Equal(new[] { "kariyer_kolay", "kariyer_orta", "kariyer_zor" }, EksikOyunlar(BeklenenOyunTipleri, kariyerYoluAcik: true));
+    }
+
+    [Fact]
+    public async Task Calistir_KariyerAcikVeEksikse_Basarisiz_KapaliysaBasarili()
+    {
+        var acik = new SahteUretici();
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 15), acik, kariyerYoluAcik: true));
+
+        var kapali = new SahteUretici();
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 15), kapali, kariyerYoluAcik: false));
+    }
+
+    [Fact]
+    public async Task Calistir_20de_KariyerHavuzu20ninAltindaysa_Basarisiz_OyunlarYineYazilir()
+    {
+        var az = KariyerliUretici();
+        az.KariyerSayilari[Kademe.Diger] = 19;
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 17), az, kariyerYoluAcik: true));
+        Assert.Single(az.UretilenTarihler);
+        Assert.Contains("kariyer", az.Sira);
+
+        var yeter = KariyerliUretici();
+        yeter.KariyerSayilari[Kademe.Diger] = 20;
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 17), yeter, kariyerYoluAcik: true));
+    }
+
+    [Fact]
+    public async Task Calistir_KariyerKontrolu_Sadece20deVeAcikken()
+    {
+        var ogle = KariyerliUretici();
+        ogle.KariyerSayilari[Kademe.Unlu] = 0;
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 15), ogle, kariyerYoluAcik: true));
+        Assert.DoesNotContain("kariyer", ogle.Sira);
+
+        var kapali = new SahteUretici();
+        kapali.KariyerSayilari[Kademe.Unlu] = 0;
+        Assert.Equal(BasariliCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 17), kapali, kariyerYoluAcik: false));
+        Assert.DoesNotContain("kariyer", kapali.Sira);
+    }
+
+    [Fact]
+    public async Task Calistir_20de_KariyerHavuzuOkunamazsa_Basarisiz()
+    {
+        var uretici = KariyerliUretici();
+        uretici.KariyerHatasi = new InvalidOperationException("067 yok");
+        Assert.Equal(BasarisizCikis, await Calistir(Array.Empty<string>(), Utc(2026, 12, 20, 17), uretici, kariyerYoluAcik: true));
     }
 }

@@ -12,8 +12,8 @@ using Supabase.Postgrest.Models;
 namespace ScoutIQ.API.Jobs
 {
     // Hedef günün oyunlarını üretir: her oyunun üç modu (kolay, orta, zor) ayrı günlük oyundur (kesisim_kolay,
-    // bonservis_orta, izgara_zor ...), Bingo ve Top 10 tek moddur. Kullanıcı her oyunda günde bunlardan yalnızca birini
-    // oynar (019_zorluk_modlari.sql). Hedef tarih normalde yarındır (UretimCalismasi): oyunlar akşamdan üretilir,
+    // bonservis_orta, izgara_zor, kariyer_kolay ...), Bingo ve Top 10 tek moddur. Kariyer sadece KariyerYoluAcik
+    // açıkken üretilir. Kullanıcı her oyunda günde bunlardan yalnızca birini oynar (019_zorluk_modlari.sql). Hedef tarih normalde yarındır (UretimCalismasi): oyunlar akşamdan üretilir,
     // kullanıcıya Türkiye saatiyle 00.00'da açılır (gunluk_oyunlar okuma politikası, 002).
     // Tekrar ve sıra kuralları (Kesişim çift tekrarı, Top 10 tekrarı ve eksen sırası) hedef tarihe göre sayılır,
     // programın çalıştığı güne göre değil.
@@ -28,11 +28,15 @@ namespace ScoutIQ.API.Jobs
         // varsayılan kapalı; Adım 6'da açılır)
         private readonly bool _top10YeniTurlerAcik;
 
-        public DailyQuestionJob(Client supabaseClient, bool top10YeniTurlerAcik = false)
+        // FL Kariyer (Mod 6) üretilir mi (KariyerYoluAcik, varsayılan kapalı; 067 çalıştırıldıktan sonra açılır)
+        private readonly bool _kariyerYoluAcik;
+
+        public DailyQuestionJob(Client supabaseClient, bool top10YeniTurlerAcik = false, bool kariyerYoluAcik = false)
         {
             _supabaseClient = supabaseClient;
             _okuyucu = new SayfaliOkuyucu(supabaseClient);
             _top10YeniTurlerAcik = top10YeniTurlerAcik;
+            _kariyerYoluAcik = kariyerYoluAcik;
         }
 
         public async Task Uret(DateTime tarih)
@@ -98,6 +102,22 @@ namespace ScoutIQ.API.Jobs
             catch (Exception ex)
             {
                 Console.WriteLine($"Top 10: hata oluştu: {ex.Message}");
+            }
+
+            if (_kariyerYoluAcik)
+            {
+                try
+                {
+                    await UretKariyerOyunlari(tarih, kademeler);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Kariyer: hata oluştu: {ex.Message}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Kariyer: kapalı (KariyerYoluAcik), üretilmedi.");
             }
         }
 

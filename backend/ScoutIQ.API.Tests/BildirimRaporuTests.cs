@@ -69,6 +69,7 @@ public class BildirimRaporuTests
     [InlineData("izgara_zor", "Izgara Zor")]
     [InlineData("bingo", "Bingo")]
     [InlineData("top10", "Top 10")]
+    [InlineData("kariyer_orta", "Kariyer Orta")]
     public void OyunAdi_EkrandakiAd(string tip, string ad) => Assert.Equal(ad, OyunAdi(tip));
 
     [Fact]
@@ -77,6 +78,16 @@ public class BildirimRaporuTests
         Assert.Equal("hücre 4 (A × B)", YerMetni("izgara_orta", 4, "A × B"));
         Assert.Equal("kutu 11 (Dünya Kupası)", YerMetni("bingo", 11, "Dünya Kupası"));
         Assert.Equal("bütün liste", YerMetni("top10", null, null));
+        // Kariyer'de yer soru index'idir (0'dan), ekranda 1'den
+        Assert.Equal("soru 3 (Ajax 2001–2004 · Juventus 2004–2006)", YerMetni("kariyer_zor", 2, "Ajax 2001–2004 · Juventus 2004–2006"));
+    }
+
+    [Fact]
+    public void CevapAdi_Kariyer_OneriVeAciklama()
+    {
+        Assert.Equal("Zlatan Ibrahimović (aynı yol önerisi)",
+            CevapAdi(B("1", "g", "kariyer_kolay", 0, "o-1", isim: "Zlatan Ibrahimović", metin: "Inter eksik")));
+        Assert.Equal("\"Inter eksik\" (açıklama)", CevapAdi(B("2", "g", "kariyer_kolay", 0, "metin:intereksik", metin: "Inter eksik")));
     }
 
     [Fact]
