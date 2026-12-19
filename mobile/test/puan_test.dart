@@ -130,6 +130,12 @@ void main() {
       expect(enFazlaPuan(oyun: 'izgara', zorluk: 'orta', sure: 60), 225);
       expect(enFazlaPuan(oyun: 'bingo', sure: 60), 225);
       expect(enFazlaPuan(oyun: 'kesisim', zorluk: 'zor'), isNull); // süresiz puansız
+      expect(enFazlaPuan(oyun: 'kariyer', zorluk: 'zor', sure: 40), 360); // Kesişim gibi: taban 100
+    });
+
+    test('Kariyer liderlik filtresinde ve en yüksek puan tablosunda', () {
+      expect(liderlikOyunlari.last, (kod: 'kariyer', ad: 'FL Kariyer'));
+      expect(enFazlaTaban['kariyer'], 100);
     });
 
     test('binlik ayırıcı', () {

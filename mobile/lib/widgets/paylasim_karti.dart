@@ -497,6 +497,8 @@ class _Kutu extends StatelessWidget {
   Widget build(BuildContext context) {
     final kutu = switch (durum) {
       KutuDurumu.dolu => _doluKutu(Renkler.vurgu, alpha: 0.16, isaret: _Isaret.onay),
+      // Kariyer'de ipucuyla bilinen soru: sarı çerçeve, dolgusuz, onayın sağ üstünde küçük ipucu noktası
+      KutuDurumu.ipuclu => _doluKutu(Renkler.vurgu, alpha: 0, isaret: _Isaret.ipuclu),
       KutuDurumu.yanlis => _doluKutu(Renkler.hata, alpha: 0.14, isaret: _Isaret.carpi),
       KutuDurumu.bos => CustomPaint(
         painter: _KesikCerceve(renk: Renkler.metin.withValues(alpha: 0.35), kose: 9),
@@ -537,7 +539,7 @@ class _Kutu extends StatelessWidget {
   );
 }
 
-enum _Isaret { onay, carpi }
+enum _Isaret { onay, ipuclu, carpi }
 
 class _IsaretCizimi extends CustomPainter {
   final _Isaret isaret;
@@ -556,7 +558,7 @@ class _IsaretCizimi extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final yol = switch (isaret) {
-      _Isaret.onay =>
+      _Isaret.onay || _Isaret.ipuclu =>
         Path()
           ..moveTo(w * 0.29, h * 0.52)
           ..lineTo(w * 0.44, h * 0.66)
@@ -569,6 +571,9 @@ class _IsaretCizimi extends CustomPainter {
           ..lineTo(w * 0.34, h * 0.66),
     };
     canvas.drawPath(yol, kalem);
+    if (isaret == _Isaret.ipuclu) {
+      canvas.drawCircle(Offset(w * 0.78, h * 0.22), math.max(2.5, w * 0.07), Paint()..color = renk);
+    }
   }
 
   @override

@@ -1,11 +1,14 @@
+import 'kariyer.dart';
+
 // Bitiş ekranındaki paylaşım kartının verisi (widgets/paylasim_karti.dart çizer).
 // Kart cevap ele vermez: bu modelde oyuncu, kulüp, başlık, soru ya da bedel tutulacak alan yoktur. Sadece kutuların
 // durumu, skor, puan, seri, oyun, zorluk, süre, tarih ve Izgara'da nadirlik skoru (sadece sayı, 062).
 
-enum KutuDurumu { dolu, yanlis, bos }
+// ipuclu: sadece Kariyer'de, ipucuyla bilinen soru (sarı çizilir; skora dolu gibi sayılır)
+enum KutuDurumu { dolu, ipuclu, yanlis, bos }
 
 class PaylasimKartiVerisi {
-  final String oyun; // kesisim, bonservis, izgara, bingo, top10
+  final String oyun; // kesisim, bonservis, izgara, bingo, top10, kariyer
   final String? zorluk; // kolay, orta, zor; zorluksuz oyunda (Bingo, Top 10) null
   final int? sure; // Saniye; süresiz oyunda null
   final bool cansiz; // Top 10 cansız (puansız) oynandı
@@ -35,7 +38,7 @@ class PaylasimKartiVerisi {
     this.nadirlik,
   });
 
-  int get skor => kutular.where((k) => k == KutuDurumu.dolu).length;
+  int get skor => kutular.where((k) => k == KutuDurumu.dolu || k == KutuDurumu.ipuclu).length;
   int get payda => kutular.length;
 
   // Kartta büyük harfle yazılan ad (Türkçe İ ile)
@@ -45,6 +48,7 @@ class PaylasimKartiVerisi {
     'izgara' => 'FL IZGARA',
     'bingo' => 'FL BİNGO',
     'top10' => 'FL TOP 10',
+    'kariyer' => 'FL KARİYER',
     _ => 'FL ${oyun.toUpperCase()}',
   };
 
@@ -108,6 +112,36 @@ PaylasimKartiVerisi bonservisKarti({
   sure: _sure(sure),
   tarih: tarih,
   kutular: _soruKutulari(sonuclar, soruSayisi),
+  satir: 1,
+  sutun: soruSayisi,
+  seri: seri,
+  puan: puan,
+);
+
+// Kariyer: 1 satır × 5 kutu. İpucusuz doğru dolu, ipuçlu doğru ipuclu (sarı), yanlış yanlış, cevaplanmadan biten boş.
+PaylasimKartiVerisi kariyerKarti({
+  required List<KariyerNoktasi> sonuclar,
+  int soruSayisi = 5,
+  String? zorluk,
+  int? sure,
+  required DateTime tarih,
+  int? seri,
+  int? puan,
+}) => PaylasimKartiVerisi(
+  oyun: 'kariyer',
+  zorluk: zorluk,
+  sure: _sure(sure),
+  tarih: tarih,
+  kutular: [
+    for (var i = 0; i < soruSayisi; i++)
+      i < sonuclar.length
+          ? switch (sonuclar[i]) {
+              KariyerNoktasi.dogru => KutuDurumu.dolu,
+              KariyerNoktasi.ipuclu => KutuDurumu.ipuclu,
+              KariyerNoktasi.yanlis => KutuDurumu.yanlis,
+            }
+          : KutuDurumu.bos,
+  ],
   satir: 1,
   sutun: soruSayisi,
   seri: seri,

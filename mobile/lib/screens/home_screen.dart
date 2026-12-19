@@ -22,6 +22,7 @@ import '../widgets/tebesir.dart';
 import 'bingo_screen.dart';
 import 'bonservis_screen.dart';
 import 'game_screen.dart';
+import 'kariyer_screen.dart';
 
 // Ana Sayfa: oyun kutucukları. Ana kabuğun ilk sekmesidir (alt menünün üstünde bir sayfa olarak durur).
 class HomeScreen extends ConsumerWidget {
@@ -36,6 +37,7 @@ class HomeScreen extends ConsumerWidget {
       'kesisim' => (oyunTipi, sure) => GameScreen(oyunTipi: oyunTipi, sure: sure),
       'bonservis' => (oyunTipi, sure) => BonservisScreen(oyunTipi: oyunTipi, sure: sure),
       'bingo' => (oyunTipi, sure) => BingoScreen(oyunTipi: oyunTipi, sure: sure),
+      'kariyer' => (oyunTipi, sure) => KariyerScreen(oyunTipi: oyunTipi, sure: sure),
       _ => null,
     };
     if (mod.tip == 'izgara') return izgaraAc(context, ref);

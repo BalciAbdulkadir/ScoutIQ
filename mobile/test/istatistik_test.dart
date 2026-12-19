@@ -111,6 +111,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('Kariyer ortalaması ve en iyisi doğru sayısıyla (skor ÷ 2)', (tester) async {
+      await _ekran(tester, (d) => d.istatistikler = Istatistikler.fromJson({
+            'genel': {'oyun': 4, 'puan': 300, 'ilk_gun': '2026-12-19'},
+            'oyunlar': {
+              'kariyer': {
+                'gun': 4,
+                'ortalama': 7.0,
+                'en_iyi': 10,
+                'puan': 300,
+                'seri': 1,
+                'en_uzun': 4,
+                'koruma_hazir': true,
+                'son_koruma': null,
+                'dagilim': [
+                  {'skor': 6, 'sayi': 2},
+                  {'skor': 8, 'sayi': 2},
+                ],
+                'zorluk': {'kolay': 1, 'orta': 3, 'zor': 0},
+              },
+            },
+          }));
+
+      expect(find.text('FL KARİYER'), findsOneWidget);
+      expect(find.text('3,5'), findsOneWidget); // 7 / 2
+      final cubuk = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
+      expect(cubuk.enYuksek, 5);
+      expect(cubuk.dagilim, {3: 2, 4: 2});
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('seri, koruma durumu ve zorluk hapları', (tester) async {
       await _ekran(tester);
 

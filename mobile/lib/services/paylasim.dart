@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import '../models/kariyer.dart';
 
 // Bitiş ekranındaki "Sonucu paylaş" düğmesinin metni. Cevapları ele vermez: sadece hangi soruların/kutuların
 // bilindiği renkli karelerle gösterilir, oyuncu isimleri yazmaz. Bu dosyadaki metin fonksiyonları saftır (yan etkisiz).
@@ -54,6 +55,36 @@ String bonservisPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, Str
   return _metin(
     paylasimBasligi(oyunAdi: 'FL Bonservis', zorluk: zorluk, sure: sure),
     ['${_soruSirasi(sonuclar, soruSayisi)}   $dogru/$soruSayisi'],
+    seri,
+    puan,
+  );
+}
+
+// Kariyer: 🟩 ipucusuz doğru, 🟨 ipuçlu doğru, 🟥 yanlış, ⬛ cevaplanmadan biten. İsim ve kulüp yazmaz.
+const _ipuclu = '🟨';
+
+String kariyerPaylasimi({
+  required List<KariyerNoktasi> sonuclar,
+  int soruSayisi = 5,
+  String? zorluk,
+  int? sure,
+  int? seri,
+  int? puan,
+}) {
+  final dogru = sonuclar.where((n) => n != KariyerNoktasi.yanlis).length;
+  final kareler = [
+    for (var i = 0; i < soruSayisi; i++)
+      i < sonuclar.length
+          ? switch (sonuclar[i]) {
+              KariyerNoktasi.dogru => _dogru,
+              KariyerNoktasi.ipuclu => _ipuclu,
+              KariyerNoktasi.yanlis => _yanlis,
+            }
+          : _bos,
+  ].join();
+  return _metin(
+    paylasimBasligi(oyunAdi: 'FL Kariyer', zorluk: zorluk, sure: sure),
+    ['$kareler   $dogru/$soruSayisi'],
     seri,
     puan,
   );

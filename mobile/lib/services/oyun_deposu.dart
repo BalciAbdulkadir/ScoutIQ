@@ -6,6 +6,7 @@ import '../models/gunluk_kiyas.dart';
 import '../models/kesisim.dart';
 import '../models/nadirlik.dart';
 import '../models/istatistik.dart';
+import '../models/kariyer.dart';
 import '../models/izgara.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
@@ -31,6 +32,7 @@ String cevapBildirimHataMesaji(String? hint) => switch (hint) {
       'bildirim_uzun' => 'Yazdığın metin çok uzun.',
       'bildirim_bos' => 'Bir oyuncu seç ya da ismini yaz.',
       'bildirim_yer_gecersiz' => 'Bir kutu seç.',
+      'bildirim_oyuncu_yok' => 'Bu oyuncu bulunamadı.',
       _ => 'Gönderilemedi. Bağlantını kontrol et.',
     };
 
@@ -66,7 +68,13 @@ abstract class OyunDeposu {
   // Sağdaki oyuncuların bedelleri: soru index'i -> bedel. Cevaplanan sorularınkiler; oyun bittiyse hepsi.
   Future<Map<int, int>> bonservisBedelleri(String oyunId);
 
-  // Kesişim ve Bonservis: süre dolunca oyunu o anki skorla kapatır, skora dokunmaz
+  // Kariyer (067): sıradaki sorunun ipucu seviyesini bir artırır (en fazla 2). Süreden düşmez.
+  Future<KariyerIpucuSonucu> kariyerIpucu({required String oyunId, required int soruIndex});
+
+  // Kariyer cevabı. oyuncuId null: "Bilmiyorum" (yanlış sayılır). Son soruda kayıt kapanır.
+  Future<KariyerCevapSonucu> kariyerCevap({required String oyunId, required int soruIndex, String? oyuncuId});
+
+  // Kesişim, Bonservis ve Kariyer: süre dolunca oyunu o anki skorla kapatır, skora dokunmaz (Kariyer 068)
   Future<void> oyunuBitir(String oyunId);
 
   // Bitmiş bir Kesişim oyununun her sorusu için örnek bir doğru cevap: soru index'i -> oyuncu adı.
@@ -252,6 +260,22 @@ class SupabaseOyunDeposu implements OyunDeposu {
         if (satir['rakip_bonservis'] != null)
           (satir['soru_index'] as num).toInt(): (satir['rakip_bonservis'] as num).toInt(),
     };
+  }
+
+  @override
+  Future<KariyerIpucuSonucu> kariyerIpucu({required String oyunId, required int soruIndex}) async {
+    final sonuc = await _oyunRpc('kariyer_ipucu', {'p_oyun_id': oyunId, 'p_soru_index': soruIndex});
+    return KariyerIpucuSonucu.fromJson(sonuc as Map<String, dynamic>);
+  }
+
+  @override
+  Future<KariyerCevapSonucu> kariyerCevap({required String oyunId, required int soruIndex, String? oyuncuId}) async {
+    final sonuc = await _oyunRpc('kariyer_cevap', {
+      'p_oyun_id': oyunId,
+      'p_soru_index': soruIndex,
+      'p_oyuncu_id': oyuncuId,
+    });
+    return KariyerCevapSonucu.fromJson(sonuc as Map<String, dynamic>);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/models/kariyer.dart';
 import 'package:mobile/models/top10.dart';
 import 'package:mobile/providers/hub_provider.dart';
 import 'package:mobile/screens/game_screen.dart';
@@ -62,6 +63,17 @@ void main() {
       expect(kesisimPaylasimi(sonuclar: [true, false, true, true, false], zorluk: 'orta').split('\n')[1],
           '🟩🟥🟩🟩🟥   3/5');
       expect(kesisimPaylasimi(sonuclar: [true, true], zorluk: 'zor', sure: 30).split('\n')[1], '🟩🟩⬛⬛⬛   2/5');
+    });
+
+    test('Kariyer: 🟩 ipucusuz doğru, 🟨 ipuçlu doğru, 🟥 yanlış, ⬛ cevaplanmadı; diğer oyunlarda 🟨 yok', () {
+      final metin = kariyerPaylasimi(
+        sonuclar: [KariyerNoktasi.ipuclu, KariyerNoktasi.dogru, KariyerNoktasi.yanlis],
+        zorluk: 'zor',
+        sure: 40,
+      );
+      expect(metin.split('\n'), ['FootyLore · FL Kariyer · Zor · 40 sn', '🟨🟩🟥⬛⬛   2/5', playStoreLinki]);
+      expect(kesisimPaylasimi(sonuclar: [true, true, false]), isNot(contains('🟨')));
+      expect(bonservisPaylasimi(sonuclar: [true, true, false]), isNot(contains('🟨')));
     });
 
     test('Bonservis: 5 tahmin için doğru/yanlış sırası', () {

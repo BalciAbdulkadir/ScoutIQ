@@ -15,6 +15,8 @@ class OyunIlerlemesi extends StatelessWidget {
   final Color renk;
   final String sagMetin; // ör. "2 doğru"
   final Widget? sayac; // Süreli oyunda ortada geri sayım
+  // Kariyer: ipucuyla bilinen sorular (sonuclar ile aynı sıra). Doğru ve ipuçlu soru sarı çizilir; diğer oyunlar vermez.
+  final List<bool>? ipuclu;
 
   const OyunIlerlemesi({
     super.key,
@@ -24,6 +26,7 @@ class OyunIlerlemesi extends StatelessWidget {
     required this.renk,
     required this.sagMetin,
     this.sayac,
+    this.ipuclu,
   });
 
   @override
@@ -36,11 +39,13 @@ class OyunIlerlemesi extends StatelessWidget {
               if (i > 0) const SizedBox(width: 4),
               Expanded(
                 child: AnimatedContainer(
+                  key: ValueKey('ilerleme_$i'),
                   duration: const Duration(milliseconds: 250),
                   height: 3,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(1.5),
                     color: switch (i < sonuclar.length ? sonuclar[i] : null) {
+                      true when ipuclu != null && i < ipuclu!.length && ipuclu![i] => Renkler.vurgu,
                       true => Renkler.basari,
                       false => Renkler.hata,
                       // Sıradaki soru nötr renkte: modun rengi (ör. Kesişim yeşili) "doğru" ile karışmasın

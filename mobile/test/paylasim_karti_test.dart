@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/izgara.dart';
+import 'package:mobile/models/kariyer.dart';
 import 'package:mobile/models/nadirlik.dart';
 import 'package:mobile/models/paylasim_karti.dart';
 import 'package:mobile/providers/hub_provider.dart';
@@ -77,6 +78,14 @@ final _kalabaliklar = {
     nadirlik: 900,
   ),
   'bingo': bingoKarti(doluKutular: {0, 1, 2, 3, 5, 6, 8, 9, 11}, sure: 90, tarih: _tarih, seri: 365, puan: 9999),
+  'kariyer': kariyerKarti(
+    sonuclar: [KariyerNoktasi.dogru, KariyerNoktasi.ipuclu, KariyerNoktasi.yanlis, KariyerNoktasi.ipuclu],
+    zorluk: 'zor',
+    sure: 40,
+    tarih: _tarih,
+    seri: 365,
+    puan: 9999,
+  ),
   'top10': top10Karti(bulunanSiralar: {1, 2, 4, 6, 7, 9, 10}, kalanCan: 1, tarih: _tarih, seri: 365, puan: 9999),
   // Gerçekte olmayan en kötü durum: Top 10'un 10 kutusu ve 3 kalbi + zorluk + süre + cansız hapı aynı anda
   'top10_hepsi': PaylasimKartiVerisi(
@@ -221,6 +230,28 @@ void main() {
       expect(find.text('FL BİNGO'), findsOneWidget);
       expect(find.text('90 SN'), findsOneWidget);
       expect(find.text('9 / 12'), findsOneWidget);
+    });
+
+    testWidgets('Kariyer: ipuçlu doğru sarı onaylı kutu, skora sayılır; isim ve kulüp yok', (tester) async {
+      await _kartiCiz(tester, _kalabaliklar['kariyer']!, KartBicimi.kare);
+
+      expect(find.text('FL KARİYER'), findsOneWidget);
+      expect(find.text('ZOR · 40 SN'), findsOneWidget);
+      expect(find.text('3 / 5'), findsOneWidget);
+    });
+
+    test('ipuclu kutu sadece Kariyer kartında', () {
+      final digerleri = [
+        kesisimKarti(sonuclar: [true, false, true], tarih: _tarih),
+        bonservisKarti(sonuclar: [true, true], tarih: _tarih),
+        izgaraKarti(doluHucreler: {0, 4}, tarih: _tarih),
+        bingoKarti(doluKutular: {1, 2}, tarih: _tarih),
+        top10Karti(bulunanSiralar: {1, 2}, kalanCan: 3, tarih: _tarih),
+      ];
+      for (final kart in digerleri) {
+        expect(kart.kutular, isNot(contains(KutuDurumu.ipuclu)), reason: kart.oyun);
+      }
+      expect(_kalabaliklar['kariyer']!.kutular, contains(KutuDurumu.ipuclu));
     });
 
     test('model: kutular, skor ve payda', () {

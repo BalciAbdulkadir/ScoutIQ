@@ -90,12 +90,12 @@ void main() {
     ]);
     await tester.pump();
 
-    // Kesişim, Bonservis, Izgara, Bingo ve Top 10: 5 günlük oyun (bir oyunun zorlukları tek oyun sayılır)
-    expect(find.text('1 / 5'), findsOneWidget);
+    // Kesişim, Bonservis, Izgara, Bingo, Top 10 ve Kariyer: 6 günlük oyun (bir oyunun zorlukları tek oyun sayılır)
+    expect(find.text('1 / 6'), findsOneWidget);
     expect(find.text('+60 puan'), findsOneWidget);
     expect(find.text('6/10'), findsNothing);
     expect(find.text('KOLAY'), findsOneWidget); // Kesişim'de oynanan zorluk
-    expect(find.text('Oyna'), findsNWidgets(4)); // Bonservis, Izgara, Bingo ve Top 10 henüz oynanmadı
+    expect(find.text('Oyna'), findsNWidgets(5)); // Bonservis, Izgara, Bingo, Top 10 ve Kariyer henüz oynanmadı
     await ekraniKapat(tester);
   });
 
@@ -105,9 +105,10 @@ void main() {
     expect(find.text('FL KESİŞİM'), findsOneWidget);
     expect(find.text('FL BONSERVİS'), findsOneWidget);
     expect(find.text('FL IZGARA'), findsOneWidget);
-    expect(find.text('K'), findsNWidgets(3));
-    expect(find.text('O'), findsNWidgets(3));
-    expect(find.text('Z'), findsNWidgets(3));
+    expect(find.text('FL KARİYER'), findsOneWidget);
+    expect(find.text('K'), findsNWidgets(4));
+    expect(find.text('O'), findsNWidgets(4));
+    expect(find.text('Z'), findsNWidgets(4));
     expect(find.text('TEK MOD'), findsNWidgets(2));
     await ekraniKapat(tester);
   });
@@ -168,8 +169,8 @@ void main() {
 
     expect(find.text('+70 puan'), findsOneWidget);
     expect(find.text('KOLAY'), findsOneWidget);
-    expect(find.text('1 / 5'), findsOneWidget);
-    expect(find.text('Oyna'), findsNWidgets(4));
+    expect(find.text('1 / 6'), findsOneWidget);
+    expect(find.text('Oyna'), findsNWidgets(5));
     await ekraniKapat(tester);
   });
 
@@ -338,6 +339,7 @@ void main() {
       'izgara_orta': 4,
       'bingo': 12,
       'top10': 7,
+      'kariyer_orta': 8,
     });
 
     expect(find.text('Hepsi bitti'), findsOneWidget);
@@ -398,6 +400,7 @@ void main() {
       ('FL BONSERVİS', 'Her doğru 12 puan'),
       ('FL IZGARA', 'Her dolu kutu 10 puan'),
       ('FL BİNGO', 'Her dolu kutu 8 puan'),
+      ('FL KARİYER', 'Her doğru 20 puan; bir ipucuyla 14'),
     ]) {
       await tester.tap(find.text(oyun).first);
       await tester.pumpAndSettle();

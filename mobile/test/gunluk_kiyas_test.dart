@@ -142,7 +142,7 @@ void main() {
       );
     }
 
-    const kusursuz = {'kesisim': 10, 'bonservis': 10, 'izgara': 9, 'bingo': 12, 'top10': 10};
+    const kusursuz = {'kesisim': 10, 'bonservis': 10, 'izgara': 9, 'bingo': 12, 'top10': 10, 'kariyer': 10};
 
     for (final MapEntry(key: oyun, value: tam) in kusursuz.entries) {
       testWidgets('$oyun: $tam skorda özel cümle, bir eksiğinde kıyas', (tester) async {

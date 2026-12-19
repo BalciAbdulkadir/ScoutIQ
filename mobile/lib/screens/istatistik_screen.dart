@@ -17,7 +17,7 @@ class IstatistikScreen extends ConsumerWidget {
 
   // Kesişim ve Bonservis'te her doğru 2 skordur (034): ortalama, en iyi ve dağılım doğru sayısıyla (skor / 2, 0–5)
   // gösterilir. Sadece gösterim; sunucudaki skor değişmez.
-  static const _skorBoleni = {'kesisim': 2, 'bonservis': 2};
+  static const _skorBoleni = {'kesisim': 2, 'bonservis': 2, 'kariyer': 2};
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

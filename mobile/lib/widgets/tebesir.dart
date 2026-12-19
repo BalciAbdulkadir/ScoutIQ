@@ -7,7 +7,7 @@ import '../theme/yazi.dart';
 // Taktik tahtasının tebeşir parçaları: oyun çizimleri, çentikler, skor damgası, kesik çizgiler.
 
 // Her oyunun ana menüdeki kendi tebeşir çizimi
-enum TebesirCizimi { kesisim, bonservis, izgara, bingo, top10 }
+enum TebesirCizimi { kesisim, bonservis, izgara, bingo, top10, kariyer }
 
 class TebesirIkonu extends StatelessWidget {
   final TebesirCizimi cizim;
@@ -117,6 +117,32 @@ class _IkonCizeri extends CustomPainter {
             }
           }
         }
+      case TebesirCizimi.kariyer:
+        // Kulüp yolu: oklarla bağlı üç küçük arma, sonuncusu sarı
+        Path arma(double x, double y) => Path()
+          ..moveTo(x - 5, y - 5)
+          ..lineTo(x + 5, y - 5)
+          ..lineTo(x + 5, y + 1)
+          ..quadraticBezierTo(x + 5, y + 5, x, y + 7)
+          ..quadraticBezierTo(x - 5, y + 5, x - 5, y + 1)
+          ..close();
+        canvas.drawPath(arma(9, 13), beyaz);
+        canvas.drawPath(arma(22, 30), beyaz);
+        canvas.drawPath(arma(35, 13), sari);
+        canvas.drawPath(
+          Path()
+            ..moveTo(12, 23)
+            ..lineTo(17, 28)
+            ..moveTo(14, 28.5)
+            ..lineTo(17, 28)
+            ..lineTo(16.5, 25)
+            ..moveTo(27, 28)
+            ..lineTo(32, 23)
+            ..moveTo(29, 23)
+            ..lineTo(32, 23)
+            ..lineTo(32, 26),
+          beyaz,
+        );
     }
   }
 

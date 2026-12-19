@@ -57,7 +57,7 @@ class Istatistikler {
   final int oyun; // Toplam bitirilen oyun
   final int puan;
   final DateTime? ilkGun;
-  final Map<String, OyunIstatistigi> oyunlar; // kesisim, bonservis, izgara, bingo, top10; hiç oynanmamış oyun yok
+  final Map<String, OyunIstatistigi> oyunlar; // kesisim, bonservis, izgara, bingo, top10, kariyer; hiç oynanmamış oyun yok
 
   const Istatistikler({required this.oyun, required this.puan, this.ilkGun, this.oyunlar = const {}});
 

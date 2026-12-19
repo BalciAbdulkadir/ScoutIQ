@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../models/kariyer.dart';
+import 'kariyer_yolu.dart';
 import 'kulup_logosu.dart';
 import 'tebesir.dart';
 
@@ -28,6 +30,7 @@ class OyunOrnegi extends StatelessWidget {
             TebesirCizimi.izgara => const _IzgaraOrnegi(),
             TebesirCizimi.bingo => const _BingoOrnegi(),
             TebesirCizimi.top10 => const _Top10Ornegi(),
+            TebesirCizimi.kariyer => const _KariyerOrnegi(),
           },
         ],
       ),
@@ -65,6 +68,30 @@ class _KesisimOrnegi extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const _OyuncuEtiketi(isim: 'Cristiano Ronaldo', dogru: true, buyuk: true),
+      ],
+    );
+  }
+}
+
+// Kariyer: kulüp yolu ve yolu izleyen futbolcu
+class _KariyerOrnegi extends StatelessWidget {
+  const _KariyerOrnegi();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KariyerYolu(
+          duraklar: [
+            KariyerDuragi(isim: 'Barcelona', logoUrl: _kulup(131), baslangic: 2004, bitis: 2021),
+            KariyerDuragi(isim: 'Paris Saint-Germain', logoUrl: _kulup(583), baslangic: 2021, bitis: 2023),
+            KariyerDuragi(isim: 'Inter Miami', logoUrl: _kulup(69261), baslangic: 2023),
+          ],
+          satirYuksekligi: 40,
+        ),
+        const SizedBox(height: 12),
+        const _OyuncuEtiketi(isim: 'Lionel Messi', dogru: true, buyuk: true),
       ],
     );
   }
