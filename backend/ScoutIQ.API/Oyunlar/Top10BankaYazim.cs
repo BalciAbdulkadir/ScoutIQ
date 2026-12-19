@@ -10,7 +10,7 @@ namespace ScoutIQ.API.Oyunlar
     //   - Guncelle: yeni içerik ve yeniden hesaplanan durum; elle karar silinir (içerik değiştiği için).
     //   - DegerGuncelle: oyuncular ve sıraları aynı, değerler değişti: satırlar, başlık, ünlü sayısı ve geçerlilik sonu
     //     yazılır; elle karar varsa durum ve elle karar korunur, yoksa durum yeniden hesaplanır.
-    //   - BaslikGuncelle: sadece başlık ve alt başlık değişir; durum ve elle karar korunur.
+    //   - BaslikGuncelle: sadece başlık, alt başlık ve satırların dil anahtarları değişir; durum ve elle karar korunur.
     //   - Degismedi ve BaslikGuncelle'de geçerlilik sonu (P şablonlarında üretimden 30 gün) değiştiyse yenisi yazılır:
     //     içeriği aynı kalan "şu an" listesi süresi dolup bankadan düşmesin.
     //   - Degismedi / Korunan ve üreticisi olmayan satırlar (elle listeler): sadece geçmişte (top10_sorulari) daha yeni
@@ -38,6 +38,7 @@ namespace ScoutIQ.API.Oyunlar
                     KulupId = kayit.CevapTipi == Top10Banka.CevapKulup ? id : null,
                     OyuncuIsim = s.Isim,
                     Deger = s.Deger ?? "",
+                    DegerMetni = s.DegerAnahtarli,
                     SatirIpucu = s.SatirIpucu,
                 };
             })
@@ -45,11 +46,12 @@ namespace ScoutIQ.API.Oyunlar
 
         // Uygulamaya giden soru verisi (oyun_ac): başlık, liste türü, cevap tipi ve her satırın ipuçları. Satırda bayrak
         // (uyruk varsa), şablonun değeri görünürse değer, son 10'da sezon ya da yıl aralığı (ipucu). Cevabın kimliği ve
-        // ismi yazılmaz (CLAUDE.md madde 16).
+        // ismi yazılmaz (CLAUDE.md madde 16). *_metni alanları dil anahtarlarıdır (Metinler), yeni sürüm bunları okur;
+        // Türkçe alanlar eski sürümler içindir. 069'den önce üretilmiş banka satırında anahtar yoktur, alan yazılmaz.
         public static Dictionary<string, object?> SoruVerisi(Top10BankaKaydi kayit)
         {
             bool degerIpucu = Top10Banka.Sablonlar.TryGetValue(kayit.Sablon, out var ayar) && ayar.DegerGorunur;
-            return new Dictionary<string, object?>
+            var veri = new Dictionary<string, object?>
             {
                 ["sablon"] = kayit.Sablon,
                 ["baslik"] = kayit.Baslik,
@@ -65,10 +67,15 @@ namespace ScoutIQ.API.Oyunlar
                         ["bayrak"] = s.Uyruk == null ? null : Logolar.Bayrak(s.Uyruk),
                     };
                     if (degerIpucu && s.Deger != null) satir["deger"] = s.Deger;
+                    if (degerIpucu && s.DegerAnahtarli != null) satir["deger_metni"] = s.DegerAnahtarli;
                     if (s.SatirIpucu != null) satir["ipucu"] = s.SatirIpucu;
+                    if (s.IpucuAnahtarli != null) satir["ipucu_metni"] = s.IpucuAnahtarli;
                     return satir;
                 }).ToList(),
             };
+            if (kayit.BaslikMetni != null) veri["baslik_metni"] = kayit.BaslikMetni;
+            if (kayit.AltBaslikMetni != null) veri["alt_baslik_metni"] = kayit.AltBaslikMetni;
+            return veri;
         }
 
         public static Top10BankaKaydi Kayit(Top10Banka.Liste l, string id, DateTime uretim, DateTime? sonYayin) => new()
@@ -81,6 +88,8 @@ namespace ScoutIQ.API.Oyunlar
             CevapTipi = l.CevapTipi,
             Baslik = l.Baslik,
             AltBaslik = l.AltBaslik,
+            BaslikMetni = l.BaslikAnahtarli,
+            AltBaslikMetni = l.AltBaslikAnahtarli,
             Satirlar = l.Satirlar,
             IcerikOzeti = l.IcerikOzeti,
             UnluSayisi = l.UnluSayisi,
@@ -124,6 +133,8 @@ namespace ScoutIQ.API.Oyunlar
                         m.IcerikOzeti = k.Liste.IcerikOzeti;
                         m.Baslik = k.Liste.Baslik;
                         m.AltBaslik = k.Liste.AltBaslik;
+                        m.BaslikMetni = k.Liste.BaslikAnahtarli;
+                        m.AltBaslikMetni = k.Liste.AltBaslikAnahtarli;
                         m.UnluSayisi = k.Liste.UnluSayisi;
                         m.Kolaylik = k.Liste.Kolaylik == null ? null : Math.Round(k.Liste.Kolaylik.Value, 1);
                         m.GecerlilikBitis = k.Liste.GecerlilikBitis;
@@ -139,6 +150,9 @@ namespace ScoutIQ.API.Oyunlar
                     case Top10Banka.Islem.BaslikGuncelle:
                         m!.Baslik = k.Liste.Baslik;
                         m.AltBaslik = k.Liste.AltBaslik;
+                        m.BaslikMetni = k.Liste.BaslikAnahtarli;
+                        m.AltBaslikMetni = k.Liste.AltBaslikAnahtarli;
+                        m.Satirlar = k.Liste.Satirlar;  // içerik özeti aynı: dil anahtarları (ve varsa isim düzeltmesi) değişir
                         m.GecerlilikBitis = k.Liste.GecerlilikBitis;
                         m.SonYayinTarihi = Yayin(m.Sablon, m.Anahtar, m.SonYayinTarihi);
                         yazilacak.Add(m);

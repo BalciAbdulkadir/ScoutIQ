@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bingo.dart';
@@ -41,7 +42,7 @@ class BingoScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FL BİNGO'),
+        title: Text(Yazi.buyuk(oyunAdiMetni('bingo'))),
         actions: [
           const KurallarDugmesi(oyun: 'bingo'),
           if (oynaniyor)
@@ -54,7 +55,7 @@ class BingoScreen extends ConsumerWidget {
                   textStyle: Yazi.tebesir(16, kalinlik: FontWeight.w400),
                 ),
                 icon: const Icon(Icons.flag_outlined, size: 18),
-                label: const Text('Pes et'),
+                label: Text(ceviri('game.give_up')),
               ),
             ),
         ],
@@ -67,18 +68,18 @@ class BingoScreen extends ConsumerWidget {
     final onay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Pes etmek istiyor musun?'),
-        content: Text('Oyun şu anki skorunla (${state.skor}/${state.kart!.hucreSayisi}) biter. Bugün Bingo\'yu tekrar oynayamazsın.'),
+        title: Text(ceviri('game.give_up_title')),
+        content: Text(ceviri('bingo.give_up_body', {'score': state.skor, 'total': state.kart!.hucreSayisi})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Vazgeç'),
+            child: Text(ceviri('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Renkler.hata),
-            child: const Text('Pes et'),
+            child: Text(ceviri('game.give_up')),
           ),
         ],
       ),
@@ -100,23 +101,24 @@ class BingoScreen extends ConsumerWidget {
       case BingoDurumu.yukleniyor:
         return const Center(child: CircularProgressIndicator());
       case BingoDurumu.hata when state.hataMesaji == baskaZorlukMesaji:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.lock_clock_rounded,
-          baslik: 'Bugünkü hakkını kullandın',
+          baslik: ceviri('game.one_shot_used'),
           aciklama: baskaZorlukMesaji,
+          geriSayim: true,
         );
       case BingoDurumu.hata:
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: state.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: state.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(bingoProvider(_secim)),
         );
       case BingoDurumu.oyunYok:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün kartı henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('bingo.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case BingoDurumu.oynaniyor:
         return _oyun(context, ref, state);
@@ -147,7 +149,7 @@ class BingoScreen extends ConsumerWidget {
                 SureSayaci(bitisZamani: state.bitisZamani!, onBitti: notifier.sureDoldu),
                 const SizedBox(width: 12),
               ],
-              Text('${state.skor}/${state.kart!.hucreSayisi} kutu', style: Yazi.tebesir(16)),
+              Text(ceviri('game.boxes_progress', {'filled': state.skor, 'total': state.kart!.hucreSayisi}), style: Yazi.tebesir(16)),
             ],
           ),
           const SizedBox(height: 14),
@@ -184,7 +186,7 @@ class BingoScreen extends ConsumerWidget {
       children: [
         const SizedBox(height: 8),
         Text(
-          Yazi.buyuk(state.sureDoldu ? 'Süre doldu' : (tamDolu ? 'Bingo!' : bitisBasligi(state.skor, kutuSayisi))),
+          Yazi.buyuk(state.sureDoldu ? ceviri('result.time_up') : (tamDolu ? ceviri('bingo.full_card') : bitisBasligi(state.skor, kutuSayisi))),
           textAlign: TextAlign.center,
           style: Yazi.baslik(34, kalinlik: FontWeight.w900),
         ),
@@ -196,12 +198,12 @@ class BingoScreen extends ConsumerWidget {
           children: [
             Text('${state.skor}/$kutuSayisi', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
             const SizedBox(width: 8),
-            Text('kutu', style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+            Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
         ),
         const SizedBox(height: 8),
         Text(
-          tamDolu ? 'Yeni kart gece yarısı açılıyor.' : 'Boş kutularda desteden uyan bir oyuncu gösteriliyor.',
+          tamDolu ? ceviri('bingo.new_card') : ceviri('bingo.example_answers'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14),
         ),
@@ -213,10 +215,10 @@ class BingoScreen extends ConsumerWidget {
         BingoKartiGorunumu(state: state, oranlar: kutuOranlari),
         if (kutuOranlari != null) ...[
           const SizedBox(height: 10),
-          const Text(
-            'Kutulardaki sayı, bugün o kutuyu dolduranların oranı.',
+          Text(
+            ceviri('bingo.box_rate_note'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+            style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
           ),
         ],
         const SizedBox(height: 28),
@@ -239,13 +241,13 @@ class BingoScreen extends ConsumerWidget {
         FilledButton(
           onPressed: () => Navigator.pop(context),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('Ana menüye dön'),
+          child: Text(ceviri('common.back_to_menu')),
         ),
         if (state.oyunId case final oyunId?) ...[
           const SizedBox(height: 8),
           CevapBildirDugmesi(
             oyunId: oyunId,
-            metin: 'Eksik oyuncu mu var? Bildir',
+            metin: ceviri('result.missing_player'),
             yerler: [
               for (var i = 0; i < kutuSayisi; i++) BildirimYeri(i, state.kart!.hucreler[i].isim),
             ],
@@ -283,7 +285,7 @@ class _SiradakiOyuncu extends StatelessWidget {
                 children: [
                   Text(oyuncu.isim, style: Yazi.tebesir(22), maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  const Text('Uyduğu kutuya dokun', style: TextStyle(color: Renkler.metinSoluk, fontSize: 13)),
+                  Text(ceviri('bingo.tap_box'), style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13)),
                 ],
               ),
             ),
@@ -291,7 +293,7 @@ class _SiradakiOyuncu extends StatelessWidget {
           TextButton(
             onPressed: gonderiliyor ? null : onPas,
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil, textStyle: Yazi.tebesir(17)),
-            child: const Text('Pas'),
+            child: Text(ceviri('bingo.pass')),
           ),
         ],
       ),
@@ -310,26 +312,25 @@ class _SonHamle extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = hamle;
     if (h == null) {
-      return const Text(
-        'Gelen oyuncuyu uyduğu kategorinin kutusuna koy. Yanlış kutuda oyuncu gitmez, başka kutu deneyebilirsin. '
-        'Uyan kutu yoksa pas geç.',
-        style: TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
+      return Text(
+        ceviri('bingo.hint'),
+        style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
       );
     }
 
     final (ikon, renk, baslik, ayrinti) = switch (h) {
-      (hucre: null, dogru: _, oyuncu: _) => (Icons.skip_next_rounded, Renkler.metinIkincil, 'Pas', '${h.oyuncu.isim} geçildi'),
+      (hucre: null, dogru: _, oyuncu: _) => (Icons.skip_next_rounded, Renkler.metinIkincil, ceviri('bingo.pass'), ceviri('bingo.passed', {'name': h.oyuncu.isim})),
       (dogru: true, hucre: final hucre?, oyuncu: _) => (
           Icons.check_circle_rounded,
           Renkler.basari,
-          'Doğru',
+          ceviri('game.correct'),
           '${h.oyuncu.isim} → ${kart.hucreler[hucre].isim}',
         ),
       (hucre: final hucre?, dogru: false, oyuncu: _) => (
           Icons.cancel_rounded,
           Renkler.hata,
-          'Yanlış',
-          '${h.oyuncu.isim} ${kart.hucreler[hucre].isim} kutusuna uymuyor, başka kutu dene',
+          ceviri('game.wrong'),
+          ceviri('bingo.no_fit', {'name': h.oyuncu.isim, 'category': kart.hucreler[hucre].isim}),
         ),
     };
 

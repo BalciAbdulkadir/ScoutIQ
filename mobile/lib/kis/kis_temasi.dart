@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../dil/dil.dart';
 import '../theme/renkler.dart';
 
 const bool kisTemasiAcik = true;
@@ -60,7 +61,7 @@ class KarDugmesi extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(kisMevsimiProvider)) return const SizedBox.shrink();
     final acik = ref.watch(karYagisiAcikProvider).value ?? true;
-    final etiket = acik ? 'Karı kapat' : 'Karı aç';
+    final etiket = acik ? ceviri('winter.turn_off') : ceviri('winter.turn_on');
 
     // Tooltip, ekran okuyucunun etiketi de olur ("Karı kapat" / "Karı aç")
     return IconButton(
@@ -69,7 +70,7 @@ class KarDugmesi extends ConsumerWidget {
         ref.read(karYagisiAcikProvider.notifier).ayarla(!acik);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(acik ? 'Kar yağışı kapatıldı' : 'Kar yağışı açıldı')));
+          ..showSnackBar(SnackBar(content: Text(acik ? ceviri('winter.turned_off') : ceviri('winter.turned_on'))));
       },
       icon: acik ? const Icon(Icons.ac_unit, color: Renkler.metin, size: 24) : const _UstuCiziliKar(),
     );
@@ -121,13 +122,13 @@ class KarYagisiAyari extends ConsumerWidget {
     return SwitchListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       secondary: const Icon(Icons.ac_unit, color: Renkler.metinIkincil),
-      title: const Text(
-        'Kar yağışı',
-        style: TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
+      title: Text(
+        ceviri('winter.snowfall'),
+        style: const TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
       ),
-      subtitle: const Text(
-        'Kış boyunca ana ekranda kar yağar',
-        style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+      subtitle: Text(
+        ceviri('winter.snowfall_body'),
+        style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
       ),
       activeThumbColor: Renkler.vurgu,
       value: acik ?? true,

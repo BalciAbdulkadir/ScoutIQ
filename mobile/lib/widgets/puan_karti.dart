@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/puan.dart';
 import '../providers/ana_sekme_provider.dart';
 import '../providers/puan_provider.dart';
@@ -86,7 +87,7 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
             children: [
               Text('+${binlik(puan.puan!)}', style: Yazi.tebesir(44, renk: Renkler.vurgu)),
               const SizedBox(width: 8),
-              Text('puan', style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+              Text(ceviri('points.unit', {'count': puan.puan!}), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
           ),
           // Oyun ekranı kapanır, ana kabuk Sıralama sekmesine "Bugün" dönemiyle kayar (iki sıralama üst üste binmez)
@@ -97,7 +98,7 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
               sekmeler.sec(AnaSekme.siralama, donem: LiderlikDonemi.gun);
             },
             style: TextButton.styleFrom(foregroundColor: Renkler.vurgu),
-            child: const Text('Sıralamaya bak →'),
+            child: Text(ceviri('points.see_leaderboard')),
           ),
         ],
       ),
@@ -107,7 +108,7 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
 
 // Puansız bitişin açıklaması: süresiz oyun ya da cansız Top 10 (045)
 String puansizMetni(PuanDetayi puan) => puan.suresiz
-    ? 'Süresiz oynadın, bu oyun tabloya girmez.'
+    ? ceviri('points.untimed')
     : puan.cansiz
-        ? 'Cansız oynadın, bu oyun tabloya girmez.'
-        : 'Bu oyundan puan alamadın.';
+        ? ceviri('points.no_lives')
+        : ceviri('points.none');

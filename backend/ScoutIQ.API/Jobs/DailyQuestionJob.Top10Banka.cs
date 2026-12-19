@@ -22,7 +22,7 @@ namespace ScoutIQ.API.Jobs
 
         private const int YazmaParcasi = 200;
 
-        private const string BankaKolonlari = "id, sablon, anahtar, eksen, liste_turu, cevap_tipi, baslik, alt_baslik, satirlar, " +
+        private const string BankaKolonlari = "id, sablon, anahtar, eksen, liste_turu, cevap_tipi, baslik, alt_baslik, baslik_metni, alt_baslik_metni, satirlar, " +
             "icerik_ozeti, unlu_sayisi, kolaylik, durum, durum_nedeni, elle_karar, kaynak, kaynak_url, uretim_tarihi, " +
             "gecerlilik_bitis, son_yayin_tarihi";
 
@@ -274,7 +274,7 @@ namespace ScoutIQ.API.Jobs
                 .GroupBy(g => (g.Sablon, g.Anahtar)).ToDictionary(g => g.Key, g => g.Max(x => x.Tarih.Date));
             var kararlar = Top10Banka.Birlestir(listeler, mevcut.Select(m =>
                 new Top10Banka.Mevcut(m.Id, m.Sablon, m.Anahtar, m.IcerikOzeti, m.Baslik, m.AltBaslik, m.SonYayinTarihi,
-                    Top10Banka.SiraOzeti(m.Satirlar))), bugun, yayinlar);
+                    Top10Banka.SiraOzeti(m.Satirlar), Top10Banka.MetinOzeti(m.BaslikMetni, m.AltBaslikMetni, m.Satirlar))), bugun, yayinlar);
 
             var (yazilacak, yayinIsaretlenen) = Top10BankaYazim.Yazilacaklar(kararlar, mevcut, yayinlar, simdi,
                 () => Guid.NewGuid().ToString(), yasakli);

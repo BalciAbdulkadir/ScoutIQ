@@ -160,7 +160,8 @@ namespace ScoutIQ.API.Jobs
                     Sira = s.Sira,
                     OyuncuId = s.OyuncuId,
                     OyuncuIsim = veri.Oyuncular[s.OyuncuId].Isim,
-                    Deger = s.Deger
+                    Deger = s.Deger,
+                    DegerMetni = s.DegerAnahtarli
                 }).ToList());
                 await _supabaseClient.From<Top10SorusuKaydi>().Insert(new Top10SorusuKaydi
                 {
@@ -255,6 +256,9 @@ namespace ScoutIQ.API.Jobs
                 sablon = soru.Sablon,
                 baslik = soru.Baslik,
                 alt_baslik = soru.AltBaslik,
+                // Dil anahtarları (Metinler): yeni sürüm bunları okur, Türkçe alanlar eski sürümler içindir
+                baslik_metni = soru.BaslikAnahtarli,
+                alt_baslik_metni = soru.AltBaslikAnahtarli,
                 // Canlı hesap sadece oyuncu cevaplı sıralama listesi üretir (055: uygulama alanı okur)
                 liste_turu = Top10Banka.Sirala,
                 cevap_tipi = Top10Banka.CevapOyuncu,
@@ -268,6 +272,7 @@ namespace ScoutIQ.API.Jobs
                         ["bayrak"] = ulke == null ? null : Logolar.Bayrak(ulke),
                     };
                     if (degerIpucu) satir["deger"] = s.Deger;
+                    if (degerIpucu) satir["deger_metni"] = s.DegerAnahtarli;
                     return satir;
                 }).ToList()
             };
@@ -445,7 +450,7 @@ namespace ScoutIQ.API.Jobs
                 string? kita = null;
                 if (yeniVeri != null && !yeniVeri.Kitalar.TryGetValue(ulke, out kita)) kitasizUlkeler.Add(ulke);
                 adaylar.Add(new(new(BingoSoruSecici.KategoriTipi.Milli, g.Key, IzgaraSoruSecici.OrtaMilliTakimlar[g.Key],
-                    LogoUrl: Logolar.Bayrak(ulke), Kita: kita), oyuncular, oyuncular));
+                    LogoUrl: Logolar.Bayrak(ulke), Kita: kita, Ulke: ulke), oyuncular, oyuncular));
             }
             if (kitasizUlkeler.Count > 0)
                 Console.WriteLine($"Uyarı: ulke_kitalari'nda olmayan milli takımlar (kıta kapsama kuralı bunlara uygulanmaz): " +

@@ -1,4 +1,4 @@
-import 'puan.dart' show binlik;
+import '../dil/dil.dart';
 
 // Kıyas neden yok (065). Eski sunucu sebep göndermez: null.
 enum KiyasSebebi {
@@ -66,42 +66,45 @@ typedef KiyasCumlesi = ({String once, String? vurgu, String sonra, bool soluk});
 
 // Kusursuz bitişte (oyunun en yüksek skoru) kıyas cümlesinin yerine yazılır. Kolay günde herkes kusursuz bitirince
 // "%15'inden iyisin" demesin diye hiçbir sayı ve istatistik içermez; 10 kişi sınırına ve süreye bağlı değildir.
-const kusursuzCumleleri = {
-  'kesisim': 'Beş kesişimin beşini de buldun. Kusursuz!',
-  'bonservis': 'Bütün bonservisleri doğru bildin. Kusursuz!',
-  'izgara': 'Dokuz kutunun dokuzu da dolu. Kusursuz bir tahta!',
-  'bingo': 'Kartta boş kutu kalmadı. Tam bingo!',
-  'top10': 'Listenin onunu da buldun. Kusursuz!',
-  'kariyer': 'Beş kariyerin beşini de bildin. Kusursuz!',
-};
+Map<String, String> get kusursuzCumleleri => {
+      'kesisim': ceviri('perfect.crossover'),
+      'bonservis': ceviri('perfect.transfer_fee'),
+      'izgara': ceviri('perfect.grid'),
+      'bingo': ceviri('perfect.bingo'),
+      'top10': ceviri('perfect.top10'),
+      'kariyer': ceviri('perfect.career'),
+    };
 
 KiyasCumlesi kiyasCumlesi(GunlukKiyas k) {
   final puansiz = switch (k.sebep) {
-    KiyasSebebi.suresiz => 'Kıyas sadece süreli oyunlarda yapılır.',
-    KiyasSebebi.cansiz => 'Kıyas sadece canlı oyunlarda yapılır.',
+    KiyasSebebi.suresiz => ceviri('comparison.timed_only'),
+    KiyasSebebi.cansiz => ceviri('comparison.lives_only'),
     KiyasSebebi.azKisi || null => null,
   };
   if (puansiz != null) return (once: puansiz, vurgu: null, sonra: '', soluk: true);
 
   final yuzde = k.yuzde;
   if (yuzde == null) {
-    return (once: 'Kıyas için biraz daha oyuncu bekleniyor.', vurgu: null, sonra: '', soluk: true);
+    return (once: ceviri('comparison.waiting'), vurgu: null, sonra: '', soluk: true);
   }
   if (k.sendenDusuk == k.diger) {
-    return (once: 'Bugün herkesten iyisin! 🏆', vurgu: null, sonra: '', soluk: false);
+    return (once: ceviri('comparison.best_today'), vurgu: null, sonra: '', soluk: false);
   }
   if (yuzde == 0) {
-    return (once: 'Bugün zor geçti. Yarın yeni tahta var.', vurgu: null, sonra: '', soluk: false);
+    return (once: ceviri('comparison.tough_day'), vurgu: null, sonra: '', soluk: false);
   }
-  return (
-    once: 'Bugün bitiren ${binlik(k.diger)} kişinin ',
-    vurgu: '%$yuzde',
-    sonra: "'${yuzdeAyrilmaEki(yuzde)} iyisin.",
-    soluk: false,
-  );
+  // Yüzdenin cümledeki yeri dile göre değişir: yerine işaret konup cümle oradan ikiye bölünür
+  const isaret = '\uE000';
+  final parcalar = ceviri('comparison.better_than', {
+    'count': k.diger,
+    'percent': isaret,
+    'suffix': "'${yuzdeAyrilmaEki(yuzde)}",
+  }).split(isaret);
+  return (once: parcalar.first, vurgu: yuzdeMetni(yuzde), sonra: parcalar.last, soluk: false);
 }
 
-// "%72'sinden", "%40'ından", "%100'ünden": yüzdenin okunuşunun son kelimesine göre iyelik + ayrılma eki
+// Sadece Türkçe cümlede kullanılan ek: "%72'sinden", "%40'ından", "%100'ünden". Yüzdenin okunuşunun son kelimesine
+// göre iyelik + ayrılma eki
 String yuzdeAyrilmaEki(int yuzde) {
   if (yuzde == 0) return 'ından'; // sıfır
   if (yuzde % 100 == 0) return 'ünden'; // yüz

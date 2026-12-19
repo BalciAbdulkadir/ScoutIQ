@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 
@@ -63,7 +64,7 @@ class OyunIlerlemesi extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Soru ${mevcutSoru + 1}/$soruSayisi',
+                ceviri('game.question_progress', {'current': mevcutSoru + 1, 'total': soruSayisi}),
                 style: Yazi.tebesir(16, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400),
               ),
             ),
@@ -93,7 +94,7 @@ class VsRozeti extends StatelessWidget {
         color: Renkler.arkaPlan,
         border: Border.all(color: Renkler.kenar, width: 1.5),
       ),
-      child: Text('VS', style: Yazi.baslik(14, renk: Renkler.vurgu, kalinlik: FontWeight.w900)),
+      child: Text(ceviri('transfer_fee.vs'), style: Yazi.baslik(14, renk: Renkler.vurgu, kalinlik: FontWeight.w900)),
     );
   }
 }
@@ -121,13 +122,13 @@ class OyunEtiketi extends StatelessWidget {
 
 // Skor oranına göre bitiş başlığı
 String bitisBasligi(int dogru, int toplam) {
-  if (toplam == 0) return 'Oyun bitti';
+  if (toplam == 0) return ceviri('result.game_over');
   final oran = dogru / toplam;
-  if (oran == 1) return 'Kusursuz';
-  if (oran >= 0.6) return 'Çok iyi';
-  if (oran >= 0.4) return 'İyi iş';
-  if (dogru > 0) return 'Fena değil';
-  return 'Bugün olmadı';
+  if (oran == 1) return ceviri('result.perfect');
+  if (oran >= 0.6) return ceviri('result.great');
+  if (oran >= 0.4) return ceviri('result.good');
+  if (dogru > 0) return ceviri('result.not_bad');
+  return ceviri('result.not_today');
 }
 
 // Oyun bitince gösterilen özet: skor, başlık ve soru soru sonuçlar
@@ -176,13 +177,13 @@ class OyunBitisEkrani extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'yeni oyun gece yarısı tahtaya yazılır',
+          ceviri('result.new_game_note'),
           textAlign: TextAlign.center,
           style: Yazi.tebesir(16, renk: Renkler.metinSoluk, kalinlik: FontWeight.w400),
         ),
         if (puan != null) ...[const SizedBox(height: 20), puan!],
         const SizedBox(height: 32),
-        Text('ÖZET', style: Yazi.etiket(boyut: 12)),
+        Text(Yazi.buyuk(ceviri('result.summary')), style: Yazi.etiket(boyut: 12)),
         const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
@@ -203,7 +204,7 @@ class OyunBitisEkrani extends StatelessWidget {
         FilledButton(
           onPressed: () => Navigator.pop(context),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('Ana menüye dön'),
+          child: Text(ceviri('common.back_to_menu')),
         ),
       ],
     );
@@ -262,7 +263,7 @@ class OzetSatiri extends StatelessWidget {
                 if (dogruCevap != null) ...[
                   const SizedBox(height: 2),
                   Text(
-                    'Doğru cevap: $dogruCevap',
+                    ceviri('result.correct_answer', {'answer': dogruCevap!}),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Renkler.basari, fontSize: 13),
@@ -373,7 +374,7 @@ class _CezaIsaretiState extends State<CezaIsareti> with SingleTickerProviderStat
             offset: Offset(0, -10 * t),
             child: Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Text('−2 sn', style: Yazi.tebesir(16, renk: Renkler.hata)),
+              child: Text(ceviri('game.time_penalty'), style: Yazi.tebesir(16, renk: Renkler.hata)),
             ),
           ),
         );

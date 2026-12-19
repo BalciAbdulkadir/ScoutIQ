@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/tr.dart';
 import 'package:mobile/screens/profil_screen.dart';
 import 'package:mobile/services/paylasim.dart';
 
@@ -59,13 +60,13 @@ void main() {
     final silme = oku('hesap-silme.html');
     final profil = File('lib/screens/profil_screen.dart').readAsStringSync();
     // Düğme ve iki onayın metinleri uygulamadakiyle aynı
-    for (final metin in ['Hesabımı sil', 'Devam']) {
-      expect(silme, contains('<strong>$metin</strong>'));
-      expect(profil, contains("'$metin'"));
+    for (final anahtar in ['profile.delete_account', 'common.continue']) {
+      expect(silme, contains('<strong>${trMetinleri[anahtar]}</strong>'));
+      expect(profil, contains("onayMetni: ceviri('$anahtar')"));
     }
     // Sayfa alt menüdeki Profilim düğmesinden açılır
-    expect(silme, contains('<strong>Profilim</strong>'));
-    expect(profil, contains("title: const Text('PROFİLİM')"));
+    expect(silme, contains('<strong>${trMetinleri['nav.profile']}</strong>'));
+    expect(profil, contains("title: Text(Yazi.buyuk(ceviri('nav.profile')))"));
   });
 
   test("uygulamadaki gizlilik bağlantısı sitedeki sayfayı gösterir", () {

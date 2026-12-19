@@ -770,6 +770,23 @@ class SahteOyunDeposu implements OyunDeposu {
     return ad;
   }
 
+  final List<String> kaydedilenDiller = [];
+  bool dilHataVerir = false;
+  String? sunucudakiDil;
+
+  @override
+  Future<void> dilKaydet(String dil) async {
+    if (dilHataVerir) throw Exception('bağlantı yok');
+    kaydedilenDiller.add(dil);
+    sunucudakiDil = dil;
+  }
+
+  @override
+  Future<String?> dilGetir() async {
+    if (dilHataVerir) throw Exception('bağlantı yok');
+    return sunucudakiDil;
+  }
+
   @override
   Future<void> takmaAdBildir(String kullaniciId) async {
     if (bildirmeHataVerir) throw Exception('bağlantı yok');

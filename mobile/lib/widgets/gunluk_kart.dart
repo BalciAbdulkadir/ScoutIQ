@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../providers/hub_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -68,7 +69,7 @@ class _GunlukSeritState extends ConsumerState<GunlukSerit> {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          hepsiBitti ? 'Hepsi bitti' : '${widget.tamamlanan} / ${widget.toplam}',
+                          hepsiBitti ? ceviri('home.all_done') : '${widget.tamamlanan} / ${widget.toplam}',
                           maxLines: 1,
                           softWrap: false,
                           overflow: TextOverflow.fade,
@@ -83,7 +84,7 @@ class _GunlukSeritState extends ConsumerState<GunlukSerit> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('YENİ OYUNLARA', style: Yazi.etiket()),
+                Text(Yazi.buyuk(ceviri('home.countdown_label')), style: Yazi.etiket()),
                 const SizedBox(height: 6),
                 Text(
                   _sureMetni(_kalan),

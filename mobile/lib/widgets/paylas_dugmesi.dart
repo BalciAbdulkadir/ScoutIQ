@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart';
 import '../providers/puan_provider.dart';
@@ -57,7 +58,7 @@ class _PaylasDugmesiState extends ConsumerState<PaylasDugmesi> {
         minimumSize: const Size.fromHeight(50),
       ),
       icon: const Icon(Icons.share_rounded),
-      label: const Text('Sonucu paylaş'),
+      label: Text(ceviri('result.share')),
     );
   }
 }

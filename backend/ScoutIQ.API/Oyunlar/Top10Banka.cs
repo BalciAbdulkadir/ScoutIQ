@@ -70,7 +70,7 @@ namespace ScoutIQ.API.Oyunlar
         public record SablonAyari(string Kod, string Eksen, string ListeTuru, string CevapTipi, int MinUnlu,
             bool IlkBinSarti, bool HepAday, bool DegerGorunur, string? IkincilOlcut, bool Son10Taninirlik = false);
 
-        private const string EskiTarihliUstte = "Eşitlikte eski tarihli transfer üstte";
+        public const string EskiTarihliUstte = "Eşitlikte eski tarihli transfer üstte";
         public const string AzMactaUstte = "Eşitlikte daha az maçta atan üstte";
         public const string CokDakikaUstte = "Eşitlikte daha çok dakika oynayan üstte";
         public const string GencUstte = "Eşitlikte genç olan üstte";
@@ -139,12 +139,22 @@ namespace ScoutIQ.API.Oyunlar
             [property: JsonPropertyName("isim")] string Isim,
             [property: JsonPropertyName("uyruk")] string? Uyruk,
             [property: JsonPropertyName("deger")] string? Deger,
-            [property: JsonPropertyName("satir_ipucu")] string? SatirIpucu);
+            [property: JsonPropertyName("satir_ipucu")] string? SatirIpucu,
+            // Değer ve ipucunun dil anahtarlı hâli (Metinler); 069'den önce üretilmiş satırda yoktur
+            [property: JsonPropertyName("deger_metni"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? DegerAnahtarli = null,
+            [property: JsonPropertyName("ipucu_metni"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? IpucuAnahtarli = null);
 
         // Üreticinin bir aday kaydı. Deger: sıralama değeri (büyük üstte). Ikincil: eşitlikte küçük olan üstte
-        // (transferde tarih); null ise ikincil ölçüt yok.
+        // (transferde tarih); null ise ikincil ölçüt yok. DegerAnahtarli, IpucuAnahtarli: metinlerin dil anahtarlı hâli.
         public record Kayit(string? CevapId, string Isim, string? Uyruk, double Deger, double? Ikincil, string? DegerMetni,
-            string? SatirIpucu = null);
+            string? SatirIpucu = null, object? DegerAnahtarli = null, object? IpucuAnahtarli = null)
+        {
+            // Üreticiler bununla kurar: metnin iki hâli birlikte yazılır
+            public static Kayit Yaz(string? cevapId, string isim, string? uyruk, double deger, double? ikincil, Yazi? degerMetni,
+                IReadOnlyList<Yazi>? ipucu = null) =>
+                new(cevapId, isim, uyruk, deger, ikincil, degerMetni?.Turkce, ipucu == null ? null : Metinler.Turkce(ipucu),
+                    degerMetni?.Anahtarli, ipucu == null ? null : Metinler.Anahtarli(ipucu));
+        }
 
         // Üreticinin bir listesi (henüz kontrol edilmemiş). RedNedeni doluysa liste kontrol edilmeden reddedilir
         // (ör. Ballon d'Or ilk 10'unda veritabanında olmayan oyuncu). ListeTuru / CevapTipi null ise şablonun ayarı.
@@ -152,12 +162,23 @@ namespace ScoutIQ.API.Oyunlar
         // (ör. S5'te kulübün eksik sezonları); reddedilen liste yine reddedilir.
         public record ListeAdayi(string Sablon, string Anahtar, string Baslik, string? AltBaslik, List<Kayit> Kayitlar,
             string Kaynak = KaynakVeri, string? KaynakUrl = null, DateTime? GecerlilikBitis = null,
-            string? ListeTuru = null, string? CevapTipi = null, string? RedNedeni = null, string? AdayNedeni = null);
+            string? ListeTuru = null, string? CevapTipi = null, string? RedNedeni = null, string? AdayNedeni = null,
+            object? BaslikAnahtarli = null, List<object>? AltBaslikAnahtarli = null)
+        {
+            // Üreticiler bununla kurar: başlığın ve alt başlığın iki hâli birlikte yazılır
+            public static ListeAdayi Yaz(string sablon, string anahtar, Yazi baslik, IReadOnlyList<Yazi>? altBaslik, List<Kayit> kayitlar,
+                string kaynak = KaynakVeri, string? kaynakUrl = null, DateTime? gecerlilikBitis = null,
+                string? redNedeni = null, string? adayNedeni = null) =>
+                new(sablon, anahtar, baslik.Turkce, altBaslik == null ? null : Metinler.Turkce(altBaslik), kayitlar, kaynak, kaynakUrl,
+                    gecerlilikBitis, RedNedeni: redNedeni, AdayNedeni: adayNedeni, BaslikAnahtarli: baslik.Anahtarli,
+                    AltBaslikAnahtarli: altBaslik == null ? null : Metinler.Anahtarli(altBaslik));
+        }
 
         // Kontrol edilmiş, bankaya yazılacak liste
         public record Liste(string Sablon, string Anahtar, string Eksen, string ListeTuru, string CevapTipi,
             string Baslik, string? AltBaslik, List<Satir> Satirlar, string IcerikOzeti, int? UnluSayisi, double? Kolaylik,
-            string Durum, string? DurumNedeni, string Kaynak, string? KaynakUrl, DateTime? GecerlilikBitis);
+            string Durum, string? DurumNedeni, string Kaynak, string? KaynakUrl, DateTime? GecerlilikBitis,
+            object? BaslikAnahtarli = null, List<object>? AltBaslikAnahtarli = null);
 
         public static SablonAyari Ayar(string sablon) =>
             Sablonlar.TryGetValue(sablon, out var a) ? a : throw new ArgumentException($"Top 10 şablonunun ayarı yok: {sablon}");
@@ -170,6 +191,7 @@ namespace ScoutIQ.API.Oyunlar
             var listeTuru = aday.ListeTuru ?? ayar.ListeTuru;
             var cevapTipi = aday.CevapTipi ?? ayar.CevapTipi;
             var altBaslik = aday.AltBaslik;
+            var altAnahtarli = aday.AltBaslikAnahtarli;
 
             // Sıralama: değere göre büyükten küçüğe, eşitlikte ikincil ölçüt (yoksa en sona), sonra kimlik
             var sirali = aday.Kayitlar
@@ -178,7 +200,8 @@ namespace ScoutIQ.API.Oyunlar
                 .ThenBy(k => k.CevapId ?? k.Isim, StringComparer.Ordinal)
                 .ToList();
             var ilk10 = sirali.Take(ListeBoyu).ToList();
-            var satirlar = ilk10.Select((k, i) => new Satir(i + 1, k.CevapId, k.Isim, k.Uyruk, k.DegerMetni, k.SatirIpucu)).ToList();
+            var satirlar = ilk10.Select((k, i) => new Satir(i + 1, k.CevapId, k.Isim, k.Uyruk, k.DegerMetni, k.SatirIpucu,
+                k.DegerAnahtarli, k.IpucuAnahtarli)).ToList();
 
             bool oyuncu = cevapTipi == CevapOyuncu;
             int? unlu = null;
@@ -186,7 +209,7 @@ namespace ScoutIQ.API.Oyunlar
 
             Liste Sonuc(string durum, string? neden) => new(aday.Sablon, aday.Anahtar, ayar.Eksen, listeTuru, cevapTipi,
                 aday.Baslik, altBaslik, satirlar, IcerikOzeti(satirlar), unlu, kolaylik, durum, neden, aday.Kaynak,
-                aday.KaynakUrl, aday.GecerlilikBitis);
+                aday.KaynakUrl, aday.GecerlilikBitis, aday.BaslikAnahtarli, altAnahtarli);
 
             if (oyuncu)
                 unlu = ilk10.Count(k => k.CevapId != null && kademeler.TryGetValue(k.CevapId, out var kd) && kd == Kademe.Unlu);
@@ -214,8 +237,16 @@ namespace ScoutIQ.API.Oyunlar
                     if (ayar.IkincilOlcut == null || onuncu == null || onBirinci == null || onuncu >= onBirinci)
                         return Sonuc(Red, "10. ile 11. eşit");
                     // Üretici eşitlik ölçütünü alt başlığa zaten yazdıysa tekrar eklenmez
-                    if (string.IsNullOrEmpty(altBaslik)) altBaslik = ayar.IkincilOlcut;
-                    else if (!altBaslik.Contains(ayar.IkincilOlcut)) altBaslik = $"{altBaslik} · {ayar.IkincilOlcut}";
+                    if (string.IsNullOrEmpty(altBaslik))
+                    {
+                        altBaslik = ayar.IkincilOlcut;
+                        altAnahtarli = new List<object> { Top10Notlari.Not(ayar.IkincilOlcut).Anahtarli };
+                    }
+                    else if (!altBaslik.Contains(ayar.IkincilOlcut))
+                    {
+                        altBaslik = $"{altBaslik} · {ayar.IkincilOlcut}";
+                        altAnahtarli = altAnahtarli?.Append(Top10Notlari.Not(ayar.IkincilOlcut).Anahtarli).ToList();
+                    }
                 }
 
                 // 3. Tanınırlık
@@ -268,19 +299,25 @@ namespace ScoutIQ.API.Oyunlar
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(metin)))[..32].ToLowerInvariant();
         }
 
+        // Dil anahtarlı metinlerin özeti. İçerik özetine girmez: metin anahtarının değişmesi elle kararı silmez, sadece
+        // satırın metinleri yeniden yazılır (BaslikGuncelle).
+        public static string MetinOzeti(object? baslik, object? altBaslik, IEnumerable<Satir> satirlar) =>
+            Metinler.Ozet(baslik, altBaslik, satirlar.OrderBy(s => s.Sira).Select(s => new[] { s.DegerAnahtarli, s.IpucuAnahtarli }).ToList());
+
         // ---------------- Doldurma: yeni listelerle bankadaki satırları birleştirme ----------------
 
         // Bankada var olan satırın birleştirmede gereken alanları. SiraOzeti: bankadaki satırların SiraOzeti'si (null ise
-        // değer güncellemesi ayırt edilmez, içerik değişince Guncelle sayılır).
+        // değer güncellemesi ayırt edilmez, içerik değişince Guncelle sayılır). MetinOzeti: bankadaki dil anahtarlı
+        // metinlerin özeti (null ise karşılaştırılmaz).
         public record Mevcut(string Id, string Sablon, string Anahtar, string IcerikOzeti, string Baslik, string? AltBaslik,
-            DateTime? SonYayin, string? SiraOzeti = null);
+            DateTime? SonYayin, string? SiraOzeti = null, string? MetinOzeti = null);
 
         public enum Islem
         {
             Ekle,            // bankada yok
             Guncelle,        // oyuncular ya da sıraları değişti: yeni içerik yazılır, durum yeniden hesaplanır, elle karar silinir
             DegerGuncelle,   // oyuncular ve sıraları aynı, sadece değerler değişti: yeni içerik yazılır, elle karar korunur
-            BaslikGuncelle,  // içerik aynı, sadece başlık / alt başlık değişti: durum ve elle karar korunur
+            BaslikGuncelle,  // içerik aynı, sadece başlık / alt başlık ya da dil anahtarları değişti: durum ve elle karar korunur
             Degismedi,       // dokunulmaz
             Korunan,         // son TekrarGunu günde yayınlandı: dokunulmaz
         }
@@ -309,7 +346,8 @@ namespace ScoutIQ.API.Oyunlar
                     // Yeni hâli reddedilen liste (ör. 10. ile 11. eşitlendi) her zaman Guncelle: elle onay kalmaz
                     kararlar.Add(new Karar(m.SiraOzeti != null && m.SiraOzeti == SiraOzeti(liste.Satirlar) && liste.Durum != Red
                         ? Islem.DegerGuncelle : Islem.Guncelle, liste, m));
-                else if (m.Baslik != liste.Baslik || m.AltBaslik != liste.AltBaslik)
+                else if (m.Baslik != liste.Baslik || m.AltBaslik != liste.AltBaslik ||
+                         m.MetinOzeti != null && m.MetinOzeti != MetinOzeti(liste.BaslikAnahtarli, liste.AltBaslikAnahtarli, liste.Satirlar))
                     kararlar.Add(new Karar(Islem.BaslikGuncelle, liste, m));
                 else
                     kararlar.Add(new Karar(Islem.Degismedi, liste, m));

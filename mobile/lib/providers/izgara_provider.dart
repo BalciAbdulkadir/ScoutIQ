@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/izgara.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
@@ -9,7 +10,7 @@ import 'puan_provider.dart';
 import '../services/oyun_sonu.dart';
 import '../services/oyun_deposu.dart';
 
-const baskaIzgaraMesaji = 'Bugünün Izgarasını başka bir zorlukta oynadın. Yeni tahta gece yarısı açılıyor.';
+String get baskaIzgaraMesaji => ceviri('grid.other_difficulty_played');
 
 enum IzgaraDurumu { yukleniyor, oynaniyor, bitti, oyunYok, hata }
 
@@ -277,7 +278,7 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       _hataKaydet(e, iz, OyunIslemi.pes);
       if (!ref.mounted) return null;
       state = state.copyWith(gonderiliyor: false);
-      return 'Bağlantı sorunu. İnternet bağlantını kontrol edip tekrar dene.';
+      return ceviri('common.connection_retry');
     }
     if (!ref.mounted) return null;
 

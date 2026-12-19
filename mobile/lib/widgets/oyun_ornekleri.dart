@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../models/kariyer.dart';
@@ -22,7 +23,7 @@ class OyunOrnegi extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(Yazi.buyuk('Örnek'), style: Yazi.etiket(boyut: 10, renk: Renkler.metinSoluk)),
+          Text(Yazi.buyuk(ceviri('rules.example')), style: Yazi.etiket(boyut: 10, renk: Renkler.metinSoluk)),
           const SizedBox(height: 10),
           switch (cizim) {
             TebesirCizimi.kesisim => const _KesisimOrnegi(),
@@ -141,18 +142,18 @@ class _BonservisOrnegi extends StatelessWidget {
 
     return Column(
       children: [
-        satir('1. oyuncu', '95 mn €'),
+        satir(ceviri('example.player_1'), ceviri('example.fee')),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Text('vs', style: Yazi.tebesir(15, renk: Renkler.metinSoluk)),
+          child: Text(ceviri('example.vs'), style: Yazi.tebesir(15, renk: Renkler.metinSoluk)),
         ),
-        satir('2. oyuncu', '?', gizli: true),
+        satir(ceviri('example.player_2'), '?', gizli: true),
         const SizedBox(height: 10),
         Row(
           children: [
-            buton('DAHA AZ', Icons.arrow_downward_rounded),
+            buton(Yazi.buyuk(ceviri('transfer_fee.less')), Icons.arrow_downward_rounded),
             const SizedBox(width: 8),
-            buton('DAHA FAZLA', Icons.arrow_upward_rounded, dolu: true),
+            buton(Yazi.buyuk(ceviri('transfer_fee.more')), Icons.arrow_upward_rounded, dolu: true),
           ],
         ),
       ],
@@ -167,10 +168,10 @@ class _IzgaraOrnegi extends StatelessWidget {
   static const _sutunlar = [(46, 'Inter'), (506, 'Juventus'), (985, 'Man Utd')];
   static const _satirlar = [(418, 'Real Madrid'), (131, 'Barcelona'), (5, 'Milan')];
   // [satır][sütun]; null boş kutu
-  static const _dolu = [
+  static List<List<String?>> get _dolu => [
     ['Figo', 'Ronaldo', 'Beckham'],
     ["Eto'o", null, null],
-    ['İbrahimović', null, null],
+    [seciliDil == 'tr' ? 'İbrahimović' : 'Ibrahimović', null, null],
   ];
 
   @override
@@ -229,19 +230,19 @@ class _IzgaraOrnegi extends StatelessWidget {
 class _BingoOrnegi extends StatelessWidget {
   const _BingoOrnegi();
 
-  static final _kutular = <(String, String, String?)>[
+  static List<(String, String, String?)> get _kutular => [
     ('Real Madrid', _kulup(418), 'Ronaldo'),
     ('Barcelona', _kulup(131), null),
     ('Bayern', _kulup(27), null),
-    ('Brezilya', _bayrak('br'), 'Neymar'),
-    ('Fransa', _bayrak('fr'), null),
-    ('Portekiz', _bayrak('pt'), null),
+    (ceviri('country.br'), _bayrak('br'), 'Neymar'),
+    (ceviri('country.fr'), _bayrak('fr'), null),
+    (ceviri('country.pt'), _bayrak('pt'), null),
     ('Bundesliga', _tm('l1'), null),
     ('Ligue 1', _tm('fr1'), null),
     ('Chelsea', _kulup(631), null),
-    ('Ş. Ligi', _tm('cl'), null),
-    ('Dünya Kupası', _tm('fiwc'), null),
-    ('Premier Lig şamp.', _tm('gb1'), null),
+    (ceviri('example.champions_league'), _tm('cl'), null),
+    (ceviri('achievement.world_cup'), _tm('fiwc'), null),
+    (ceviri('example.premier_league_title'), _tm('gb1'), null),
   ];
 
   @override
@@ -251,7 +252,7 @@ class _BingoOrnegi extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(Yazi.buyuk('Sıradaki'), style: Yazi.etiket(boyut: 10, renk: Renkler.vurgu)),
+            Text(Yazi.buyuk(ceviri('example.next_player')), style: Yazi.etiket(boyut: 10, renk: Renkler.vurgu)),
             const SizedBox(width: 8),
             const Expanded(child: _OyuncuEtiketi(isim: 'Kylian Mbappé')),
             const SizedBox(width: 8),
@@ -261,7 +262,7 @@ class _BingoOrnegi extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: Renkler.kenar),
               ),
-              child: const Text('Pas', style: TextStyle(color: Renkler.metinIkincil, fontSize: 12)),
+              child: Text(ceviri('bingo.pass'), style: const TextStyle(color: Renkler.metinIkincil, fontSize: 12)),
             ),
           ],
         ),
@@ -361,9 +362,9 @@ class _Top10Ornegi extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'PSG\'nin en pahalı 10 transferi',
-          style: TextStyle(color: Renkler.metin, fontSize: 13, fontWeight: FontWeight.w700),
+        Text(
+          ceviri('example.top10_title'),
+          style: const TextStyle(color: Renkler.metin, fontSize: 13, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
         for (final (sira, bayrak, isim) in _satirlar)

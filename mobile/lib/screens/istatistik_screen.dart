@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/istatistik.dart';
 import '../models/oyun_modu.dart';
-import '../models/puan.dart' show binlik;
 import '../providers/hub_provider.dart' show bugunProvider, gunAyYil;
 import '../providers/istatistik_provider.dart';
 import '../theme/renkler.dart';
@@ -25,7 +25,7 @@ class IstatistikScreen extends ConsumerWidget {
     final bugun = DateTime.tryParse(ref.watch(bugunProvider)) ?? DateTime.now();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('İSTATİSTİKLERİM')),
+      appBar: AppBar(title: Text(Yazi.buyuk(ceviri('profile.statistics')))),
       body: TahtaZemini(
         child: SafeArea(
           child: RefreshIndicator(
@@ -68,11 +68,11 @@ class _Liste extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: _GenelKutu(baslik: 'Bitirilen oyun', deger: binlik(istatistik.oyun))),
+            Expanded(child: _GenelKutu(baslik: ceviri('stats.games_finished'), deger: binlik(istatistik.oyun))),
             const SizedBox(width: 8),
-            Expanded(child: _GenelKutu(baslik: 'Toplam puan', deger: binlik(istatistik.puan))),
+            Expanded(child: _GenelKutu(baslik: ceviri('stats.total_points'), deger: binlik(istatistik.puan))),
             const SizedBox(width: 8),
-            Expanded(child: _GenelKutu(baslik: 'İlk oyun', deger: ilk == null ? '-' : gunAyYil(ilk), kucuk: true)),
+            Expanded(child: _GenelKutu(baslik: ceviri('stats.first_game'), deger: ilk == null ? '-' : gunAyYil(ilk), kucuk: true)),
           ],
         ),
         for (final mod in oyunModlari)
@@ -81,11 +81,10 @@ class _Liste extends StatelessWidget {
             _OyunKarti(mod: mod, oyun: oyun, bugun: bugun, bolen: skorBoleni[mod.tip] ?? 1),
           ],
         const SizedBox(height: 20),
-        const Text(
-          'Seri koruma: Bir gün oynamazsan serin bozulmaz. Bu hak 7 günde bir yenilenir. '
-          'Art arda iki gün kaçırırsan seri sıfırlanır.',
+        Text(
+          ceviri('stats.freeze_explained'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
         ),
       ],
     );
@@ -162,25 +161,25 @@ class _OyunKarti extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _Sayi(baslik: 'Oynanan gün', deger: '${oyun.gun}')),
-              Expanded(child: _Sayi(baslik: 'Ortalama', deger: (oyun.ortalama / bolen).toStringAsFixed(1).replaceAll('.', ','))),
+              Expanded(child: _Sayi(baslik: ceviri('stats.days_played'), deger: '${oyun.gun}')),
+              Expanded(child: _Sayi(baslik: ceviri('stats.average'), deger: ondalik(oyun.ortalama / bolen, 1))),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              Expanded(child: _Sayi(baslik: 'En iyi', deger: '${oyun.enIyi ~/ bolen}')),
-              Expanded(child: _Sayi(baslik: 'Puan', deger: binlik(oyun.puan))),
+              Expanded(child: _Sayi(baslik: ceviri('stats.best'), deger: '${oyun.enIyi ~/ bolen}')),
+              Expanded(child: _Sayi(baslik: ceviri('stats.points'), deger: binlik(oyun.puan))),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            '🔥 ${seri.seri} gün · En uzun ${seri.enUzun}',
+            ceviri('stats.streak', {'count': seri.seri, 'longest': seri.enUzun}),
             style: Yazi.tebesir(17, kalinlik: FontWeight.w400),
           ),
           const SizedBox(height: 2),
           Text(
-            kalan == 0 ? '🛡️ Seri koruma hazır' : '🛡️ Seri koruma $kalan gün sonra hazır',
+            kalan == 0 ? ceviri('stats.freeze_ready') : ceviri('stats.freeze_ready_in', {'count': kalan}),
             style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13),
           ),
           if (dagilim.isNotEmpty && enYuksek > 0) ...[
@@ -193,9 +192,9 @@ class _OyunKarti extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                _ZorlukHapi('Kolay', zorluk['kolay'] ?? 0, Renkler.kolay),
-                _ZorlukHapi('Orta', zorluk['orta'] ?? 0, Renkler.orta),
-                _ZorlukHapi('Zor', zorluk['zor'] ?? 0, Renkler.zor),
+                _ZorlukHapi(zorlukMetni('kolay'), zorluk['kolay'] ?? 0, Renkler.kolay),
+                _ZorlukHapi(zorlukMetni('orta'), zorluk['orta'] ?? 0, Renkler.orta),
+                _ZorlukHapi(zorlukMetni('zor'), zorluk['zor'] ?? 0, Renkler.zor),
               ],
             ),
           ],
@@ -251,14 +250,14 @@ class _Bos extends StatelessWidget {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 32),
-      children: const [
-        SizedBox(height: 100),
-        Icon(Icons.bar_chart_rounded, size: 44, color: Renkler.metinSoluk),
-        SizedBox(height: 12),
+      children: [
+        const SizedBox(height: 100),
+        const Icon(Icons.bar_chart_rounded, size: 44, color: Renkler.metinSoluk),
+        const SizedBox(height: 12),
         Text(
-          'Henüz bitirilmiş oyunun yok. İlk oyununu bitirince istatistiklerin burada görünür.',
+          ceviri('stats.empty'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Renkler.metinIkincil, fontSize: 15, height: 1.4),
+          style: const TextStyle(color: Renkler.metinIkincil, fontSize: 15, height: 1.4),
         ),
       ],
     );
@@ -278,13 +277,13 @@ class _Hata extends StatelessWidget {
         const SizedBox(height: 80),
         const Icon(Icons.wifi_off_rounded, size: 40, color: Renkler.metinSoluk),
         const SizedBox(height: 12),
-        const Text(
-          'İstatistikler yüklenemedi.',
+        Text(
+          ceviri('stats.load_failed'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Renkler.metinIkincil, fontSize: 15),
+          style: const TextStyle(color: Renkler.metinIkincil, fontSize: 15),
         ),
         const SizedBox(height: 12),
-        Center(child: FilledButton(onPressed: onTekrar, child: const Text('Tekrar dene'))),
+        Center(child: FilledButton(onPressed: onTekrar, child: Text(ceviri('common.retry')))),
       ],
     );
   }

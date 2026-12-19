@@ -1,3 +1,5 @@
+import '../dil/dil.dart';
+import '../theme/yazi.dart';
 import 'kariyer.dart';
 
 // Bitiş ekranındaki paylaşım kartının verisi (widgets/paylasim_karti.dart çizer).
@@ -42,29 +44,21 @@ class PaylasimKartiVerisi {
   int get payda => kutular.length;
 
   // Kartta büyük harfle yazılan ad (Türkçe İ ile)
-  String get oyunAdi => switch (oyun) {
-    'kesisim' => 'FL KESİŞİM',
-    'bonservis' => 'FL BONSERVİS',
-    'izgara' => 'FL IZGARA',
-    'bingo' => 'FL BİNGO',
-    'top10' => 'FL TOP 10',
-    'kariyer' => 'FL KARİYER',
-    _ => 'FL ${oyun.toUpperCase()}',
-  };
+  String get oyunAdi => Yazi.buyuk(oyunAdiMetni(oyun));
 
   // Tarihin yanındaki ikinci kısım: "16 Aralık 2026 · Günün tahtası"
   String get gununOyunu => switch (oyun) {
-    'izgara' => 'Günün tahtası',
-    'bingo' => 'Günün kartı',
-    'top10' => 'Günün listesi',
-    _ => 'Günün soruları',
+    'izgara' => ceviri('share.daily_board'),
+    'bingo' => ceviri('share.daily_card'),
+    'top10' => ceviri('share.daily_list'),
+    _ => ceviri('share.daily_questions'),
   };
 
   // Hikayedeki çağrı cümlesi
   String get cagri => switch (oyun) {
-    'izgara' || 'bingo' => 'Sen kaç kutu doldurursun?',
-    'top10' => 'Sen kaçını bulursun?',
-    _ => 'Sen kaçını bilirsin?',
+    'izgara' || 'bingo' => ceviri('share.challenge_boxes'),
+    'top10' => ceviri('share.challenge_find'),
+    _ => ceviri('share.challenge_know'),
   };
 
   bool get puanVar => puan != null && puan! > 0;

@@ -40,6 +40,22 @@ namespace ScoutIQ.API.Oyunlar
             return null;
         }
 
+        // Ülkenin dil dosyasındaki anahtarı (country.*, nationality.*): ISO kodu ("br", "gb_eng"), artık olmayan ülkede
+        // "former_yugoslavia" gibi. Listede olmayan ülkede null.
+        public static string? UlkeAnahtari(string ulke) =>
+            EskiUlkeAnahtarlari.TryGetValue(ulke, out var eski) ? eski
+            : UlkeKodlari.TryGetValue(ulke, out var kod) ? kod.Replace('-', '_')
+            : null;
+
+        private static readonly IReadOnlyDictionary<string, string> EskiUlkeAnahtarlari = new Dictionary<string, string>
+        {
+            ["Yugoslavia"] = "former_yugoslavia", ["Serbia and Montenegro"] = "former_serbia_montenegro",
+            ["East Germany"] = "former_east_germany", ["Soviet Union (-1991)"] = "former_soviet_union",
+            ["Soviet Union Olympia (-1991)"] = "former_soviet_union", ["Soviet Union B (-1991)"] = "former_soviet_union",
+            ["Netherlands Antilles"] = "former_netherlands_antilles", ["Zaire"] = "former_zaire",
+            ["Czechoslovakia (-1993)"] = "former_czechoslovakia",
+        };
+
         // Artık olmayan ülkeler -> uygulamadaki bayrak dosyası (mobile/assets/bayraklar)
         private static readonly IReadOnlyDictionary<string, string> EskiUlkeler = new Dictionary<string, string>
         {

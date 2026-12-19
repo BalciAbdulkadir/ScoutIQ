@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 // KIŞ TEMASI: geçici, kış bitince silinecek
+import '../dil/dil.dart';
+import '../dil/dil_secimi.dart';
 import '../kis/kis_temasi.dart';
 import '../providers/auth_provider.dart';
 import '../providers/hub_provider.dart';
@@ -56,7 +58,7 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
     final profil = ref.watch(profilProvider).value;
 
     return Scaffold(
-      appBar: AppBar(automaticallyImplyLeading: false, title: const Text('PROFİLİM')),
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(Yazi.buyuk(ceviri('nav.profile')))),
       body: TahtaZemini(
         child: SafeArea(
           child: ListView(
@@ -87,12 +89,12 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                   leading: const Icon(Icons.badge_outlined, color: Renkler.metinIkincil),
-                  title: const Text(
-                    'Takma ad',
-                    style: TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
+                  title: Text(
+                    ceviri('profile.nickname'),
+                    style: const TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    profil.varsayilan ? '${profil.takmaAd} · sıralamada bu ad görünüyor' : profil.takmaAd,
+                    profil.varsayilan ? ceviri('profile.nickname_default', {'name': profil.takmaAd}) : profil.takmaAd,
                     style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded, color: Renkler.metinSoluk),
@@ -101,23 +103,37 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
               // Kendi bitmiş oyunlarının özeti (064). Kök navigasyonda açılır: alt menü görünmez, geri okuyla döner.
               _Satir(
                 ikon: Icons.bar_chart_rounded,
-                metin: 'İstatistiklerim',
+                metin: ceviri('profile.statistics'),
                 sonIkon: Icons.chevron_right_rounded,
                 onTap: _isleniyor
                     ? null
                     : () => Navigator.of(context, rootNavigator: true)
                         .push(MaterialPageRoute<void>(builder: (_) => const IstatistikScreen())),
               ),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: const Icon(Icons.language_rounded, color: Renkler.metinIkincil),
+                title: Text(
+                  ceviri('profile.language'),
+                  style: const TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  dilAdlari[ref.watch(dilProvider)]!,
+                  style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, color: Renkler.metinSoluk),
+                onTap: _isleniyor ? null : _dilSec,
+              ),
               SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                 secondary: const Icon(Icons.notifications_outlined, color: Renkler.metinIkincil),
-                title: const Text(
-                  'Günlük hatırlatma',
-                  style: TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
+                title: Text(
+                  ceviri('profile.reminder'),
+                  style: const TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text(
-                  'O gün oyun bitirmediysen akşam 20.00\'de',
-                  style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+                subtitle: Text(
+                  ceviri('profile.reminder_body'),
+                  style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
                 ),
                 activeThumbColor: Renkler.vurgu,
                 value: _hatirlatmaAcik ?? true,
@@ -127,13 +143,13 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
               const KarYagisiAyari(),
               _Satir(
                 ikon: Icons.privacy_tip_outlined,
-                metin: 'Gizlilik politikası',
+                metin: ceviri('profile.privacy'),
                 sonIkon: Icons.open_in_new_rounded,
                 onTap: _isleniyor ? null : _gizlilikPolitikasiniAc,
               ),
               _Satir(
                 ikon: Icons.logout_rounded,
-                metin: 'Çıkış yap',
+                metin: ceviri('profile.sign_out'),
                 onTap: _isleniyor ? null : _cikisYap,
               ),
               const Divider(color: Renkler.kenar, height: 1),
@@ -152,13 +168,13 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2, color: Renkler.can),
                       )
                     : const Icon(Icons.delete_forever_rounded),
-                label: const Text('Hesabımı sil'),
+                label: Text(ceviri('profile.delete_account')),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'Hesabın ve bütün oyun geçmişin kalıcı olarak silinir.',
+              Text(
+                ceviri('profile.delete_note'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+                style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
               ),
             ],
           ),
@@ -171,25 +187,23 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
   Future<void> _takmaAdiDegistir(Profil profil) async {
     final tarih = profil.degistirilebilirTarih;
     if (!profil.degistirilebilir(DateTime.now()) && tarih != null) {
-      _mesajGoster('Takma adını ${tarih.day} ${_aylar[tarih.month - 1]} tarihinde değiştirebilirsin.');
+      _mesajGoster(ceviri('profile.nickname_change_date', {'date': tarihBicimle(tarih, 'format.date_day_month')}));
       return;
     }
     await takmaAdSayfasiniAc(context, mevcut: profil.varsayilan ? null : profil.takmaAd);
   }
 
-  static const _aylar = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-
   Future<void> _gizlilikPolitikasiniAc() async {
     final acildi = await launchUrl(Uri.parse(gizlilikPolitikasiAdresi), mode: LaunchMode.externalApplication)
         .catchError((_) => false);
-    if (!acildi && mounted) _mesajGoster('Bağlantı açılamadı: $gizlilikPolitikasiAdresi');
+    if (!acildi && mounted) _mesajGoster(ceviri('profile.link_failed', {'link': gizlilikPolitikasiAdresi}));
   }
 
   Future<void> _cikisYap() async {
     final onay = await _onayIste(
-      baslik: 'Çıkış yapılsın mı?',
-      icerik: 'Tekrar oynamak için Google hesabınla yeniden giriş yapman gerekecek.',
-      onayMetni: 'Çıkış yap',
+      baslik: ceviri('profile.sign_out_title'),
+      icerik: ceviri('profile.sign_out_body'),
+      onayMetni: ceviri('profile.sign_out'),
     );
     if (!onay || !mounted) return;
 
@@ -200,23 +214,48 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isleniyor = false);
-      _mesajGoster('Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene.');
+      _mesajGoster(ceviri('profile.sign_out_failed'));
     }
+  }
+
+  Future<void> _dilSec() async {
+    final dil = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final MapEntry(key: kod, value: ad) in dilAdlari.entries)
+                ListTile(
+                  title: Text(ad, style: Yazi.tebesir(20)),
+                  selected: kod == seciliDil,
+                  trailing: kod == seciliDil ? const Icon(Icons.check_rounded, color: Renkler.vurgu) : null,
+                  onTap: () => Navigator.pop(context, kod),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (dil != null && mounted) await ref.read(dilProvider.notifier).sec(dil);
   }
 
   // İki adımlı onay: önce ne olacağı, sonra son karar
   Future<void> _hesabiSil() async {
     final ilk = await _onayIste(
-      baslik: 'Hesabın silinsin mi?',
-      icerik: 'Tüm oyun geçmişin silinecek, geri alınamaz.',
-      onayMetni: 'Devam',
+      baslik: ceviri('profile.delete_title'),
+      icerik: ceviri('profile.delete_body'),
+      onayMetni: ceviri('common.continue'),
     );
     if (!ilk || !mounted) return;
 
     final son = await _onayIste(
-      baslik: 'Emin misin?',
-      icerik: 'Hesabın ve bütün oyun geçmişin kalıcı olarak silinecek. Bu işlem geri alınamaz.',
-      onayMetni: 'Hesabımı sil',
+      baslik: ceviri('profile.delete_confirm_title'),
+      icerik: ceviri('profile.delete_confirm_body'),
+      onayMetni: ceviri('profile.delete_account'),
     );
     if (!son || !mounted) return;
 
@@ -227,7 +266,7 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isleniyor = false);
-      _mesajGoster('Hesap silinemedi. Bağlantını kontrol edip tekrar dene.');
+      _mesajGoster(ceviri('profile.delete_failed'));
     }
   }
 
@@ -242,7 +281,7 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Vazgeç'),
+            child: Text(ceviri('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // KIŞ TEMASI: geçici, kış bitince silinecek
+import '../dil/dil.dart';
+import '../dil/dil_secimi.dart';
 import '../kis/kar_yagisi.dart';
 import '../providers/ana_sekme_provider.dart';
 import '../providers/hub_provider.dart';
@@ -32,6 +34,12 @@ class _AnaKabukState extends ConsumerState<AnaKabuk> {
   // Dokunarak başlayan kaymanın hedefi. Kayarken aradan geçilen sayfa (Ana Sayfa'dan Profilim'e giderken Sıralama)
   // sekmeyi değiştirmesin diye o sırada onPageChanged yok sayılır.
   int? _hedef;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(dilProvider.notifier).esitle();
+  }
 
   @override
   void dispose() {
@@ -174,13 +182,13 @@ class _AltMenu extends StatelessWidget {
                   Row(
                     children: [
                       _MenuDugmesi(
-                        etiket: 'Ana Sayfa',
+                        etiket: ceviri('nav.home'),
                         secili: secili == AnaSekme.anaSayfa,
                         onTap: () => onSec(AnaSekme.anaSayfa),
                         ikon: (renk) => Icon(Icons.home_rounded, color: renk, size: 26),
                       ),
                       _MenuDugmesi(
-                        etiket: 'Sıralama',
+                        etiket: ceviri('nav.leaderboard'),
                         secili: secili == AnaSekme.siralama,
                         onTap: () => onSec(AnaSekme.siralama),
                         ikon: (renk) => Icon(
@@ -190,7 +198,7 @@ class _AltMenu extends StatelessWidget {
                         ),
                       ),
                       _MenuDugmesi(
-                        etiket: 'Profilim',
+                        etiket: ceviri('nav.profile'),
                         secili: secili == AnaSekme.profil,
                         onTap: () => onSec(AnaSekme.profil),
                         ikon: (_) => Container(

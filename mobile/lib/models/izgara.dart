@@ -1,3 +1,5 @@
+import '../dil/dil.dart';
+import '../dil/sunucu_metni.dart';
 import 'oyuncu_oneri.dart';
 
 // 3x3 Izgara oyununun verileri. Tahta oyun_ac'ın soru verisinden okunur (biçim: 011_izgara.sql, 040_oyun_ac.sql).
@@ -11,15 +13,21 @@ typedef IzgaraAcilisi = ({IzgaraZorlugu zorluk, int? sure});
 
 // Kolay, orta ve zor ayrı oyunlardır; her biri günde bir kez oynanır
 enum IzgaraZorlugu {
-  kolay('izgara_kolay', 'Kolay', 'Sadece kulüpler, her kutuda ünlü bir oyuncu'),
-  orta('izgara_orta', 'Orta', 'Tanınmış milli takımlar, ünlü ve bilinen oyuncular'),
-  zor('izgara_zor', 'Zor', 'Diğer milli takımlar, az bilinen oyuncular da var');
+  kolay('izgara_kolay'),
+  orta('izgara_orta'),
+  zor('izgara_zor');
 
   final String oyunTipi;
-  final String ad;
-  final String aciklama;
 
-  const IzgaraZorlugu(this.oyunTipi, this.ad, this.aciklama);
+  const IzgaraZorlugu(this.oyunTipi);
+
+  String get ad => zorlukMetni(name);
+
+  String get aciklama => switch (this) {
+        kolay => ceviri('difficulty.grid_easy'),
+        orta => ceviri('difficulty.grid_medium'),
+        zor => ceviri('difficulty.grid_hard'),
+      };
 }
 
 // Başlığın türü. Orta ve Zor tahtada kulüp ve milli takımın yanında lig, kıta, başarı ve 80 M€ üstü transfer de gelir.
@@ -36,7 +44,20 @@ class IzgaraBasligi {
   const IzgaraBasligi({required this.tip, required this.isim, this.logoUrl, this.aciklama});
 
   factory IzgaraBasligi.fromJson(Map<String, dynamic> json) {
-    final aciklama = json['aciklama'] as String?;
+    // Açıklama başlığın türünden yazılır; tanınmayan türde sunucunun cümlesi. Eski tahtalarda (açıklamasız) yazılmaz.
+    final sunucuAciklamasi = json['aciklama'] as String?;
+    final aciklamali = (sunucuAciklamasi != null && sunucuAciklamasi.trim().isNotEmpty) || json['isim_metni'] != null;
+    final aciklama = !aciklamali
+        ? null
+        : switch (json['tip']) {
+            'kulup' => ceviri('category.club'),
+            'milli' => ceviri('category.national_team'),
+            'lig' => ceviri('category.league'),
+            'kita' => ceviri('category.continent'),
+            'basari' => ceviri('category.achievement'),
+            'transfer' => ceviri('category.transfer'),
+            _ => sunucuAciklamasi?.trim().isEmpty ?? true ? null : sunucuAciklamasi,
+          };
     return IzgaraBasligi(
       // Tanınmayan tip kulüp gibi isimle gösterilir
       tip: switch (json['tip']) {
@@ -47,11 +68,11 @@ class IzgaraBasligi {
         'transfer' => IzgaraBaslikTipi.transfer,
         _ => IzgaraBaslikTipi.kulup,
       },
-      isim: json['isim'] as String? ?? '—',
+      isim: sunucuMetni(json['isim_metni'], json['isim'] as String?) ?? '—',
       // Kulüpte kulüp logosu, milli takımda ülkenin bayrağı (federasyon arması değil), ligde lig logosu.
       // Kıta, başarı ve transferde logo yoktur; uygulamada simge gösterilir.
       logoUrl: json['logo'] as String?,
-      aciklama: aciklama == null || aciklama.trim().isEmpty ? null : aciklama,
+      aciklama: aciklama,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../providers/auth_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -31,7 +32,7 @@ class LoginScreen extends ConsumerWidget {
                   const Center(child: FootyLoreLogo(genislik: 300)),
                   const SizedBox(height: 10),
                   Text(
-                    'futbol zekanı her gün test et',
+                    ceviri('login.tagline'),
                     textAlign: TextAlign.center,
                     style: Yazi.tebesir(20, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400),
                   ),
@@ -47,7 +48,7 @@ class LoginScreen extends ConsumerWidget {
                       }
                     },
                     icon: const Icon(Icons.login_rounded),
-                    label: const Text('GOOGLE İLE GİRİŞ YAP'),
+                    label: Text(Yazi.buyuk(ceviri('login.google_button'))),
                     style: FilledButton.styleFrom(
                       backgroundColor: Renkler.metin,
                       foregroundColor: Renkler.arkaPlan,
@@ -55,10 +56,10 @@ class LoginScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const Text(
-                    'Her oyun günde bir kez oynanır. Yeni oyunlar her gece 00.00\'da gelir.',
+                  Text(
+                    ceviri('login.daily_note'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.4),
+                    style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.4),
                   ),
                 ],
               ),

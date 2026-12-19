@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/izgara.dart';
@@ -55,7 +56,7 @@ class IzgaraScreen extends ConsumerWidget {
         title: Row(
           children: [
             // Dar ekranlarda "Pes et" butonuna yer kalsın diye isim kısalabilir
-            const Flexible(child: Text('FL IZGARA', overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(Yazi.buyuk(oyunAdiMetni('izgara')), overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 10),
             OyunEtiketi(metin: zorluk.ad, renk: zorlukRengi(zorluk)),
           ],
@@ -72,7 +73,7 @@ class IzgaraScreen extends ConsumerWidget {
                   textStyle: Yazi.tebesir(16, kalinlik: FontWeight.w400),
                 ),
                 icon: const Icon(Icons.flag_outlined, size: 18),
-                label: const Text('Pes et'),
+                label: Text(ceviri('game.give_up')),
               ),
             ),
         ],
@@ -85,18 +86,18 @@ class IzgaraScreen extends ConsumerWidget {
     final onay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Pes etmek istiyor musun?'),
-        content: Text('Oyun şu anki skorunla (${state.skor}/9) biter. Bugün Izgara\'yı tekrar oynayamazsın.'),
+        title: Text(ceviri('game.give_up_title')),
+        content: Text(ceviri('grid.give_up_body', {'score': state.skor, 'total': 9})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Vazgeç'),
+            child: Text(ceviri('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Renkler.hata),
-            child: const Text('Pes et'),
+            child: Text(ceviri('game.give_up')),
           ),
         ],
       ),
@@ -116,23 +117,24 @@ class IzgaraScreen extends ConsumerWidget {
       case IzgaraDurumu.yukleniyor:
         return const Center(child: CircularProgressIndicator());
       case IzgaraDurumu.hata when state.hataMesaji == baskaIzgaraMesaji:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.lock_clock_rounded,
-          baslik: 'Bugünkü hakkını kullandın',
+          baslik: ceviri('game.one_shot_used'),
           aciklama: baskaIzgaraMesaji,
+          geriSayim: true,
         );
       case IzgaraDurumu.hata:
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: state.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: state.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(izgaraProvider(_acilis)),
         );
       case IzgaraDurumu.oyunYok:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün tahtası henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('grid.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case IzgaraDurumu.oynaniyor:
         return _oyun(context, ref, state);
@@ -222,7 +224,7 @@ class IzgaraScreen extends ConsumerWidget {
       children: [
         const SizedBox(height: 8),
         Text(
-          Yazi.buyuk(state.sureDoldu ? 'Süre doldu' : bitisBasligi(state.skor, izgaraBoyutu * izgaraBoyutu)),
+          Yazi.buyuk(state.sureDoldu ? ceviri('result.time_up') : bitisBasligi(state.skor, izgaraBoyutu * izgaraBoyutu)),
           textAlign: TextAlign.center,
           style: Yazi.baslik(34, kalinlik: FontWeight.w900),
         ),
@@ -234,12 +236,12 @@ class IzgaraScreen extends ConsumerWidget {
           children: [
             Text('${state.skor}/9', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
             const SizedBox(width: 8),
-            Text('kutu', style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
+            Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
         ),
         const SizedBox(height: 8),
         Text(
-          tamDolu ? 'Yeni tahta gece yarısı açılıyor.' : 'Boş kutularda örnek doğru cevaplar gösteriliyor.',
+          tamDolu ? ceviri('grid.new_board') : ceviri('grid.example_answers'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14),
         ),
@@ -287,13 +289,13 @@ class IzgaraScreen extends ConsumerWidget {
         FilledButton(
           onPressed: () => Navigator.pop(context),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('Ana menüye dön'),
+          child: Text(ceviri('common.back_to_menu')),
         ),
         if ((state.oyunId, tahta) case (final oyunId?, final tahta?)) ...[
           const SizedBox(height: 8),
           CevapBildirDugmesi(
             oyunId: oyunId,
-            metin: 'Eksik oyuncu mu var? Bildir',
+            metin: ceviri('result.missing_player'),
             yerler: [
               for (var h = 0; h < izgaraBoyutu * izgaraBoyutu; h++)
                 BildirimYeri(h, '${tahta.satiri(h).isim} × ${tahta.sutunu(h).isim}'),
@@ -322,14 +324,14 @@ class _Ilerleme extends StatelessWidget {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            '$tahminSayisi tahmin',
+            ceviri('grid.guess_count', {'count': tahminSayisi}),
             overflow: TextOverflow.ellipsis,
             style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400),
           ),
         ),
         const Spacer(),
         if (sayac != null) ...[sayac!, const SizedBox(width: 12)],
-        Text('$skor/9 kutu', style: Yazi.tebesir(16)),
+        Text(ceviri('game.boxes_progress', {'filled': skor, 'total': 9}), style: Yazi.tebesir(16)),
       ],
     );
   }
@@ -346,10 +348,9 @@ class _SonTahmin extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = sonuc;
     if (s == null) {
-      return const Text(
-        'Satır ve sütundaki iki takımda da oynamış oyuncuları bul. Oyuncu tek kutuya uyuyorsa oraya kendiliğinden '
-        'yerleşir; birden fazla kutuya uyuyorsa hangisine koyacağını sen seçersin.',
-        style: TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
+      return Text(
+        ceviri('grid.hint'),
+        style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
       );
     }
 
@@ -357,20 +358,20 @@ class _SonTahmin extends StatelessWidget {
       IzgaraTahminSonucu(tekrar: true) => (
           Icons.info_rounded,
           Renkler.orta,
-          'Zaten kullandın',
-          '${s.oyuncuIsim} bu tahtada zaten var',
+          ceviri('grid.already_used'),
+          ceviri('grid.already_used_body', {'name': s.oyuncuIsim}),
         ),
       IzgaraTahminSonucu(dogru: true, hucre: final hucre?) => (
           Icons.check_circle_rounded,
           Renkler.basari,
-          'Doğru',
+          ceviri('game.correct'),
           '${s.oyuncuIsim} → ${tahta.satiri(hucre).isim} × ${tahta.sutunu(hucre).isim}',
         ),
       _ => (
           Icons.cancel_rounded,
           Renkler.hata,
-          'Yanlış',
-          '${s.oyuncuIsim} boş kutuların hiçbirine uymuyor',
+          ceviri('game.wrong'),
+          ceviri('grid.no_fit', {'name': s.oyuncuIsim}),
         ),
     };
 
@@ -414,9 +415,9 @@ class _KutuSecimi extends StatelessWidget {
         Expanded(
           child: Text.rich(
             TextSpan(children: [
-              const TextSpan(text: 'Kutuyu seç', style: TextStyle(color: Renkler.vurgu, fontWeight: FontWeight.w700)),
+              TextSpan(text: ceviri('grid.choose_box'), style: const TextStyle(color: Renkler.vurgu, fontWeight: FontWeight.w700)),
               TextSpan(
-                text: '  ·  $oyuncuIsim birden fazla kutuya uyuyor. Koymak istediğin sarı kutuya dokun.',
+                text: '  ·  ${ceviri('grid.choose_box_body', {'name': oyuncuIsim})}',
                 style: const TextStyle(color: Renkler.metinIkincil),
               ),
             ]),
@@ -432,7 +433,7 @@ class _KutuSecimi extends StatelessWidget {
             minimumSize: const Size(0, 32),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          child: const Text('Vazgeç'),
+          child: Text(ceviri('common.cancel')),
         ),
       ],
     );
@@ -547,32 +548,36 @@ class _Baslik extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final aciklama = baslik.aciklama;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        KulupLogosu(
-          logoUrl: baslik.logoUrl,
-          // Açıklama varsa logo küçülür ki üç satır yazı başlığa sığsın
-          boyut: aciklama == null ? logoBoyutu : logoBoyutu * 0.75,
-          yedekIkon: yedekIkon(baslik.tip),
-        ),
-        SizedBox(height: aciklama == null ? 6 : 4),
-        Text(
-          baslik.isim,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: Yazi.baslik(12, kalinlik: FontWeight.w700, renk: Renkler.metinIkincil).copyWith(height: 1.1),
-        ),
-        if (aciklama != null)
-          Text(
-            aciklama,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Yazi.etiket(boyut: 9.5),
+    // Başlık yüksekliği sabit: telefonun yazı büyütmesi burada sınırlanır, yoksa üç satır yazı sığmaz
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.1,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          KulupLogosu(
+            logoUrl: baslik.logoUrl,
+            // Açıklama varsa logo küçülür ki üç satır yazı başlığa sığsın
+            boyut: aciklama == null ? logoBoyutu : logoBoyutu * 0.75,
+            yedekIkon: yedekIkon(baslik.tip),
           ),
-      ],
+          SizedBox(height: aciklama == null ? 6 : 4),
+          Text(
+            baslik.isim,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Yazi.baslik(12, kalinlik: FontWeight.w700, renk: Renkler.metinIkincil).copyWith(height: 1.1),
+          ),
+          if (aciklama != null)
+            Text(
+              aciklama,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Yazi.etiket(boyut: 9.5),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -595,7 +600,7 @@ class _Hucre extends StatelessWidget {
     if (secilebilir && !dolu) {
       return Semantics(
         button: true,
-        label: 'Oyuncuyu bu kutuya koy',
+        label: ceviri('grid.place_here_semantics'),
         child: GestureDetector(
           onTap: onSec,
           behavior: HitTestBehavior.opaque,
@@ -669,16 +674,24 @@ class _OyuncuIcerigi extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
         child: Column(
           children: [
-            Opacity(
-              opacity: ornek ? 0.55 : 1,
-              child: OyuncuFotografi(
-                isim: oyuncu.isim,
-                fotoUrl: oyuncu.fotoUrl,
-                boyut: fotoGenisligi,
-                harfRengi: ornek ? Renkler.metinSoluk : Renkler.vurgu,
+            // Küçük ekranda iki satır isme yer kalmazsa fotoğraf biraz küçülür
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Opacity(
+                    opacity: ornek ? 0.55 : 1,
+                    child: OyuncuFotografi(
+                      isim: oyuncu.isim,
+                      fotoUrl: oyuncu.fotoUrl,
+                      boyut: fotoGenisligi,
+                      harfRengi: ornek ? Renkler.metinSoluk : Renkler.vurgu,
+                    ),
+                  ),
+                ),
               ),
             ),
-            const Spacer(),
             Text(
               oyuncu.isim,
               textAlign: TextAlign.center,

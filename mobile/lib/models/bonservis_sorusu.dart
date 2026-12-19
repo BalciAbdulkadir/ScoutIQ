@@ -1,3 +1,5 @@
+import '../dil/dil.dart';
+
 // Bonservis oyunundaki bir oyuncu ve kariyeri boyunca ödenen toplam bonservis (Euro)
 class BonservisOyuncusu {
   final String id;
@@ -87,8 +89,7 @@ class BonservisTahminSonucu {
 
 // 79000000 -> "79 M€", 77400000 -> "77,4 M€". Bedel bilinmiyorsa "? M€".
 String bonservisMetni(int? euro) {
-  if (euro == null) return '? M€';
+  if (euro == null) return ceviri('format.million_euro', {'amount': '?'});
   final milyon = euro / 1000000;
-  final metin = milyon == milyon.roundToDouble() ? milyon.toStringAsFixed(0) : milyon.toStringAsFixed(1);
-  return '${metin.replaceAll('.', ',')} M€';
+  return ceviri('format.million_euro', {'amount': ondalik(milyon, milyon == milyon.roundToDouble() ? 0 : 1)});
 }

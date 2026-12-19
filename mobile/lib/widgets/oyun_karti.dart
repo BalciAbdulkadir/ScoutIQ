@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../models/oyun_modu.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -118,18 +119,18 @@ class OyunKarti extends StatelessWidget {
   }
 
   Widget _sagUst() {
-    if (_yakinda) return Text('YAKINDA', style: Yazi.etiket(boyut: 9.5, renk: Renkler.metinSoluk));
+    if (_yakinda) return Text(Yazi.buyuk(ceviri('card.coming_soon')), style: Yazi.etiket(boyut: 9.5, renk: Renkler.metinSoluk));
     if (mod.durum != OyunDurumu.aktif) {
-      return const Text('Hazırlanıyor', style: TextStyle(color: Renkler.metinSoluk, fontSize: 12));
+      return Text(ceviri('card.preparing'), style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12));
     }
     final Widget? durum = _bitti
         // Bitmiş oyunda bugün kazanılan puan (süresiz oynandıysa puan yoktur, sadece seri kalır)
-        ? (bugunkuPuan == null ? null : Text('+$bugunkuPuan puan', style: Yazi.tebesir(17, renk: Renkler.vurgu)))
+        ? (bugunkuPuan == null ? null : Text(ceviri('card.points_earned', {'count': bugunkuPuan!}), style: Yazi.tebesir(17, renk: Renkler.vurgu)))
         // Elle yazılıp altı çizilmiş "Oyna"
         : Container(
             padding: const EdgeInsets.only(bottom: 1),
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Renkler.vurgu, width: 1.6))),
-            child: Text(devamEdiyor ? 'Devam et' : 'Oyna', style: Yazi.tebesir(16, renk: Renkler.vurgu)),
+            child: Text(devamEdiyor ? ceviri('card.resume') : ceviri('card.play'), style: Yazi.tebesir(16, renk: Renkler.vurgu)),
           );
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -137,14 +138,14 @@ class OyunKarti extends StatelessWidget {
       children: [
         if (seri > 0)
           Semantics(
-            label: '$seri günlük seri',
+            label: ceviri('card.streak_semantics', {'count': seri}),
             child: ExcludeSemantics(child: Text('🔥 $seri', style: Yazi.tebesir(16, renk: Renkler.vurgu))),
           ),
         if (seri >= 2 && korumaHazir)
           Padding(
             padding: const EdgeInsets.only(left: 3),
             child: Semantics(
-              label: 'Seri koruma hazır',
+              label: ceviri('card.streak_freeze_semantics'),
               child: const Icon(Icons.shield_outlined, size: 12, color: Renkler.metinIkincil),
             ),
           ),
@@ -155,14 +156,14 @@ class OyunKarti extends StatelessWidget {
   }
 
   Widget _etiketler() {
-    if (_bitti) return TebesirEtiket(oynananZorluk ?? 'Bitti', secili: true);
+    if (_bitti) return TebesirEtiket(oynananZorluk ?? ceviri('card.done'), secili: true);
     if (devamEdiyor && oynananZorluk != null) return TebesirEtiket(oynananZorluk!, secili: true);
     if (mod.zorluklu) {
-      return const Wrap(
+      return Wrap(
         spacing: 4,
-        children: [TebesirEtiket('K'), TebesirEtiket('O'), TebesirEtiket('Z')],
+        children: [TebesirEtiket(ceviri('difficulty.easy_initial')), TebesirEtiket(ceviri('difficulty.medium_initial')), TebesirEtiket(ceviri('difficulty.hard_initial'))],
       );
     }
-    return const TebesirEtiket('Tek mod', kesik: true);
+    return TebesirEtiket(ceviri('card.single_mode'), kesik: true);
   }
 }

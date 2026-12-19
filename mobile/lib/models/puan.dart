@@ -1,3 +1,5 @@
+import '../dil/dil.dart';
+
 // Puan ve liderlik tablosu (038_puan_ve_liderlik.sql, CLAUDE.md madde 15).
 // Skor (doğru/kutu/oyuncu sayısı) ayrı kalır; puan liderlik tablosuna giden sayıdır ve sunucuda, oyun bitince yazılır
 // (039_puan_her_dogruya.sql). Her doğru ve her dolu kutu puan getirir. Süresiz oyun puansızdır, Top 10 hariç.
@@ -49,7 +51,7 @@ class PuanDetayi {
 
 class LiderlikSatiri {
   final int sira; // Eşit puanda aynı numara
-  final String ad; // Takma ad ya da "Oyuncu 3FA9"
+  final String _ad; // Takma ad ya da "Oyuncu 3FA9"
   final int puan;
   final int oyun; // Puanlı (bitirilen) oyun sayısı
   final bool ben;
@@ -58,13 +60,15 @@ class LiderlikSatiri {
 
   const LiderlikSatiri({
     required this.sira,
-    required this.ad,
+    required this._ad,
     required this.puan,
     required this.oyun,
     this.ben = false,
     this.kullaniciId,
     this.varsayilan = false,
   });
+
+  String get ad => varsayilan ? varsayilanAdMetni(_ad) : _ad;
 
   factory LiderlikSatiri.fromJson(Map<String, dynamic> json, {bool? ben}) => LiderlikSatiri(
         sira: (json['sira'] as num).toInt(),
@@ -101,35 +105,43 @@ class LiderlikSonucu {
 }
 
 enum LiderlikDonemi {
-  gun('gun', 'Bugün'),
-  hafta('hafta', 'Bu Hafta'),
-  tum('tum', 'Tüm Zamanlar');
+  gun('gun'),
+  hafta('hafta'),
+  tum('tum');
 
   final String kod;
-  final String ad;
 
-  const LiderlikDonemi(this.kod, this.ad);
+  const LiderlikDonemi(this.kod);
+
+  String get ad => switch (this) {
+        gun => ceviri('leaderboard.today'),
+        hafta => ceviri('leaderboard.this_week'),
+        tum => ceviri('leaderboard.all_time'),
+      };
 }
 
 // Liderlik tablosundaki oyun filtresi: null bütün oyunlar
-const liderlikOyunlari = <({String? kod, String ad})>[
-  (kod: null, ad: 'Hepsi'),
-  (kod: 'kesisim', ad: 'FL Kesişim'),
-  (kod: 'bonservis', ad: 'FL Bonservis'),
-  (kod: 'izgara', ad: 'FL Izgara'),
-  (kod: 'bingo', ad: 'FL Bingo'),
-  (kod: 'top10', ad: 'FL Top 10'),
-  (kod: 'kariyer', ad: 'FL Kariyer'),
-];
+List<({String? kod, String ad})> get liderlikOyunlari => [
+      (kod: null, ad: ceviri('leaderboard.all_games')),
+      for (final oyun in const ['kesisim', 'bonservis', 'izgara', 'bingo', 'top10', 'kariyer']) (kod: oyun, ad: oyunAdiMetni(oyun)),
+    ];
+
+// Takma ad seçmemiş kullanıcının adını sunucu "Oyuncu 3FA9" diye üretir (varsayilan_ad); seçili dilde yazılır
+String varsayilanAdMetni(String ad) {
+  final kod = RegExp(r'^Oyuncu ([0-9A-F]{4})$').firstMatch(ad)?.group(1);
+  return kod == null ? ad : ceviri('leaderboard.default_nickname', {'code': kod});
+}
 
 // Kullanıcının takma adı. varsayilan: henüz seçmedi, tabloda "Oyuncu 3FA9" görünüyor.
 class Profil {
-  final String takmaAd;
+  final String _takmaAd;
   final bool varsayilan;
   final DateTime? degistirilebilirTarih; // Bu tarihten önce takma ad değiştirilemez
   final bool sifirlandi; // Takma ad bildirildiği için sıfırlandı (041); yeni ad seçilene kadar true
 
-  const Profil({required this.takmaAd, required this.varsayilan, this.degistirilebilirTarih, this.sifirlandi = false});
+  const Profil({required this._takmaAd, required this.varsayilan, this.degistirilebilirTarih, this.sifirlandi = false});
+
+  String get takmaAd => varsayilan ? varsayilanAdMetni(_takmaAd) : _takmaAd;
 
   factory Profil.fromJson(Map<String, dynamic> json) => Profil(
         takmaAd: json['takma_ad'] as String,
@@ -152,23 +164,23 @@ class TakmaAdHatasi implements Exception {
   String toString() => mesaj;
 }
 
-// Sunucunun hata ipucundan (hint) Türkçe mesaj
+// Sunucunun hata ipucuna (hint) göre kullanıcı mesajı
 String takmaAdHataMesaji(String? hint) => switch (hint) {
-      'takma_ad_gecersiz' => '3-16 karakter; harf, rakam, _ ve . kullanılabilir',
-      'takma_ad_yasakli' => 'Bu takma ad kullanılamaz',
-      'takma_ad_alinmis' => 'Bu takma ad alınmış',
-      'takma_ad_erken' => 'Takma adını 7 günde bir değiştirebilirsin',
-      'takma_ad_kilitli' => 'Takma adını değiştiremezsin',
-      'takma_ad_sifirlanmis' => 'Bu ad bildirildiği için kullanılamaz, başka bir ad seç',
-      _ => 'Takma ad kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.',
+      'takma_ad_gecersiz' => ceviri('nickname.error_invalid'),
+      'takma_ad_yasakli' => ceviri('nickname.error_forbidden'),
+      'takma_ad_alinmis' => ceviri('nickname.error_taken'),
+      'takma_ad_erken' => ceviri('nickname.error_too_early'),
+      'takma_ad_kilitli' => ceviri('nickname.error_locked'),
+      'takma_ad_sifirlanmis' => ceviri('nickname.error_reset_name'),
+      _ => ceviri('nickname.error_failed'),
     };
 
-// Takma ad bildirilemedi (041): sunucunun hata ipucundan Türkçe mesaj
+// Takma ad bildirilemedi (041): sunucunun hata ipucuna göre kullanıcı mesajı
 String bildirimHataMesaji(String? hint) => switch (hint) {
-      'bildirim_icin_erken' => 'Ad bildirmek için en az 3 farklı gün oyun bitirmiş olman gerekir.',
-      'varsayilan_ad' => 'Bu ad bildirilemez.',
-      'kendini_bildiremez' => 'Kendi adını bildiremezsin.',
-      _ => 'Bildirim gönderilemedi. Tekrar dene.',
+      'bildirim_icin_erken' => ceviri('nickname_report.error_too_early'),
+      'varsayilan_ad' => ceviri('nickname_report.error_default_name'),
+      'kendini_bildiremez' => ceviri('nickname_report.error_own_name'),
+      _ => ceviri('nickname_report.error_failed'),
     };
 
 // Seçim ekranında gösterilen çarpanlar ve en yüksek puan. Puanı uygulama yazmaz; bu değerler sunucudaki
@@ -187,16 +199,6 @@ int? enFazlaPuan({required String oyun, String? zorluk, int? sure}) {
   final z = zorluk == null ? tekModCarpani : (zorlukCarpanlari[zorluk] ?? 1.0);
   final s = sureCarpanlari[sure] ?? 1.0;
   return (taban * z * s * (1 + hizBonusuOrani) + 1e-9).floor();
-}
-
-// "1240" -> "1.240"
-String binlik(int sayi) {
-  final metin = sayi.abs().toString();
-  final parcalar = <String>[];
-  for (var i = metin.length; i > 0; i -= 3) {
-    parcalar.insert(0, metin.substring(i - 3 < 0 ? 0 : i - 3, i));
-  }
-  return '${sayi < 0 ? '-' : ''}${parcalar.join('.')}';
 }
 
 // Çarpanı kısa yazar: 1.0 -> "1", 1.25 -> "1.25"

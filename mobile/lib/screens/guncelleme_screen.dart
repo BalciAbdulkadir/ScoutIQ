@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../services/paylasim.dart';
 import '../services/surum_kontrolu.dart';
 import '../theme/renkler.dart';
@@ -106,7 +107,7 @@ class _GuncellemeScreenState extends ConsumerState<GuncellemeScreen> {
                     const Center(child: FootyLoreLogo(genislik: 240)),
                     const SizedBox(height: 40),
                     Text(
-                      Yazi.buyuk('Güncelleme gerekli'),
+                      Yazi.buyuk(ceviri('update.title')),
                       textAlign: TextAlign.center,
                       style: Yazi.baslik(30, kalinlik: FontWeight.w900),
                     ),
@@ -119,7 +120,7 @@ class _GuncellemeScreenState extends ConsumerState<GuncellemeScreen> {
                     if (surumKodu != null) ...[
                       const SizedBox(height: 12),
                       Text(
-                        'Sürüm kodun: $surumKodu',
+                        ceviri('update.version_code', {'code': surumKodu}),
                         textAlign: TextAlign.center,
                         style: Yazi.tebesir(14, renk: Renkler.metinSoluk, kalinlik: FontWeight.w400),
                       ),
@@ -133,7 +134,7 @@ class _GuncellemeScreenState extends ConsumerState<GuncellemeScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2, color: Renkler.metin),
                             )
                           : const Icon(Icons.system_update_rounded),
-                      label: Text(Yazi.buyuk('Güncelle')),
+                      label: Text(Yazi.buyuk(ceviri('update.button'))),
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                     ),
                   ],
@@ -156,7 +157,7 @@ class _GuncellemeScreenState extends ConsumerState<GuncellemeScreen> {
       final acildi = await ref.read(baglantiAciciProvider)(Uri.parse(playStoreLinki));
       if (!acildi && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Play Store açılamadı: $playStoreLinki')),
+          SnackBar(content: Text(ceviri('update.store_failed', {'link': playStoreLinki}))),
         );
       }
     } finally {

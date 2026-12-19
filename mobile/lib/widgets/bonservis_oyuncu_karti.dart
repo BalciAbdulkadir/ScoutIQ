@@ -67,7 +67,7 @@ class BonservisOyuncuKarti extends StatelessWidget {
     // Tahmin edilen oyuncunun bedeli tahminden sonra sunucudan gelir; gelene kadar "?" kalır
     final bedel = oyuncu.toplamBonservis;
     if (!bedelGorunur || bedel == null) {
-      return Text('? M€', style: stil.copyWith(color: Renkler.metinSoluk));
+      return Text(bonservisMetni(null), style: stil.copyWith(color: Renkler.metinSoluk));
     }
 
     final renk = switch (dogru) {

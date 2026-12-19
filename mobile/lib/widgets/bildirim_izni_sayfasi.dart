@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../services/hatirlatma.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -64,11 +65,11 @@ class BildirimIzniSayfasi extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Yazi.buyuk('Serini kaçırma'), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
+            Text(Yazi.buyuk(ceviri('notification_permission.title')), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
             const SizedBox(height: 10),
-            const Text(
-              "O gün hiç oynamadıysan akşam 20.00'de tek bir hatırlatma gönderelim. Başka bildirim yok.",
-              style: TextStyle(color: Renkler.metinIkincil, fontSize: 15, height: 1.4),
+            Text(
+              ceviri('notification_permission.body'),
+              style: const TextStyle(color: Renkler.metinIkincil, fontSize: 15, height: 1.4),
             ),
             const SizedBox(height: 16),
             const _OrnekBildirim(),
@@ -76,19 +77,19 @@ class BildirimIzniSayfasi extends StatelessWidget {
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: Text(Yazi.buyuk('Bildirimleri aç')),
+              child: Text(Yazi.buyuk(ceviri('notification_permission.allow'))),
             ),
             const SizedBox(height: 4),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
               style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil, minimumSize: const Size.fromHeight(44)),
-              child: const Text('Şimdi değil'),
+              child: Text(ceviri('notification_permission.not_now')),
             ),
             const SizedBox(height: 2),
-            const Text(
-              "Sonra telefonun izin penceresi açılır, oradan 'İzin ver'e dokun. Profilim sayfasından istediğin zaman kapatabilirsin.",
+            Text(
+              ceviri('notification_permission.system_note'),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.4),
+              style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.4),
             ),
           ],
         ),
@@ -138,7 +139,7 @@ class _OrnekBildirim extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text('· 20:00', style: TextStyle(color: Renkler.metinSoluk.withValues(alpha: 0.9), fontSize: 12.5)),
+                    Text(ceviri('notification_permission.sample_time'), style: TextStyle(color: Renkler.metinSoluk.withValues(alpha: 0.9), fontSize: 12.5)),
                   ],
                 ),
                 const SizedBox(height: 3),

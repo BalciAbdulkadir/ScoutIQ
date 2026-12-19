@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../dil/dil.dart';
 import '../models/oyuncu_oneri.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -35,9 +36,9 @@ class OyuncuArama extends StatefulWidget {
   final Future<TahminSonucu> Function(OyuncuOneri oyuncu) gonder;
   // Bu oyunda zaten kullanılmış oyuncu isimleri (Izgara'da tahtadakiler): listede soluk durur, seçilemez
   final Set<String> kullanilanlar;
-  final String kullanildiEtiketi;
+  final String? kullanildiEtiketi; // Verilmezse "tahtada"
   // Boş alandaki yer tutucu ("Teknik direktör ara…") ve önerilerin görseli. Top 10'da cevap tipine göre değişir.
-  final String ipucuMetni;
+  final String? ipucuMetni; // Verilmezse "oyuncu yaz…"
   final OneriGorseli gorsel;
 
   const OyuncuArama({
@@ -47,8 +48,8 @@ class OyuncuArama extends StatefulWidget {
     required this.ara,
     required this.gonder,
     this.kullanilanlar = const {},
-    this.kullanildiEtiketi = 'tahtada',
-    this.ipucuMetni = 'oyuncu yaz…',
+    this.kullanildiEtiketi,
+    this.ipucuMetni,
     this.gorsel = OneriGorseli.portre,
   });
 
@@ -168,7 +169,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
         _oneriler = [];
         _aranan = arama;
         _araniyor = false;
-        _hata = 'Arama yapılamadı. Bağlantını kontrol et.';
+        _hata = ceviri('common.search_failed');
       });
     }
   }
@@ -197,7 +198,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
     if (ilk != null) {
       _oyuncuSec(ilk);
     } else if (!_araniyor) {
-      setState(() => _hata = 'Listeden bir oyuncu seç.');
+      setState(() => _hata = ceviri('search.pick_from_list'));
     }
   }
 
@@ -326,7 +327,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
               disabledBorder: InputBorder.none,
               filled: false,
               contentPadding: const EdgeInsets.fromLTRB(2, 10, 0, 8),
-              hintText: widget.ipucuMetni,
+              hintText: widget.ipucuMetni ?? ceviri('search.placeholder'),
               hintStyle: Yazi.tebesir(24, renk: Renkler.metinSoluk, kalinlik: FontWeight.w400),
             ),
           ),
@@ -346,7 +347,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
             }
             if (deger.text.isEmpty) return const SizedBox(width: 40);
             return IconButton(
-              tooltip: 'Temizle',
+              tooltip: ceviri('common.clear'),
               onPressed: _metniTemizle,
               icon: const Icon(Icons.close_rounded, color: Renkler.metinSoluk, size: 20),
             );
@@ -410,7 +411,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
                       width: 36,
                       height: 36,
                       child: IconButton(
-                        tooltip: 'Seçimi kaldır',
+                        tooltip: ceviri('common.remove_selection'),
                         padding: EdgeInsets.zero,
                         onPressed: _kilitli ? null : _secimiKaldir,
                         icon: const Icon(Icons.close_rounded, color: Renkler.metinIkincil, size: 18),
@@ -432,7 +433,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
       metin = _hata;
       renk = Renkler.hata;
     } else if (_secilen != null && _geribildirim == _Geribildirim.yok) {
-      metin = 'Değiştirmek için × ile kaldır.';
+      metin = ceviri('search.change_hint');
       renk = Renkler.metinSoluk;
     } else {
       metin = null;
@@ -472,7 +473,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
                 height: 22,
                 child: CircularProgressIndicator(strokeWidth: 2.4, color: Renkler.metinSoluk),
               )
-            : Text(Yazi.buyuk('Gönder'), style: Yazi.baslik(20, kalinlik: FontWeight.w900, renk: Renkler.arkaPlan)),
+            : Text(Yazi.buyuk(ceviri('common.submit')), style: Yazi.baslik(20, kalinlik: FontWeight.w900, renk: Renkler.arkaPlan)),
       ),
     );
   }
@@ -491,8 +492,8 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
         padding: const EdgeInsets.only(top: 12, left: 2),
         child: Text.rich(
           TextSpan(children: [
-            TextSpan(text: 'Bu isimde kimse yok. ', style: Yazi.tebesir(16, renk: Renkler.metinIkincil)),
-            const TextSpan(text: 'Soyadıyla ya da farklı yazımla dene.'),
+            TextSpan(text: '${ceviri('common.no_name_match')} ', style: Yazi.tebesir(16, renk: Renkler.metinIkincil)),
+            TextSpan(text: ceviri('search.try_surname')),
           ]),
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
         ),
@@ -504,7 +505,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
         aranan: _aranan,
         renk: widget.renk,
         kullanildi: _kullanildi,
-        kullanildiEtiketi: widget.kullanildiEtiketi,
+        kullanildiEtiketi: widget.kullanildiEtiketi ?? ceviri('search.on_board'),
         onSec: _oyuncuSec,
         soluk: _araniyor,
         gorsel: widget.gorsel,

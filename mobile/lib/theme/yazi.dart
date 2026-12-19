@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import 'renkler.dart';
 
 // Yazı tipleri. Gövde metni temadan (Instrument Sans) gelir; başlıklar ve tebeşir yazısı buradan.
@@ -32,8 +33,9 @@ class Yazi {
   static TextStyle tebesir(double boyut, {Color renk = Renkler.metin, FontWeight kalinlik = FontWeight.w700}) =>
       TextStyle(fontFamily: tebesirAilesi, fontSize: boyut, fontWeight: kalinlik, color: renk, height: 1.1);
 
-  // Türkçe büyük harf: "Kesişim" -> "KESİŞİM" (Dart'ın toUpperCase'i i'yi I yapar)
-  static String buyuk(String metin) => metin.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+  // Seçili dilin büyük harfi. Türkçede "Kesişim" -> "KESİŞİM" (Dart'ın toUpperCase'i i'yi I yapar)
+  static String buyuk(String metin) =>
+      (seciliDil == 'tr' ? metin.replaceAll('i', 'İ').replaceAll('ı', 'I') : metin).toUpperCase();
 
   // Rakamlar hizalı dursun (sayaç, skor)
   static const sabitRakam = [FontFeature.tabularFigures()];

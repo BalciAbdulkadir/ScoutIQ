@@ -1,11 +1,12 @@
+import '../dil/dil.dart';
 import '../models/oyun_paketi.dart';
 import '../providers/hub_provider.dart';
 import 'oyun_deposu.dart';
 
-const oturumYokMesaji = 'Oturumun kapanmış görünüyor. Lütfen tekrar giriş yap.';
-const yuklemeHataMesaji = 'Oyun yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.';
-const gonderimHataMesaji = 'Cevap gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.';
-const baskaZorlukMesaji = 'Bu oyunu bugün başka bir zorlukta oynadın. Yeni oyunlar gece yarısı açılıyor.';
+String get oturumYokMesaji => ceviri('game.session_closed');
+String get yuklemeHataMesaji => ceviri('game.load_failed');
+String get gonderimHataMesaji => ceviri('game.send_failed');
+String get baskaZorlukMesaji => ceviri('game.other_difficulty_played');
 
 // Kesişim ya da Bonservis ekranını açan seçim: zorluğun günlük oyun tipi (ör. kesisim_orta) ve seçilen süre
 // (saniye; null: süresiz). Süre sadece yeni başlanan oyunda kullanılır, yarım kalan oyunun süresi sunucudan okunur.

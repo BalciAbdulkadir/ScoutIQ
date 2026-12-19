@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../dil/dil.dart';
 
 class AuthService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -15,7 +16,7 @@ class AuthService {
     
     final googleUser = await googleSignIn.signIn();
     if (googleUser == null) {
-      throw 'Giriş iptal edildi.';
+      throw ceviri('login.cancelled');
     }
 
     final googleAuth = await googleUser.authentication;
@@ -23,7 +24,7 @@ class AuthService {
     final idToken = googleAuth.idToken;
 
     if (accessToken == null || idToken == null) {
-      throw 'Google giriş bilgileri alınamadı.';
+      throw ceviri('login.google_failed');
     }
 
     return _supabase.auth.signInWithIdToken(

@@ -1,3 +1,6 @@
+import '../dil/dil.dart';
+import '../dil/sunucu_metni.dart';
+
 // Top 10 oyununun verileri. Soru oyun_ac'ın soru verisinden okunur (biçim: 029_top10.sql, 040_oyun_ac.sql).
 // Cevaplar soru verisinde yoktur; tahminler sunucuda kontrol edilir, liste oyun bitince açılır.
 
@@ -7,16 +10,34 @@ const top10Can = 3;
 
 // Listenin cevabı (055): oyuncu, teknik direktör ya da kulüp. Arama kutusu ve satırın görseli buna göre değişir.
 enum Top10CevapTipi {
-  oyuncu('oyuncu', 'oyuncu', 'oyuncular', 'Oyuncu ara…'),
-  teknikDirektor('teknik_direktor', 'teknik direktör', 'teknik direktörler', 'Teknik direktör ara…'),
-  kulup('kulup', 'kulüp', 'kulüpler', 'Kulüp ara…');
+  oyuncu('oyuncu'),
+  teknikDirektor('teknik_direktor'),
+  kulup('kulup');
 
   final String sunucuAdi; // Sunucudaki adı (top10_tahmin_cevap'ın p_cevap_tipi'si)
-  final String ad; // Metinlerde: "Listede olmayan teknik direktör bir can götürür"
-  final String cogul; // "Bulamadığın kulüpler kırmızıyla gösteriliyor"
-  final String aramaIpucu; // Arama kutusunun yer tutucusu
 
-  const Top10CevapTipi(this.sunucuAdi, this.ad, this.cogul, this.aramaIpucu);
+  const Top10CevapTipi(this.sunucuAdi);
+
+  // Metinlerde: "Listede olmayan teknik direktör bir can götürür"
+  String get ad => switch (this) {
+        oyuncu => ceviri('top10.noun_player'),
+        teknikDirektor => ceviri('top10.noun_manager'),
+        kulup => ceviri('top10.noun_club'),
+      };
+
+  // "Bulamadığın kulüpler kırmızıyla gösteriliyor"
+  String get cogul => switch (this) {
+        oyuncu => ceviri('top10.nouns_player'),
+        teknikDirektor => ceviri('top10.nouns_manager'),
+        kulup => ceviri('top10.nouns_club'),
+      };
+
+  // Arama kutusunun yer tutucusu
+  String get aramaIpucu => switch (this) {
+        oyuncu => ceviri('top10.search_player'),
+        teknikDirektor => ceviri('top10.search_manager'),
+        kulup => ceviri('top10.search_club'),
+      };
 
   // Alan yoksa (eski soru verisi) ya da tanınmıyorsa oyuncu
   static Top10CevapTipi oku(Object? deger) =>
@@ -40,8 +61,8 @@ class Top10Satiri {
       sira: (json['sira'] as num).toInt(),
       ulke: json['ulke'] as String?,
       bayrakUrl: json['bayrak'] as String?,
-      deger: json['deger'] as String?,
-      ipucu: json['ipucu'] as String?,
+      deger: sunucuMetni(json['deger_metni'], json['deger'] as String?),
+      ipucu: sunucuMetni(json['ipucu_metni'], json['ipucu'] as String?),
     );
   }
 }
@@ -70,8 +91,8 @@ class Top10Sorusu {
     final satirlar = veri['satirlar'];
     if (baslik is! String || satirlar is! List || satirlar.length != top10Boyu) return null;
     return Top10Sorusu(
-      baslik: baslik,
-      altBaslik: veri['alt_baslik'] as String?,
+      baslik: sunucuMetni(veri['baslik_metni'], baslik)!,
+      altBaslik: sunucuMetni(veri['alt_baslik_metni'], veri['alt_baslik'] as String?),
       satirlar: satirlar.cast<Map<String, dynamic>>().map(Top10Satiri.fromJson).toList()
         ..sort((a, b) => a.sira.compareTo(b.sira)),
       son10: veri['liste_turu'] == 'son10',
@@ -140,7 +161,7 @@ class Top10TahminSonucu {
       siralar = [for (final s in json['siralar'] as List) (s as num).toInt()];
       degerler = {
         for (final satir in (json['satirlar'] as List? ?? const []).cast<Map<String, dynamic>>())
-          (satir['sira'] as num).toInt(): satir['deger'] as String?,
+          (satir['sira'] as num).toInt(): sunucuMetni(satir['deger_metni'], satir['deger'] as String?),
       };
     } else {
       final sira = (json['sira'] as num?)?.toInt();

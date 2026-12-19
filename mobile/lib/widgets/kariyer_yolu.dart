@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../models/kariyer.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -134,7 +135,7 @@ class _KiralikRozeti extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Kiralık',
+      label: ceviri('career.loan_semantics'),
       child: Container(
         key: const ValueKey('kiralik_rozeti'),
         padding: EdgeInsets.fromLTRB(kucuk ? 4 : 5, 1, kucuk ? 4 : 5, 0),
@@ -142,7 +143,7 @@ class _KiralikRozeti extends StatelessWidget {
           borderRadius: BorderRadius.circular(3),
           border: Border.all(color: Renkler.vurgu, width: 1.4),
         ),
-        child: ExcludeSemantics(child: Text('K', style: Yazi.etiket(boyut: kucuk ? 9.5 : 11, renk: Renkler.vurgu))),
+        child: ExcludeSemantics(child: Text(ceviri('career.loan_badge'), style: Yazi.etiket(boyut: kucuk ? 9.5 : 11, renk: Renkler.vurgu))),
       ),
     );
   }

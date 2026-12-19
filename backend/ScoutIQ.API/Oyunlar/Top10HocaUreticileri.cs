@@ -62,9 +62,16 @@ namespace ScoutIQ.API.Oyunlar
                     var hoca = veri.Hocalar != null && veri.Hocalar.TryGetValue(d.CevapId, out var h) ? h : d.KaynakIsim;
                     var donemde = kulubunTransferleri.Where(t => t.Tarih!.Value.Date >= bas.Date && t.Tarih.Value.Date <= bit.Date);
 
-                    yield return new ListeAdayi(Sablon, anahtar,
-                        $"{hoca} döneminde {iyelik} en pahalı 10 transferi ({Yillar(bas, bit)})",
-                        $"{AltBaslikOnEki} · {bas.ToString("d MMMM yyyy", Tr)} – {bit.ToString("d MMMM yyyy", Tr)}",
+                    yield return ListeAdayi.Yaz(Sablon, anahtar,
+                        Metinler.Yaz($"{hoca} döneminde {iyelik} en pahalı 10 transferi ({Yillar(bas, bit)})",
+                            "top10.title.manager_record_signings", ("manager", hoca), ("club", Top10SezonMetinleri.Kulup(kulup)),
+                            ("years", Yillar(bas, bit))),
+                        new[]
+                        {
+                            Top10Notlari.Not(AltBaslikOnEki),
+                            new Yazi($"{bas.ToString("d MMMM yyyy", Tr)} – {bit.ToString("d MMMM yyyy", Tr)}",
+                                Metinler.Aralik(Metinler.Gun(bas), Metinler.Gun(bit))),
+                        },
                         TransferUretici.Kayitlar(donemde, veri), KaynakWikipedia, liste.KaynakUrl);
                 }
             }

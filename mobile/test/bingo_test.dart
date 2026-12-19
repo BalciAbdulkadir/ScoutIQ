@@ -90,7 +90,7 @@ void main() {
       expect(kart.hucreler.last.aciklama, 'kazandı');
     });
 
-    test('kıta ve transfer kutuları okunur, açıklama soru verisinden gelir', () {
+    test('kıta ve transfer kutuları okunur, açıklama türünden yazılır', () {
       final kart = BingoKarti.oku(yeniKategorililerKart)!;
       final kita = kart.hucreler[4];
       final transfer = kart.hucreler[9];
@@ -104,7 +104,7 @@ void main() {
       expect(transfer.aciklama, 'bedelle transfer oldu');
     });
 
-    test('açıklama yoksa tipin sabit metni, varsa sunucunun metni yazılır', () {
+    test('bilinen türde tipin metni, tanınmayan türde sunucunun açıklaması yazılır', () {
       BingoKategorisi oku(Map<String, dynamic> json) => BingoKategorisi.fromJson({'isim': 'X', ...json});
 
       // Eski kartlar: açıklama yok
@@ -113,8 +113,8 @@ void main() {
       expect(oku({'tip': 'kita'}).aciklama, 'uyruklu');
       expect(oku({'tip': 'transfer'}).aciklama, 'bedelle transfer oldu');
       expect(oku({'tip': 'lig', 'aciklama': '  '}).aciklama, 'liginde oynadı');
-      // Sunucunun metni önce gelir; uygulamanın tanımadığı yeni bir tür de doğru açıklamayla görünür
-      expect(oku({'tip': 'milli', 'aciklama': 'formasını giydi'}).aciklama, 'formasını giydi');
+      // Bilinen türde açıklama seçili dilde yazılır, sunucunun Türkçesi okunmaz; tanınmayan türde sunucununki görünür
+      expect(oku({'tip': 'milli', 'aciklama': 'formasını giydi'}).aciklama, 'milli takımında oynadı');
       final yeniTur = oku({'tip': 'forma_no', 'aciklama': 'numarasını giydi'});
       expect(yeniTur.tip, BingoKategoriTipi.basari);
       expect(yeniTur.aciklama, 'numarasını giydi');

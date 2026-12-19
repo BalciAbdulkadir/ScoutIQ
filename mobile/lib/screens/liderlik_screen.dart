@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/puan.dart';
 import '../providers/ana_sekme_provider.dart';
 import '../providers/liderlik_provider.dart';
@@ -56,18 +57,18 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Renkler.yuzey,
-        title: const Text('Bu adı bildir'),
-        content: Text("'${satir.ad}' uygunsuz bir takma ad mı? Bildirimini inceleyeceğiz."),
+        title: Text(ceviri('nickname_report.title')),
+        content: Text(ceviri('nickname_report.body', {'name': satir.ad})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Vazgeç'),
+            child: Text(ceviri('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Renkler.can),
-            child: const Text('Bildir'),
+            child: Text(ceviri('nickname_report.button')),
           ),
         ],
       ),
@@ -77,7 +78,7 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await takmaAdiBildir(ref, kimlik);
-      messenger.showSnackBar(const SnackBar(content: Text('Teşekkürler, inceleyeceğiz.')));
+      messenger.showSnackBar(SnackBar(content: Text(ceviri('common.thanks_will_review'))));
     } on TakmaAdHatasi catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.mesaj)));
     } catch (_) {
@@ -105,10 +106,10 @@ class _LiderlikScreenState extends ConsumerState<LiderlikScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !widget.sekmede,
-        title: const Text('SIRALAMA'),
+        title: Text(Yazi.buyuk(ceviri('nav.leaderboard'))),
         actions: [
           IconButton(
-            tooltip: 'Puanlama',
+            tooltip: ceviri('leaderboard.scoring'),
             onPressed: () => puanKurallariniGoster(context),
             icon: const Icon(Icons.help_outline_rounded, color: Renkler.metinIkincil),
           ),
@@ -381,12 +382,12 @@ class _TakmaAdSeridi extends StatelessWidget {
             runSpacing: 2,
             children: [
               Text(
-                "Tabloda '$ad' görünüyorsun.",
+                ceviri('leaderboard.shown_as', {'name': ad}),
                 style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13.5),
               ),
-              const Text(
-                'Takma ad seç →',
-                style: TextStyle(color: Renkler.vurgu, fontSize: 13.5, fontWeight: FontWeight.w600),
+              Text(
+                ceviri('leaderboard.choose_nickname'),
+                style: const TextStyle(color: Renkler.vurgu, fontSize: 13.5, fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -397,15 +398,15 @@ class _TakmaAdSeridi extends StatelessWidget {
 }
 
 String _bosMetni(LiderlikDonemi donem) => switch (donem) {
-      LiderlikDonemi.gun => 'Bugün tahta boş. İlk puanı sen yaz.',
-      LiderlikDonemi.hafta => 'Bu hafta tahta boş. İlk puanı sen yaz.',
-      LiderlikDonemi.tum => 'Tahta boş. İlk puanı sen yaz.',
+      LiderlikDonemi.gun => ceviri('leaderboard.empty_today'),
+      LiderlikDonemi.hafta => ceviri('leaderboard.empty_week'),
+      LiderlikDonemi.tum => ceviri('leaderboard.empty_all_time'),
     };
 
 String _girilmediMetni(LiderlikDonemi donem) => switch (donem) {
-      LiderlikDonemi.gun => 'Bugün puanlı oyun oynamadın.',
-      LiderlikDonemi.hafta => 'Bu hafta puanlı oyun oynamadın.',
-      LiderlikDonemi.tum => 'Henüz puanlı oyun oynamadın.',
+      LiderlikDonemi.gun => ceviri('leaderboard.no_points_today'),
+      LiderlikDonemi.hafta => ceviri('leaderboard.no_points_week'),
+      LiderlikDonemi.tum => ceviri('leaderboard.no_points_all_time'),
     };
 
 class _Tablo extends StatelessWidget {
@@ -509,7 +510,7 @@ class _KursuBasamagi extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          satir.ben ? '${satir.ad} (sen)' : satir.ad,
+          satir.ben ? ceviri('leaderboard.you', {'name': satir.ad}) : satir.ad,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -576,7 +577,7 @@ class _Satir extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              satir.ben ? '${satir.ad} (sen)' : satir.ad,
+              satir.ben ? ceviri('leaderboard.you', {'name': satir.ad}) : satir.ad,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Yazi.tebesir(19, renk: satir.ben ? Renkler.vurgu : Renkler.metin),
@@ -592,7 +593,7 @@ class _Satir extends StatelessWidget {
                     .copyWith(fontFeatures: Yazi.sabitRakam),
               ),
               const SizedBox(height: 2),
-              Text('${satir.oyun} oyun', style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12)),
+              Text(ceviri('leaderboard.games_count', {'count': satir.oyun}), style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12)),
             ],
           ),
         ],
@@ -621,12 +622,12 @@ class _BenimSatirim extends StatelessWidget {
       ),
       child: ben == null
           ? Text(
-              '${_girilmediMetni(donem)} Süreli bir oyun oyna, tabloya gir.',
+              '${_girilmediMetni(donem)} ${ceviri('leaderboard.play_timed')}',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14),
             )
           : Text(
-              'Sen · ${ben!.sira}. · ${binlik(ben!.puan)} puan',
+              ceviri('leaderboard.my_row', {'rank': ben!.sira, 'count': ben!.puan}),
               textAlign: TextAlign.center,
               style: Yazi.tebesir(20, renk: Renkler.vurgu),
             ),
@@ -667,13 +668,13 @@ class _Hata extends StatelessWidget {
         const SizedBox(height: 80),
         const Icon(Icons.wifi_off_rounded, size: 40, color: Renkler.metinSoluk),
         const SizedBox(height: 12),
-        const Text(
-          'Sıralama yüklenemedi.',
+        Text(
+          ceviri('leaderboard.load_failed'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Renkler.metinIkincil, fontSize: 15),
+          style: const TextStyle(color: Renkler.metinIkincil, fontSize: 15),
         ),
         const SizedBox(height: 12),
-        Center(child: FilledButton(onPressed: onTekrar, child: const Text('Tekrar dene'))),
+        Center(child: FilledButton(onPressed: onTekrar, child: Text(ceviri('common.retry')))),
       ],
     );
   }
@@ -681,11 +682,11 @@ class _Hata extends StatelessWidget {
 
 // Puanlama kurallarının kısa hâli (sıralama ekranındaki "?")
 Future<void> puanKurallariniGoster(BuildContext context) {
-  const satirlar = [
-    'Her doğru cevap ve her dolu kutu puan getirir.',
-    'Zor mod ve kısa süre puanı artırır.',
-    'Oyunu kusursuz ve hızlı bitirene bonus var.',
-    'Süresiz oyunlar tabloya girmez. Top 10 her zaman puanlıdır.',
+  final satirlar = [
+    ceviri('leaderboard.scoring_1'),
+    ceviri('leaderboard.scoring_2'),
+    ceviri('leaderboard.scoring_3'),
+    ceviri('leaderboard.scoring_4'),
   ];
   return showModalBottomSheet<void>(
     context: context,
@@ -697,7 +698,7 @@ Future<void> puanKurallariniGoster(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Yazi.buyuk('Puanlama'), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
+            Text(Yazi.buyuk(ceviri('leaderboard.scoring')), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
             const SizedBox(height: 14),
             for (final satir in satirlar)
               Padding(
@@ -708,7 +709,7 @@ Future<void> puanKurallariniGoster(BuildContext context) {
             FilledButton(
               onPressed: () => Navigator.pop(context),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: Text(Yazi.buyuk('Tamam')),
+              child: Text(Yazi.buyuk(ceviri('common.ok'))),
             ),
           ],
         ),

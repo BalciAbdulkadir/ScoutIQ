@@ -256,7 +256,9 @@ void main() {
   testWidgets('bugün oynanmış oyun açılmaz', (tester) async {
     await ekraniAc(tester, (d) => d.kayit = {'skor': 8, 'durum': 'tamamlandi'});
 
-    expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+    expect(find.text('Bugünkünü oynadın'), findsOneWidget);
+    expect(find.text('Skorun: 4/5 doğru'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Yeni soruya (\d+ sa )?\d+ dk kaldı\.$')), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 
