@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 
 namespace ScoutIQ.API.Oyunlar
 {
-    // Eksik oyuncu / hatalı liste bildirimlerinin raporu ve kararları (056_cevap_bildirimleri.sql):
+    // Eksik oyuncu / hatalı liste / hatalı yol (Kariyer, 067) bildirimlerinin raporu ve kararları (056_cevap_bildirimleri.sql):
     //   --bildirim-raporu : durumu yeni olan bildirimleri oyun ve yere göre gruplar, terminale yazar ve bildirimler.csv
     //                       çıkarır. Aynı (oyun, yer, oyuncu) için kaç kişinin bildirdiği yazılır, çok bildirilen üstte.
     //   --bildirim-karar  : CSV'deki karar sütununu (kabul / red) ve not sütununu (karar notu) okur.
@@ -50,7 +50,8 @@ namespace ScoutIQ.API.Oyunlar
                 ? new List<Bildirim>()
                 : JsonSerializer.Deserialize<List<Bildirim>>(json) ?? new List<Bildirim>();
 
-        // Oyun tipinin ekrandaki adı: izgara_kolay -> "Izgara Kolay", bingo -> "Bingo", top10 -> "Top 10"
+        // Oyun tipinin ekrandaki adı: izgara_kolay -> "Izgara Kolay", bingo -> "Bingo", top10 -> "Top 10",
+        // kariyer_zor -> "Kariyer Zor"
         public static string OyunAdi(string oyunTipi)
         {
             var parcalar = oyunTipi.Split('_');
@@ -59,6 +60,7 @@ namespace ScoutIQ.API.Oyunlar
                 "izgara" => "Izgara",
                 "bingo" => "Bingo",
                 "top10" => "Top 10",
+                "kariyer" => "Kariyer",
                 "kolay" => "Kolay",
                 "orta" => "Orta",
                 "zor" => "Zor",
@@ -67,16 +69,26 @@ namespace ScoutIQ.API.Oyunlar
             return string.Join(" ", parcalar.Select(Ad));
         }
 
-        // Bildirilen cevap: aramadan seçilen oyuncunun ismi ya da yazılan isim
-        public static string CevapAdi(Bildirim b) =>
-            b.OyuncuIsim ?? (b.SerbestMetin == null ? "(oyuncu silinmiş)" : $"\"{b.SerbestMetin}\" (yazılan)");
+        // Bildirilen cevap: aramadan seçilen oyuncunun ismi ya da yazılan isim. Kariyer'de (hatalı yol, 067) oyuncu
+        // "bu yol şu oyuncunun da" önerisidir, yazılan metin kısa açıklamadır (ön kontrolde de yazar).
+        public static string CevapAdi(Bildirim b)
+        {
+            bool kariyer = Kariyer(b.OyunTipi);
+            if (b.OyuncuIsim != null) return kariyer ? $"{b.OyuncuIsim} (aynı yol önerisi)" : b.OyuncuIsim;
+            if (b.SerbestMetin == null) return "(oyuncu silinmiş)";
+            return $"\"{b.SerbestMetin}\"" + (kariyer ? " (açıklama)" : " (yazılan)");
+        }
 
+        // Izgara'da hücre, Bingo'da kutu (0'dan), Kariyer'de soru (1'den, yer adı sorunun yolu), Top 10'da bütün liste
         public static string YerMetni(string oyunTipi, int? yer, string? yerAdi)
         {
             if (yer == null) return "bütün liste";
-            var tur = oyunTipi.StartsWith("izgara", StringComparison.Ordinal) ? "hücre" : "kutu";
-            return $"{tur} {yer}" + (string.IsNullOrEmpty(yerAdi) ? "" : $" ({yerAdi})");
+            var (tur, no) = Kariyer(oyunTipi) ? ("soru", yer.Value + 1)
+                : oyunTipi.StartsWith("izgara", StringComparison.Ordinal) ? ("hücre", yer.Value) : ("kutu", yer.Value);
+            return $"{tur} {no}" + (string.IsNullOrEmpty(yerAdi) ? "" : $" ({yerAdi})");
         }
+
+        private static bool Kariyer(string oyunTipi) => oyunTipi.StartsWith("kariyer", StringComparison.Ordinal);
 
         // Gruplar: aynı (oyun, yer, oyuncu) bir grup. Çok bildirilen üstte; eşitlikte yeni oyun, oyun tipi, yer, cevap.
         // Grubun içinde bildirimler eskiden yeniye.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using ScoutIQ.API.Jobs;
+using ScoutIQ.API.Oyunlar;
 using Supabase;
 
 // ScoutIQ soru üretim işi. Bir kez çalışır, hedef günün eksik oyunlarını üretir ve kapanır; web sunucusu ya da
@@ -13,6 +14,7 @@ using Supabase;
 //   dotnet run -- --bonservis-onizleme          Her moddan bir Bonservis soru seti seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --izgara-onizleme             Her moddan bir Izgara tahtası seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --bingo-onizleme              30 Bingo kartı dener, kurulamayanları ve en yüksek kesişimi yazar, veritabanına yazmaz
+//   dotnet run -- --kariyer-onizleme            Kariyer'in üç modunu sırayla seçip yolları ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-onizleme              Top 10 sorusunu bankadan seçip ekrana basar, veritabanına yazmaz
 //   dotnet run -- --top10-takvim 30             Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar,
 //                                               veritabanına yazmaz (varsayılan 30 gün)
@@ -20,7 +22,7 @@ using Supabase;
 //                                               ilk 12'lerini yazar, veritabanına yazmaz (varsayılan 2012/13)
 //   dotnet run -- --top10-forma-kontrol         Forma listelerinden Galatasaray ve Real Madrid F1 ile Brezilya F3'ü kontrol
 //                                               edip satırlarıyla yazar, veritabanına yazmaz (057, forma_numaralari.py)
-// Kesişim ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
+// Kesişim, Kariyer ve Top 10 önizlemeleri (takvim dahil) de hedef tarihe göre seçer (varsayılan yarın, --tarih ile başka bir gün).
 //
 // Top 10 soru bankası (053_top10_bankasi.sql, backend/CLOUD_RUN.md "Top 10 soru bankası"):
 //   dotnet run -- --top10-banka-doldur          Bütün üreticileri çalıştırıp bankaya yazar
@@ -37,6 +39,9 @@ using Supabase;
 //
 // Çıkış kodu: hedef günün beklenen bütün oyunları veritabanındaysa 0, biri bile eksikse 1. 20.00 çalışmasında Top 10
 // bankasında seçilebilir onaylı liste 14'ün altındaysa da 1 (UretimCalismasi). Banka komutlarında hata varsa 1.
+//
+// FL Kariyer (Mod 6) KariyerYoluAcik ayarı (ortam değişkeni ya da appsettings; "true" ya da "1") açıkken üretilir ve
+// beklenir; varsayılan kapalı. 067_kariyer_yolu.sql çalıştırılmadan açılmaz (backend/CLOUD_RUN.md "FL Kariyer").
 //
 // Ayarlar: Supabase:Url appsettings.json'dadır. Supabase:Key (secret anahtar) hiçbir dosyada tutulmaz:
 // Cloud Run'da Secret Manager'dan Supabase__Key ortam değişkeni olarak verilir, yerelde user-secrets'tadır
@@ -59,8 +64,10 @@ if (string.IsNullOrWhiteSpace(supabaseUrl) || string.IsNullOrWhiteSpace(supabase
 
 // Top 10'da hoca / kulüp cevaplı ve son 10 türündeki listeler (Adım 6'da açılır)
 var top10YeniTurlerAcik = bool.TryParse(ayarlar["Top10:YeniTurlerAcik"], out var acik) && acik;
+// FL Kariyer (Mod 6): 067'den sonra açılır
+var kariyerYoluAcik = KariyerYoluSoruSecici.Acik(ayarlar["KariyerYoluAcik"]);
 var uretici = new DailyQuestionJob(new Client(supabaseUrl, supabaseKey, new SupabaseOptions { AutoConnectRealtime = false }),
-    top10YeniTurlerAcik);
+    top10YeniTurlerAcik, kariyerYoluAcik);
 
 var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
 {
@@ -68,6 +75,7 @@ var onizlemeler = new Dictionary<string, Func<DateTime, Task>>
     ["--bonservis-onizleme"] = _ => uretici.BonservisOnizleme(),
     ["--izgara-onizleme"] = _ => uretici.IzgaraOnizleme(),
     ["--bingo-onizleme"] = _ => uretici.BingoOnizleme(),
+    ["--kariyer-onizleme"] = uretici.KariyerOnizleme,
     ["--top10-onizleme"] = uretici.Top10Onizleme,
     ["--top10-takvim"] = hedef => uretici.Top10Takvim(hedef, SayiParametresi("--top10-takvim") ?? 30),
     ["--top10-sezon-kontrol"] = _ => uretici.Top10SezonKontrol(SayiParametresi("--top10-sezon-kontrol") ?? 2012),
@@ -137,4 +145,4 @@ if (onizleme != null)
     return UretimCalismasi.BasariliCikis;
 }
 
-return await UretimCalismasi.Calistir(args, DateTime.UtcNow, uretici);
+return await UretimCalismasi.Calistir(args, DateTime.UtcNow, uretici, kariyerYoluAcik);

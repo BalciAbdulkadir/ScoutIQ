@@ -28,7 +28,7 @@ Aşağıda şu yer tutucular geçer:
 |---|---|
 | (parametresiz) | Türkiye saatine göre yarının eksik oyunlarını üretir |
 | `--tarih 2026-11-21` | Verilen günün eksik oyunlarını üretir (acil durum) |
-| `--kesisim-onizleme`, `--bonservis-onizleme`, `--izgara-onizleme`, `--bingo-onizleme`, `--top10-onizleme` | Seçimi ekrana basar, veritabanına **yazmaz** |
+| `--kesisim-onizleme`, `--bonservis-onizleme`, `--izgara-onizleme`, `--bingo-onizleme`, `--top10-onizleme`, `--kariyer-onizleme` | Seçimi ekrana basar, veritabanına **yazmaz** |
 | `--top10-sezon-kontrol 2012` | Sezon verisini gece işinin okuyucusuyla okur, o sezonun S1 gol krallığı ilk 12'lerini basar (`data_miner/sezon_kontrol.txt` ile karşılaştırmak için), **yazmaz** |
 | `--top10-forma-kontrol` | Forma listelerinden Galatasaray ve Real Madrid F1 ile Brezilya F3'ü üretip kontrol eder, durumu ve satırları basar (Wikipedia/Transfermarkt'la karşılaştırmak için), **yazmaz** |
 | `--top10-takvim 30` | Önümüzdeki 30 günün Top 10 sorularını bankadan seçip ekrana basar, veritabanına **yazmaz** |
@@ -40,10 +40,11 @@ Aşağıda şu yer tutucular geçer:
 | `--bildirim-karar bildirimler.csv` | CSV'deki `kabul` / `red` kararlarını ve notları yazar (yerelde) |
 
 **Çıkış kodu:**
-- Hedef günün 11 oyununun hepsi veritabanındaysa `0`: Kesişim, Bonservis ve Izgara'nın kolay/orta/zor modları, Bingo ve Top 10.
+- Hedef günün 11 oyununun hepsi veritabanındaysa `0`: Kesişim, Bonservis ve Izgara'nın kolay/orta/zor modları, Bingo ve Top 10. `KariyerYoluAcik` açıkken 14 oyun: Kariyer'in üç modu da beklenir (aşağıda "FL Kariyer").
 - Biri bile eksikse `1`. Cloud Run bunu başarısız çalışma sayar.
 - 20.00 çalışmasında (Türkiye saatiyle 19.00'dan sonra başlayan parametresiz çalışma) oyunların hepsi yazıldıktan sonra Top 10 bankasında seçilebilir onaylı liste **14'ün altındaysa** da `1`. Oyunlar yazılmış olduğu için oyuncular etkilenmez, sadece uyarı e-postası gelir. Log'da: "Top 10 bankasında X onaylı liste kaldı; `--top10-banka-rapor` çalıştır".
 - 20.00 çalışmasında güncel piyasa değerlerinin en son çekimi (`oyuncular.profil_cekim_tarihi`) **35 günden eskiyse** de `1`. Oyunlar yine yazılır; Top 10'un "şu an" listeleri üretilemez. Log'da: "Güncel piyasa değerleri ... 35 günden eski". Aylık `scoutiq-guncel-degerler` işine bakılır (`data_miner/CLOUD_RUN.md`).
+- 20.00 çalışmasında, `KariyerYoluAcik` açıkken, Kariyer'de bir kademede (ünlü, bilinen, diğer) uygun ve hiç sorulmamış oyuncu **20'nin altındaysa** da `1`. Oyunlar yine yazılır; bilgi amaçlıdır, tekrarlar sıklaşacak demektir. Log'da: "Kariyer'de hiç sorulmamış uygun oyuncu 20'nin altına indi".
 - 18.00 çalışması (19.00'dan önce başlayan parametresiz çalışma) üretimden önce Top 10 bankasının en son doldurulmasına bakar; 30 günden eskiyse bankayı yeniden doldurur. Doldurma hata verirse üretim eski bankayla sürer.
 - `--tarih` ile elle çalıştırmada ikisi de yapılmaz.
 
@@ -273,18 +274,22 @@ Eski uygulama sürümü bu listeleri oynayamaz. Bu yüzden sıra önemlidir:
 
 Geri almak için değişken `false` yapılır ya da silinir.
 
+### FL Kariyer (`KariyerYoluAcik`)
+
+FL Kariyer'in (Mod 6) üç modu (`kariyer_kolay`, `kariyer_orta`, `kariyer_zor`) sadece `KariyerYoluAcik` ortam değişkeni `true` iken üretilir ve beklenir; varsayılanı kapalıdır. Sıra: `066_kariyer_yollari.sql` ve `data_miner/kariyer_yollari.py` (yollar yazılmış, rapor onaylanmış) → `067_kariyer_yolu.sql` → imaj yeniden yüklenir (9. adım) → Cloud Run → Jobs → `scoutiq-uretim` → **Edit** → Variables & Secrets → **Add variable**: ad `KariyerYoluAcik`, değer `true`. Ertesi gün `gunluk_oyunlar`'da üç `kariyer_*` satırına bakılır. Önce yerelde `dotnet run -- --kariyer-onizleme` ile seçim ve yollar gözle kontrol edilebilir (yazmaz). Uygulama sürümü yayında değilken üretilen oyunlar zararsızdır. Geri almak için değişken `false` yapılır ya da silinir.
+
 ---
 
 ## Eksik oyuncu bildirimleri
 
-Kullanıcılar Izgara, Bingo ve Top 10'un bitiş ekranından "doğru bildim, kabul etmedi" ya da "listede hata var" bildirimi yapar (`056_cevap_bildirimleri.sql`, günde en fazla 10). Haftada bir **yerelde** (`backend/ScoutIQ.API` klasöründe):
+Kullanıcılar Izgara, Bingo ve Top 10'un bitiş ekranından "doğru bildim, kabul etmedi" ya da "listede hata var", Kariyer'in bitiş ekranından "hatalı yol" bildirimi yapar (`056_cevap_bildirimleri.sql`, günde en fazla 10). Haftada bir **yerelde** (`backend/ScoutIQ.API` klasöründe):
 
 ```bash
 dotnet run -- --bildirim-raporu                    # bildirimler.csv bu klasöre yazılır (başka dosya: --cikti yol.csv)
 dotnet run -- --bildirim-karar bildirimler.csv     # karar ve not sütunlarını yazar
 ```
 
-- Rapor durumu `yeni` olan bildirimleri (oyun, yer, oyuncu) gruplarına ayırır; çok bildirilen üstte. Her grubun ön kontrolü sunucuda hesaplanır: Izgara'da oyuncu iki başlığa da uyuyor mu (uymuyorsa bizdeki kulüpleri ve milli takımı), Bingo'da o kutuyla eşleşmesi var mı, Top 10'da listenin şablonu ve kaynağı.
+- Rapor durumu `yeni` olan bildirimleri (oyun, yer, oyuncu) gruplarına ayırır; çok bildirilen üstte. Her grubun ön kontrolü sunucuda hesaplanır: Izgara'da oyuncu iki başlığa da uyuyor mu (uymuyorsa bizdeki kulüpleri ve milli takımı), Bingo'da o kutuyla eşleşmesi var mı, Top 10'da listenin şablonu ve kaynağı, Kariyer'de sorunun yolu, cevabın bugünkü yolu, aynı yolu olanlar ve önerilen oyuncunun yolu ve imzası. Kariyer'de kabul edilen yol hataları `data_miner/kariyer_kulup_duzeltme.csv` ya da veri düzeltmesiyle çözülür.
 - `bildirimler.csv`'de `karar` sütununa `kabul` ya da `red`, istenirse `not` sütununa karar notu yazılır. Boş karar atlanır.
 - Kabul edilen veri eksikleri ayda bir "veri düzeltmeleri" SQL dosyasında toplanır (CLAUDE.md G bölümü); eksik kaynağın Transfermarkt mı yoksa bizim çekim mi olduğu dosyanın yorumuna yazılır. Geçmiş oyunların skoru değişmez.
 
