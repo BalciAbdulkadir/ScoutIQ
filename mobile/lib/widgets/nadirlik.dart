@@ -94,6 +94,8 @@ Future<void> enCokYazilanlariGoster(
             const SizedBox(height: 14),
             if (!nadirlik.yeterli)
               const Text(nadirlikEsikMetni, style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
+            else if (kutu != null && !kutu.yeterli)
+              const Text(azDolduranMetni, style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
             else if (kutu == null || kutu.enCok.isEmpty)
               const Text('Bu kutuyu bugün henüz kimse doldurmadı.', style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
             else
@@ -108,7 +110,7 @@ Future<void> enCokYazilanlariGoster(
                 TextSpan(children: [
                   const TextSpan(text: 'Senin oyuncun: ', style: TextStyle(color: Renkler.metinIkincil)),
                   TextSpan(text: benim.isim, style: const TextStyle(color: Renkler.metin, fontWeight: FontWeight.w700)),
-                  if (benim.yuzde case final y?)
+                  if (nadirlik.yuzde(hucre) case final y?)
                     TextSpan(
                       text: '  ${yuzdeYazisi(y)}',
                       style: TextStyle(
