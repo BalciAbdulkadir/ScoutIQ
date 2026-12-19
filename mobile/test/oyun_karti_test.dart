@@ -105,9 +105,9 @@ void main() {
     expect(find.text('Oyna'), findsNothing);
   });
 
-  test('oynanabilir modlar Kesişim, Bonservis, Izgara, Bingo ve Top 10', () {
+  test('oynanabilir modlar Kesişim, Bonservis, Izgara, Bingo, Top 10 ve Kariyer', () {
     final aktifler = oyunModlari.where((m) => m.durum == OyunDurumu.aktif).map((m) => m.tip);
-    expect(aktifler, ['kesisim', 'bonservis', 'izgara', 'bingo', 'top10']);
+    expect(aktifler, ['kesisim', 'bonservis', 'izgara', 'bingo', 'top10', 'kariyer']);
   });
 
   test('her oyun zorlukludur, her zorluğun ayrı günlük oyunu vardır', () {

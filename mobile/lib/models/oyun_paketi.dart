@@ -18,6 +18,7 @@ class OyunPaketi {
   final int? siradaki; // Bingo'da sıradaki oyuncunun destedeki sırası (1'den)
   final Object? soruVerisi;
   final bool cansiz; // Top 10 cansız (puansız) açıldı (045); 045'ten önceki sunucu göndermez
+  final Object? ipucu; // Kariyer'de sıradaki soru için açılmış ipuçları (067); açılmadıysa null
 
   const OyunPaketi({
     required this.durum,
@@ -33,6 +34,7 @@ class OyunPaketi {
     this.siradaki,
     this.soruVerisi,
     this.cansiz = false,
+    this.ipucu,
   });
 
   bool get bitti => durum == OyunPaketiDurumu.bitti;
@@ -56,6 +58,7 @@ class OyunPaketi {
       siradaki: (json['siradaki'] as num?)?.toInt(),
       soruVerisi: json['soru_verisi'],
       cansiz: json['cansiz'] == true,
+      ipucu: json['ipucu'],
     );
   }
 }

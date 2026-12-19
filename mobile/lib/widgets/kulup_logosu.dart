@@ -10,6 +10,8 @@ class KulupLogosu extends StatelessWidget {
   final double boyut;
   final Color ikonRengi;
   final IconData yedekIkon;
+  // Doluysa logo yokken ya da yüklenemeyince yedek ikonun yerine gösterilir (Kariyer: kulüp adının ilk iki harfi)
+  final Widget? yedek;
 
   const KulupLogosu({
     super.key,
@@ -17,11 +19,12 @@ class KulupLogosu extends StatelessWidget {
     this.boyut = 56,
     this.ikonRengi = Renkler.metinSoluk,
     this.yedekIkon = Icons.shield_outlined,
+    this.yedek,
   });
 
   @override
   Widget build(BuildContext context) {
-    final ikon = Icon(yedekIkon, color: ikonRengi, size: boyut / 2);
+    final ikon = yedek ?? Icon(yedekIkon, color: ikonRengi, size: boyut / 2);
     // Logolar şeffaf zeminli: kesilmesin diye yuvarlağın içine boşlukla sığdırılır
     final logoBoyutu = boyut * 0.68;
 

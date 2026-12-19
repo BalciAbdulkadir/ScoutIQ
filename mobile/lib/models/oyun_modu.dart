@@ -56,7 +56,7 @@ class OyunOnizlemesi {
 // Zorluklu oyunlarda altTipler sırasıyla zorlukların adı
 const zorlukAdlari = ['Kolay', 'Orta', 'Zor'];
 
-// Kesişim ve Bonservis'te zorluk, soruların oyuncu kademesinden gelir (backend: Oyunlar/Zorluk.cs)
+// Kesişim, Bonservis ve Kariyer'de zorluk, soruların oyuncu kademesinden gelir (backend: Oyunlar/Zorluk.cs)
 const _oyuncuZorluklari = [
   'Sadece ünlü oyuncular',
   'Yarısı ünlü, yarısı bilinen oyuncular',
@@ -77,7 +77,7 @@ enum OyunSuresi {
   const OyunSuresi(this.saniye, this.ad);
 }
 
-// Hub'da gösterilen modlar: FL Kesişim, FL Bonservis, FL Izgara, FL Bingo ve FL Top 10.
+// Hub'da gösterilen modlar: FL Kesişim, FL Bonservis, FL Izgara, FL Bingo, FL Top 10 ve FL Kariyer.
 const List<OyunModu> oyunModlari = [
   OyunModu(
     tip: 'kesisim',
@@ -204,6 +204,32 @@ const List<OyunModu> oyunModlari = [
         'Zorluk modu ve süre yok, herkes aynı listeyi oynar. Oyun 10 satır dolunca, canların bitince ya da pes edince sona erer.',
       ],
       puanlama: 'Her dolan satır 10 puan. Hepsini bulursan kalan her can +10 puan. Cansız oynarsan puan yok.',
+    ),
+  ),
+  OyunModu(
+    tip: 'kariyer',
+    baslik: 'FL Kariyer',
+    aciklama: 'Kulüplerinden futbolcuyu bul.',
+    ikon: Icons.route_rounded,
+    cizim: TebesirCizimi.kariyer,
+    renk: Renkler.kariyer,
+    durum: OyunDurumu.aktif,
+    maksimumSkor: 10, // 5 soru, her doğru 2 (skor; liderlik puanı değil)
+    altTipler: ['kariyer_kolay', 'kariyer_orta', 'kariyer_zor'],
+    zorlukAciklamalari: _oyuncuZorluklari,
+    onizleme: OyunOnizlemesi(
+      ozet: 'Ekranda bir futbolcunun kulüp kariyeri var, eskiden yeniye. Bu yolu izleyen futbolcuyu bul.',
+      kurallar: [
+        '5 soru var. Her soruda futbolcunun adını yaz ve listeden seç.',
+        'Her durakta kulübün yanında yıllar yazar. "K" işareti kiralık demek; altyapı ve B takımları yolda görünmez.',
+        'Her soruda tek hakkın var. Bilmiyorsan "Bilmiyorum" de; doğru da bilsen yanlış da, cevap görünür ve sıradaki '
+            'soruya geçilir.',
+        'Takılırsan tahminden önce iki ipucu açabilirsin: önce uyruğun bayrağı ve doğum yılı, sonra ismin baş harfleri.',
+        'Aynı yolu izleyen başka bir futbolcu da doğru sayılır.',
+        'Zorluk, sorulardaki futbolcuların ne kadar tanındığına göre değişir.',
+      ],
+      puanlama: 'Her doğru 20 puan; bir ipucuyla 14, iki ipucuyla 8. Zor mod ve kısa süre puanı artırır, ipucusuz '
+          'hepsini bilene hız bonusu var. Süresiz oynarsan puan yok.',
     ),
   ),
 ];

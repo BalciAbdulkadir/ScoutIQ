@@ -26,6 +26,7 @@ class Renkler {
   static const Color izgara = vurgu;
   static const Color bingo = vurgu;
   static const Color top10 = vurgu;
+  static const Color kariyer = vurgu;
 
   // Zorluk etiketleri
   static const Color kolay = basari;

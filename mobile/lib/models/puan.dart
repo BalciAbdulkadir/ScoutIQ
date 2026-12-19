@@ -119,6 +119,7 @@ const liderlikOyunlari = <({String? kod, String ad})>[
   (kod: 'izgara', ad: 'FL Izgara'),
   (kod: 'bingo', ad: 'FL Bingo'),
   (kod: 'top10', ad: 'FL Top 10'),
+  (kod: 'kariyer', ad: 'FL Kariyer'),
 ];
 
 // Kullanıcının takma adı. varsayilan: henüz seçmedi, tabloda "Oyuncu 3FA9" görünüyor.
@@ -172,7 +173,7 @@ String bildirimHataMesaji(String? hint) => switch (hint) {
 
 // Seçim ekranında gösterilen çarpanlar ve en yüksek puan. Puanı uygulama yazmaz; bu değerler sunucudaki
 // puan_hesapla (039) ile aynı olmalıdır, biri değişirse öbürü de değişir.
-const enFazlaTaban = {'kesisim': 100, 'bonservis': 60, 'izgara': 100, 'bingo': 100, 'top10': 130};
+const enFazlaTaban = {'kesisim': 100, 'bonservis': 60, 'izgara': 100, 'bingo': 100, 'top10': 130, 'kariyer': 100};
 const zorlukCarpanlari = {'kolay': 1.0, 'orta': 1.5, 'zor': 2.0};
 const tekModCarpani = 1.5; // Bingo ve Top 10
 const sureCarpanlari = {40: 1.5, 60: 1.25, 90: 1.0};

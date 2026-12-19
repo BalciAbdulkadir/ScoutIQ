@@ -7,6 +7,7 @@ import 'package:mobile/models/kesisim.dart';
 import 'package:mobile/models/nadirlik.dart';
 import 'package:mobile/models/istatistik.dart';
 import 'package:mobile/models/izgara.dart';
+import 'package:mobile/models/kariyer.dart';
 import 'package:mobile/models/oyun_paketi.dart';
 import 'package:mobile/models/oyuncu_oneri.dart';
 import 'package:mobile/models/puan.dart';
@@ -220,7 +221,66 @@ class SahteOyunDeposu implements OyunDeposu {
       siradaki: siradaki,
       soruVerisi: veri,
       cansiz: top10Cansiz,
+      ipucu: acik && oyunTipi.startsWith('kariyer') ? _kariyerIpucuVerisi(ilerleme.length) : null,
     );
+  }
+
+  // Kariyer (067): soru index'i -> açılmış ipucu seviyesi (1–2). Doğru cevaplar dogruCevaplar'dan.
+  Map<int, int> kariyerIpucuSeviyeleri = {};
+  final List<int> kariyerIpucuIstekleri = [];
+  final List<String?> kariyerCevapIstekleri = [];
+
+  Map<String, dynamic>? _kariyerIpucuVerisi(int soruIndex) {
+    final seviye = kariyerIpucuSeviyeleri[soruIndex];
+    if (seviye == null) return null;
+    return {
+      'seviye': seviye,
+      'uyruk': 'Arjantin',
+      'bayrak_url': 'https://flagcdn.com/w160/ar.png',
+      'dogum_yili': 1987,
+      'bas_harfler': seviye >= 2 ? 'L. M.' : null,
+    };
+  }
+
+  // 067'deki kariyer_ipucu fonksiyonunun basit bir kopyası
+  @override
+  Future<KariyerIpucuSonucu> kariyerIpucu({required String oyunId, required int soruIndex}) async {
+    kariyerIpucuIstekleri.add(soruIndex);
+    if (skorYazHataVerir) throw Exception('bağlantı yok');
+    if (kayit?['durum'] != 'basladi') throw OyunAcikDegil();
+    if (_sureDolduysaKapat()) return const KariyerIpucuSonucu(ipucu: KariyerIpucu.yok, sureDoldu: true);
+    if (soruIndex != ilerleme.length) throw Exception('Sıra hatalı');
+    kariyerIpucuSeviyeleri[soruIndex] = ((kariyerIpucuSeviyeleri[soruIndex] ?? 0) + 1).clamp(1, 2);
+    return KariyerIpucuSonucu.fromJson({..._kariyerIpucuVerisi(soruIndex)!, 'sure_doldu': false});
+  }
+
+  // 067'deki kariyer_cevap fonksiyonunun basit bir kopyası. oyuncuId null: "Bilmiyorum".
+  @override
+  Future<KariyerCevapSonucu> kariyerCevap({required String oyunId, required int soruIndex, String? oyuncuId}) async {
+    cevapKontrolSayisi++;
+    kariyerCevapIstekleri.add(oyuncuId);
+    if (cevapKontrolBekletici != null) await cevapKontrolBekletici!.future;
+    if (cevapKontrolHataVerir) throw Exception('bağlantı yok');
+    if (skorYazHataVerir) throw Exception('bağlantı yok');
+    if (kayit?['durum'] != 'basladi') throw OyunAcikDegil();
+
+    if (_sureDolduysaKapat()) return KariyerCevapSonucu(dogru: false, skor: _kayitSkoru, bitti: true, sureDoldu: true);
+    if (soruIndex != ilerleme.length) throw Exception('Sıra hatalı');
+
+    final dogru = oyuncuId != null && dogruCevaplar.contains(oyuncuId);
+    final isim = oyuncuId == null
+        ? null
+        : oneriler.firstWhere((o) => o.id == oyuncuId, orElse: () => OyuncuOneri(id: oyuncuId, isim: oyuncuId)).isim;
+    final skor = _kayitSkoru + (dogru ? 2 : 0);
+    final dogruIsim = 'Doğru Oyuncu $soruIndex';
+    ilerleme = [
+      ...ilerleme,
+      {'dogru': dogru, 'cevap': isim, 'ipucu': kariyerIpucuSeviyeleri[soruIndex] ?? 0, 'dogru_isim': dogruIsim, 'dogru_foto': null},
+    ];
+    final bitti = ilerleme.length >= _soruSayisi;
+    _skoruYaz(skor, bitti);
+    return KariyerCevapSonucu(
+        dogru: dogru, dogruIsim: dogruIsim, skor: skor, bitti: bitti, siradakiSoru: _siradakiSoru(bitti));
   }
 
   // bitmis_oyun_sorulari (042): oyun id'siyle okunur, hiçbir şey açmaz. Gece yarısını geçen testlerde yeni günün oyunu

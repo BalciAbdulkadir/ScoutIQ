@@ -11,6 +11,8 @@ import 'oyuncu_fotografi.dart';
 // Eksik oyuncu / hatalı liste bildirimi (056_cevap_bildirimleri.sql). Izgara, Bingo ve Top 10'un bitiş ekranında küçük
 // bir metin düğmesidir; dokununca alttan sayfa açılır: kutu seçilir (Top 10'da yok), oyuncu aranır ya da ismi yazılır,
 // isteğe bağlı not eklenir. Sunucu sadece bitmiş oyunda ve günde en fazla 10 bildirim alır. Analitik olayı yoktur.
+// Kariyer'de "Hatalı yol bildir" (hataliYol): soru seçilir (1–5), kısa açıklama yazılır, isteğe bağlı olarak "bu yol
+// şu oyuncunun da" diye bir oyuncu seçilir (067; açıklama oyuncu seçilse de saklanır, ikisinden biri dolu olmalı).
 
 // Bildirimin yapılabileceği bir kutu: Izgara'da hücre (0-8), Bingo'da kart kutusu
 class BildirimYeri {
@@ -38,6 +40,8 @@ class CevapBildirDugmesi extends ConsumerWidget {
   final int sutunSayisi;
   // false: oyuncu aranmaz, sadece isim yazılır (Top 10'da teknik direktör ve kulüp listeleri)
   final bool oyuncuAranir;
+  // Kariyer: "Hatalı yol bildir" akışı (yerler sorulardır)
+  final bool hataliYol;
 
   const CevapBildirDugmesi({
     super.key,
@@ -46,6 +50,7 @@ class CevapBildirDugmesi extends ConsumerWidget {
     this.yerler = const [],
     this.sutunSayisi = 3,
     this.oyuncuAranir = true,
+    this.hataliYol = false,
   });
 
   Future<void> _ac(BuildContext context, WidgetRef ref) async {
@@ -59,6 +64,7 @@ class CevapBildirDugmesi extends ConsumerWidget {
         yerler: yerler,
         sutunSayisi: sutunSayisi,
         oyuncuAranir: oyuncuAranir,
+        hataliYol: hataliYol,
       ),
     );
     if (gonderildi != true) return;
@@ -102,6 +108,7 @@ class CevapBildirimSayfasi extends ConsumerStatefulWidget {
   final List<BildirimYeri> yerler;
   final int sutunSayisi;
   final bool oyuncuAranir;
+  final bool hataliYol;
 
   const CevapBildirimSayfasi({
     super.key,
@@ -109,6 +116,7 @@ class CevapBildirimSayfasi extends ConsumerStatefulWidget {
     required this.yerler,
     required this.sutunSayisi,
     required this.oyuncuAranir,
+    this.hataliYol = false,
   });
 
   @override
@@ -137,8 +145,9 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
   bool get _top10 => widget.yerler.isEmpty;
   bool get _isimYaziliyor => _elleYaz || !widget.oyuncuAranir;
 
-  bool get _hazir =>
-      (_top10 || _yer != null) && (_oyuncu != null || (_isimYaziliyor && _isim.text.trim().isNotEmpty));
+  bool get _hazir => widget.hataliYol
+      ? _yer != null && (_oyuncu != null || _not.text.trim().isNotEmpty)
+      : (_top10 || _yer != null) && (_oyuncu != null || (_isimYaziliyor && _isim.text.trim().isNotEmpty));
 
   @override
   void dispose() {
@@ -213,12 +222,15 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
       _hata = null;
     });
     try {
+      // Kariyer'de açıklama serbest metin olarak gider (oyuncu seçilse de saklanır, 067)
       await ref.read(oyunDeposuProvider).cevapBildir(
             oyunId: widget.oyunId,
             yer: _top10 ? null : _yer,
             oyuncuId: _oyuncu?.id,
-            serbestMetin: _oyuncu == null ? _isim.text.trim() : null,
-            not: not.isEmpty ? null : not,
+            serbestMetin: widget.hataliYol
+                ? (not.isEmpty ? null : not)
+                : (_oyuncu == null ? _isim.text.trim() : null),
+            not: widget.hataliYol || not.isEmpty ? null : not,
           );
       if (mounted) Navigator.pop(context, true);
     } on CevapBildirimHatasi catch (e) {
@@ -232,6 +244,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.hataliYol) return _hataliYolSayfasi(context);
     var adim = 0;
     return SafeArea(
       child: Padding(
@@ -281,6 +294,69 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(hintText: 'ör. 2019\'da kiralık oynadı'),
               ),
+              if (_hata != null) ...[
+                const SizedBox(height: 6),
+                Text(_hata!, style: Yazi.tebesir(16, renk: Renkler.hata)),
+              ],
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _hazir && !_gonderiliyor ? _gonder : null,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                child: _gonderiliyor
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(Yazi.buyuk('Gönder')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Kariyer: soru, kısa açıklama, isteğe bağlı oyuncu
+  Widget _hataliYolSayfasi(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(Yazi.buyuk('Hatalı yol bildir'), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
+              const SizedBox(height: 6),
+              const Text(
+                'Bir sorudaki kulüp yolu yanlış ya da eksikse yaz, inceleyelim.',
+                style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
+              ),
+              const SizedBox(height: 18),
+              const _AdimBasligi(no: 1, metin: 'Soruyu seç'),
+              const SizedBox(height: 8),
+              _YerIzgarasi(
+                yerler: widget.yerler,
+                sutunSayisi: widget.sutunSayisi,
+                secili: _yer,
+                onSec: _gonderiliyor ? null : (yer) => setState(() => _yer = yer),
+              ),
+              const SizedBox(height: 18),
+              const _AdimBasligi(no: 2, metin: 'Ne yanlış?'),
+              const SizedBox(height: 4),
+              TextField(
+                key: const ValueKey('bildirim_aciklama'),
+                controller: _not,
+                enabled: !_gonderiliyor,
+                maxLength: 200,
+                maxLines: 3,
+                minLines: 1,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() => _hata = null),
+                decoration: const InputDecoration(hintText: 'ör. 2015\'te Porto\'ya kiralık gitti, yolda yok'),
+              ),
+              const SizedBox(height: 14),
+              const _AdimBasligi(no: 3, metin: 'Bu yol başka bir futbolcunun da mı? (isteğe bağlı)'),
+              const SizedBox(height: 8),
+              _oyuncuAlani(),
               if (_hata != null) ...[
                 const SizedBox(height: 6),
                 Text(_hata!, style: Yazi.tebesir(16, renk: Renkler.hata)),
@@ -415,6 +491,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
             padding: EdgeInsets.only(top: 6),
             child: Text('Bu isimde kimse yok.', style: TextStyle(color: Renkler.metinSoluk, fontSize: 13)),
           ),
+        if (!widget.hataliYol)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(

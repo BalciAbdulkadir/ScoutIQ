@@ -27,6 +27,7 @@ class Oynanabilir extends OyunAcilisi {
   final int? kalanSaniye; // Süreli oyunda sunucuya göre kalan süre (0: dolmuş); süresizse null
   final bool yeni; // Kayıt şimdi açıldı: oyun yeni başladı (yarım kalan oyun değil)
   final bool sureDoldu; // Oyun kapalıyken süre dolmuş, kayıt kapatıldı
+  final Object? ipucu; // Kariyer: sıradaki soruda açılmış ipuçları (067)
 
   Oynanabilir(this.oyunId, this.sorular, this.tarih,
       {int? soruSayisi,
@@ -34,7 +35,8 @@ class Oynanabilir extends OyunAcilisi {
       this.ilerleme = const [],
       this.kalanSaniye,
       this.yeni = false,
-      this.sureDoldu = false})
+      this.sureDoldu = false,
+      this.ipucu})
       : soruSayisi = soruSayisi ?? sorular.length;
 }
 
@@ -80,6 +82,7 @@ Future<OyunAcilisi> gunlukOyunuAc(OyunDeposu depo, String oyunTipi, {int? sure})
     kalanSaniye: paket.sureDoldu ? 0 : paket.kalan,
     yeni: paket.yeni,
     sureDoldu: paket.sureDoldu,
+    ipucu: paket.ipucu,
   );
 }
 

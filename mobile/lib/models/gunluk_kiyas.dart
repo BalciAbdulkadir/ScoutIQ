@@ -72,6 +72,7 @@ const kusursuzCumleleri = {
   'izgara': 'Dokuz kutunun dokuzu da dolu. Kusursuz bir tahta!',
   'bingo': 'Kartta boş kutu kalmadı. Tam bingo!',
   'top10': 'Listenin onunu da buldun. Kusursuz!',
+  'kariyer': 'Beş kariyerin beşini de bildin. Kusursuz!',
 };
 
 KiyasCumlesi kiyasCumlesi(GunlukKiyas k) {
