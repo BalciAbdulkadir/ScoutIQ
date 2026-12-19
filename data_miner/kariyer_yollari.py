@@ -39,12 +39,17 @@ YOL (her oyuncu)
   4. Durak, oyuncu o dönemde ailenin A takımında en az 1 resmi maça çıktıysa gösterilir. Maç kaynağı (dokümandan farkı):
      oyuncu_sezon_istatistikleri sadece beyaz listedeki turnuvaları tutar (6 lig, Avrupa kupaları, 6 ülkenin kupaları);
      Malmö, Ajax gibi kulüplerin maçları orada yoktur. Bu yüzden önce sezon istatistiğine (durağın sezonlarında A takım
-     maçı), o yoksa oyuncu_kulup_istatistikleri'ne (bütün turnuvalar; A takımda maçı var ve ilk–son sezonu durağın
-     sezonlarıyla kesişiyor) bakılır. Dönemin sezonları efsaneler.py'deki gelis_sezonu / ayrilis_sezonu ile bulunur;
-     başlangıç sezonu bitişten sonraysa (aynı gün dönüp giden kiralık dönüşü) durakta maç yoktur.
-     İstisna: durağa giriş bedelli bir transfer ya da kiralıksa maçsız da gösterilir.
-     Oyuncunun hiç istatistiği yoksa (onem_verisi_cekim_tarihi boş ve satır yok) durak, A takımın kendisine (altyapı
-     değil) internal olmayan bir hareketle girildiyse gösterilir.
+     maçı) bakılır. oyuncu_kulup_istatistikleri (bütün turnuvalar, bütün dönemlerin toplamı) sadece o kulüpteki sezon
+     istatistiği toplamı kulüp toplamının yarısından azsa (maçlar çoğunlukla beyaz liste dışında) kullanılır: A takımda
+     maçı var ve ilk–son sezonu durağın sezonlarıyla kesişiyorsa durak gösterilir. Yoksa kiralıktan dönüp oynamadan
+     giden oyuncunun dönüş durağı, kulübün başka dönemindeki maçlar yüzünden görünürdü.
+     Dönemin sezonları efsaneler.py'deki gelis_sezonu / ayrilis_sezonu ile bulunur; başlangıç sezonu bitişten sonraysa
+     (aynı gün dönüp giden kiralık dönüşü) durakta maç yoktur.
+     İstisna: A takımın kendisine (altyapısına değil) bedelli bir transfer ya da kiralıkla girildiyse maçsız da
+     gösterilir.
+     Maç verisi yoksa durak, A takımın kendisine internal olmayan bir hareketle girildiyse gösterilir. Maç verisi yok:
+     oyuncunun hiç istatistiği yok (onem_verisi_cekim_tarihi boş ve satır yok) ya da durak 2000'den ve oyuncunun ilk
+     istatistik sezonundan önce bitiyor ve o kulüpte hiç istatistik satırı yok (efsanelerin eski kulüpleri).
   5. Gösterilmeyen duraklar atılır, art arda aynı aile kaldıysa yine birleşir.
   6. Kiralık: birleşen durağın bütün girişleri (internal hariç) kiralıksa "K". Kiralık + satın alma tek durak, K'siz.
   7. Yıllar: başlangıç, A takımdaki ilk maçın sezonu (durağa giriş yılından önce olamaz; bilinmiyorsa giriş yılı); ilk
@@ -57,6 +62,8 @@ TUTARLILIK (soru adayları; biri tutmazsa sebep 'tutarsiz', kariyer_tutarsiz.csv
   - kariyer_gecmisi'ndeki her kulüp yolda olmalı. Dokümandan farkı: sadece mac_sayisi > 0 olanlar (kadroda görünüp hiç
     oynamayan oyuncunun durağı kural gereği gösterilmez).
   - Güncel kulübü biliniyorsa ve sahte değilse son durak o kulüp olmalı.
+  - Yoldaki her kulüp kariyer_kulupleri'nde olmalı (kariyer_yollari.kulup_tm_id yabancı anahtar; yoksa --kulupler
+    tekrar çalıştırılır). Bu oyuncunun yol satırları yazılmaz, imzası yazılır.
   - İlk durağın yılı belli olmalı ve doğum yılından en az 15 sonra olmalı.
 
 UYGUNLUK (kariyer_yolu_ozet.uygun; uygun değilse sebep, bu öncelikle):
@@ -101,6 +108,8 @@ SORU_KADEMELERI = ("unlu", "bilinen", "diger")
 MIN_FARKLI_KULUP = 3
 MAX_DURAK = 12
 TUTARLILIK_MIN_MAC = 10
+VERI_ONCESI_SEZON = 2000  # Bu sezondan önce biten ve istatistiği olmayan durak "maç verisi yok" sayılır
+KULUP_IST_ORANI = 0.5  # Sezon istatistiği kulübün toplam maçının bu oranından azsa maçlar beyaz liste dışında demektir
 MIN_ILK_DURAK_YASI = 15
 UNLU_UYARI_ESIGI = 250
 EMEKLI_SEZON_ARALIGI = 2  # Son bu kadar sezondur maçı olmayan, güncel kulübü bilinmeyen oyuncunun son durağı kapanır
@@ -125,7 +134,7 @@ ONEK = re.compile(r"^Jong\s+", re.IGNORECASE)
 EK_ALT_TAKIM = re.compile(r"\bJgd\.?$|\bJuv\.?$|\bRes\.?$|\bNext Gen$", re.IGNORECASE)
 # Eki atınca ana takımın adı çıkmayan özel adlar
 OZEL_ANA_AD = [
-    (re.compile(r"castilla", re.IGNORECASE), "Real Madrid"),
+    (re.compile(r"^(real madrid )?castilla$", re.IGNORECASE), "Real Madrid"),
     (re.compile(r"^bar(ç|c)a atl(è|e)tic$|^barcelona atl(è|e)tic$", re.IGNORECASE), "Barcelona"),
     (re.compile(r"^bilbao athletic$", re.IGNORECASE), "Athletic Bilbao"),
 ]
@@ -339,24 +348,36 @@ def yol_kur(veri, kulupler, bugun, gunluk=None):
     def sezon_maci(aile_id, ilk_s, son_s):
         return sum(m for (k, s), m in veri.sezon_mac.items() if k == aile_id and ilk_s <= s <= son_s)
 
+    sezon_toplam = Counter()
+    for (k, _s), m in veri.sezon_mac.items():
+        sezon_toplam[k] += m
+    ilk_veri_sezonu = min([s for (_k, s) in veri.sezon_mac] + [v[1] for v in veri.kulup_ist.values()
+                                                                if v[1] is not None], default=ARTI_SONSUZ)
+
     def gorunur_mu(d):
         ilk_s, son_s = d.sezonlar()
         bos = ilk_s > son_s or (d.bas is not None and d.son is not None and d.son <= d.bas)
+        kist = veri.kulup_ist.get(d.aile)
         if not bos:
             mac = sezon_maci(d.aile, ilk_s, son_s)
             if mac > 0:
                 return True, f"sezon istatistiği {mac} maç"
-            kist = veri.kulup_ist.get(d.aile)
-            if kist and kist[0] > 0:
+            # Kulüp istatistiği bütün dönemleri toplar: sadece kulübün maçları çoğunlukla beyaz liste dışındaysa
+            # (Malmö, Ajax gibi) ona bakılır. Yoksa sezon istatistiğinin "bu dönemde 0 maç"ı geçerlidir.
+            if kist and kist[0] > 0 and sezon_toplam[d.aile] < KULUP_IST_ORANI * kist[0]:
                 k_ilk, k_son = kist[1], kist[2]
                 if k_ilk is None or k_son is None or (k_ilk <= son_s and k_son >= ilk_s):
                     return True, f"kulüp istatistiği {kist[0]} maç ({k_ilk}–{k_son})"
         for p in d.parcalar:
-            if p.tip in ("transfer", "loan") and (p.bedel or 0) > 0:
+            if p.kulup == d.aile and p.tip in ("transfer", "loan") and (p.bedel or 0) > 0:
                 return True, f"bedelli giriş ({p.bedel})"
-        if not veri.veri_var and not bos:
+        # Maç verisi yok: oyuncunun hiç istatistiği yok ya da durak istatistiklerden (ve 2000'den) önce bitiyor ve bu
+        # kulüpte hiç satırı yok (efsanelerin eski kulüpleri)
+        veri_yok = not veri.veri_var or (
+            son_s < VERI_ONCESI_SEZON and son_s < ilk_veri_sezonu and not kist and not sezon_toplam[d.aile])
+        if veri_yok and not bos:
             if any(p.kulup == d.aile and p.tip != "internal" for p in d.parcalar):
-                return True, "istatistik yok, A takıma giriş"
+                return True, "maç verisi yok, A takıma giriş"
         return False, "A takımda bu dönemde maç yok" if not bos else "süresiz dönem"
 
     yaz("Duraklar (sahte atıldı, aynı aile birleşti):")
@@ -423,7 +444,8 @@ def yol_kur(veri, kulupler, bugun, gunluk=None):
         if b.get("sahte") or b.get("ana_tm_id"):
             continue
         if mac >= TUTARLILIK_MIN_MAC and kulup_tm_id not in yoldakiler:
-            sonuc.sorunlar.append(f"istatistikte {mac} maç, yolda yok: {ad(kulup_tm_id)} ({kulup_tm_id})")
+            sonuc.sorunlar.append(f"istatistikte {TUTARLILIK_MIN_MAC}+ maç, yolda yok: {ad(kulup_tm_id)} "
+                                  f"({kulup_tm_id}, {mac} maç)")
     for kulup_tm_id in sorted(veri.kariyer_kulupleri):
         if aile(kulup_tm_id) not in yoldakiler:
             sonuc.sorunlar.append(f"kariyer_gecmisi'nde var, yolda yok: {ad(kulup_tm_id)} ({kulup_tm_id})")
@@ -432,7 +454,8 @@ def yol_kur(veri, kulupler, bugun, gunluk=None):
         if ilk_yil is None:
             sonuc.sorunlar.append("ilk durağın yılı bilinmiyor")
         elif veri.dogum_yili and ilk_yil < veri.dogum_yili + MIN_ILK_DURAK_YASI:
-            sonuc.sorunlar.append(f"ilk durak {ilk_yil}, doğum {veri.dogum_yili}")
+            sonuc.sorunlar.append(f"ilk durak doğumdan {MIN_ILK_DURAK_YASI} yıl önce: {ilk_yil}, "
+                                  f"doğum {veri.dogum_yili}")
 
     # Zincir kopukluğu (sadece rapor): bir transferin çıktığı kulüp, öncekinin gittiği kulüp değil
     for onceki, sonraki in zip(transferler, transferler[1:]):
@@ -448,6 +471,10 @@ def yol_kur(veri, kulupler, bugun, gunluk=None):
     for s in sonuc.sorunlar:
         yaz(f"   !! {s}")
     return sonuc
+
+
+def sorun_turu(sorun):
+    return sorun.split(":")[0]
 
 
 def yol_duragi_yazisi(d):
@@ -847,6 +874,10 @@ def yollari_hesapla(yaz):
                         if tm is not None:
                             kulup_sayaci[tm] += 1
                 sonuc = yol_kur(veri, kulupler, bugun)
+                tabloda_yok = sorted({d["aile"] for d in sonuc.duraklar if d["aile"] not in kulupler})
+                if tabloda_yok:
+                    # kariyer_yollari.kulup_tm_id yabancı anahtardır: yol satırı yazılamaz (--kulupler tekrar)
+                    sonuc.sorunlar.append("kulüp kariyer_kulupleri'nde yok: " + ", ".join(map(str, tabloda_yok)))
                 uygun, sebep = uygunluk(o, sonuc, bool(veri.transferler), kulupler, yasakli_o, yasakli_u)
                 im = imza(sonuc.duraklar)
                 imzalar[o["id"]] = im
@@ -856,6 +887,7 @@ def yollari_hesapla(yaz):
                                 "sebep": sebep})
                 if aday:
                     sonuclar[o["id"]] = (o, sonuc, uygun, sebep)
+                if aday and not tabloda_yok:
                     yollar.extend({"oyuncu_id": o["id"], "sira": d["sira"], "kulup_tm_id": d["aile"],
                                    "baslangic_yili": d["baslangic"], "bitis_yili": d["bitis"],
                                    "kiralik": d["kiralik"], "mac": min(d["mac"], 32767) if d["mac"] else None}
@@ -872,10 +904,11 @@ def yollari_hesapla(yaz):
         print("\nDurduruldu. Tekrar çalıştırınca bütün yollar baştan hesaplanır (yazılmış olanlar yeniden yazılır).")
         exit(1)
 
-    rapor_yaz(sonuclar, imzalar, kulupler, kulup_sayaci, notlar, yaz)
+    isimler = {o["id"]: (o["isim"], o.get("kademe_override") or o.get("kademe") or "-") for o in oyuncular}
+    rapor_yaz(sonuclar, imzalar, isimler, kulupler, kulup_sayaci, notlar, yaz)
 
 
-def rapor_yaz(sonuclar, imzalar, kulupler, kulup_sayaci, notlar, yazildi):
+def rapor_yaz(sonuclar, imzalar, isim_kademe, kulupler, kulup_sayaci, notlar, yazildi):
     def kademe(o):
         return o.get("kademe_override") or o.get("kademe")
 
@@ -894,6 +927,11 @@ def rapor_yaz(sonuclar, imzalar, kulupler, kulup_sayaci, notlar, yazildi):
         sebepler = Counter(e for u, e in kayitlar if not u)
         dagilim = ", ".join(f"{e} {sebepler[e]}" for e in SEBEP_SIRASI if sebepler[e]) or "-"
         satirlar.append(f"  {k}: {len(kayitlar)} oyuncu, uygun {uygun_sayisi[k]}; uygun değil: {dagilim}")
+    satirlar.append("Tutarsızlık türleri (soru kademesi; bir oyuncuda birden fazla olabilir):")
+    for k in SORU_KADEMELERI:
+        turler = Counter(t for o, s, _u, _e in sonuclar.values() if kademe(o) == k
+                         for t in {sorun_turu(x) for x in s.sorunlar})
+        satirlar.append(f"  {k}: " + (", ".join(f"{t} {n}" for t, n in turler.most_common()) or "-"))
     satirlar += [f"Notlar (soru kademesi ve diğerleri): emeklilik kaydı olmayıp kapanan son durak "
                  f"{notlar['emeklilik_kaydi_yok']}, bitiş yılı bilinmeyen {notlar['bitis_yili_bilinmiyor']}, "
                  f"transfer zinciri kopuk {notlar['zincir_kopuk']}", ""]
@@ -914,10 +952,8 @@ def rapor_yaz(sonuclar, imzalar, kulupler, kulup_sayaci, notlar, yazildi):
     ortak = sorted(((im, ids) for im, ids in gruplar.items() if len(ids) > 1 and uygunlar & set(ids)),
                    key=lambda g: (-len(g[1]), g[0]))
     satirlar.append(f"Aynı yolu paylaşan gruplar (uygun oyuncusu olan): {len(ortak)} (ilk 50)")
-    isim_kademe = {oid: (o["isim"], kademe(o)) for oid, (o, _s, _u, _e) in sonuclar.items()}
     for im, ids in ortak[:50]:
-        adlar = ", ".join(f"{isim_kademe[i][0]} ({isim_kademe[i][1]})" if i in isim_kademe else "(cevap/diğer)"
-                          for i in ids)
+        adlar = ", ".join(f"{isim_kademe[i][0]} ({isim_kademe[i][1]})" for i in ids)
         yol = " > ".join((kulupler.get(int(t)) or {}).get("isim", t) for t in im.split(">"))
         satirlar.append(f"  {yol}: {adlar}")
     satirlar.append("")
