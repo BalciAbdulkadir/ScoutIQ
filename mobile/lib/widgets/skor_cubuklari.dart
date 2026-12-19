@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 
@@ -31,7 +32,7 @@ class SkorCubuklari extends StatelessWidget {
     final enCok = dagilim.values.fold<int>(0, (a, b) => a > b ? a : b);
 
     return Semantics(
-      label: 'Skor dağılımı',
+      label: ceviri('comparison.distribution_semantics'),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [

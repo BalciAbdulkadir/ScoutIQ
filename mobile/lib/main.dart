@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dil/dil.dart';
+import 'dil/dil_secimi.dart';
 import 'providers/auth_provider.dart';
 import 'screens/guncelleme_screen.dart';
 import 'screens/login_screen.dart';
@@ -24,6 +26,8 @@ const String supabaseAnonKey = 'sb_publishable_xhDtRHqO7jGZ_foxKyUYAw_73Li9Pim';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  seciliDil = await baslangicDili(PlatformDispatcher.instance.locale);
 
   // Supabase'i başlatıyoruz
   await Supabase.initialize(
@@ -84,7 +88,7 @@ class FootyLoreApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return DilDegisinceCiz(child: MaterialApp(
       title: 'FootyLore',
       debugShowCheckedModeBanner: false,
       theme: uygulamaTemasi(),
@@ -107,12 +111,12 @@ class FootyLoreApp extends StatelessWidget {
                 body: Center(child: CircularProgressIndicator()),
               ),
               error: (error, stack) => Scaffold(
-                body: Center(child: Text('Hata: $error')),
+                body: Center(child: Text(ceviri('common.error_details', {'error': '$error'}))),
               ),
             );
           },
         ),
       ),
-    );
+    ));
   }
 }

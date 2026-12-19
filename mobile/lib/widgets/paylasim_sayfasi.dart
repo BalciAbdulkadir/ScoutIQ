@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../services/analitik.dart';
 import '../services/kart_paylasimi.dart';
@@ -105,7 +106,7 @@ class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
       await ref.read(kartPaylasiciProvider).paylas(yol, widget.metin);
       _analitik(bicim.name);
     } catch (_) {
-      _bilgi = 'Paylaşım açılamadı.';
+      _bilgi = ceviri('share.failed');
     } finally {
       if (mounted) setState(() => _hazirlaniyor = false);
     }
@@ -128,14 +129,14 @@ class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
               decoration: BoxDecoration(color: Renkler.kenar, borderRadius: BorderRadius.circular(2)),
             ),
             const SizedBox(height: 14),
-            Text('Sonucunu paylaş', style: Yazi.baslik(22, kalinlik: FontWeight.w900)),
+            Text(ceviri('share.title'), style: Yazi.baslik(22, kalinlik: FontWeight.w900)),
             const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _SekmeHapi('Hikaye', secili: _secili == KartBicimi.hikaye, onTap: () => _sec(KartBicimi.hikaye)),
+                _SekmeHapi(ceviri('share.format_story'), secili: _secili == KartBicimi.hikaye, onTap: () => _sec(KartBicimi.hikaye)),
                 const SizedBox(width: 8),
-                _SekmeHapi('Kare', secili: _secili == KartBicimi.kare, onTap: () => _sec(KartBicimi.kare)),
+                _SekmeHapi(ceviri('share.format_square'), secili: _secili == KartBicimi.kare, onTap: () => _sec(KartBicimi.kare)),
               ],
             ),
             const SizedBox(height: 16),
@@ -147,7 +148,7 @@ class _PaylasimSayfasiState extends ConsumerState<PaylasimSayfasi> {
               child: FilledButton.icon(
                 onPressed: _hazirlaniyor ? null : _paylas,
                 icon: _hazirlaniyor ? const _Yukleniyor(renk: Renkler.metinSoluk) : const Icon(Icons.share_rounded),
-                label: const Text('Paylaş'),
+                label: Text(ceviri('share.button')),
               ),
             ),
             if (_bilgi case final bilgi?) ...[

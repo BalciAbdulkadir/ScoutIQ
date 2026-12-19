@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/kariyer.dart';
 import '../models/oyuncu_oneri.dart';
 import '../services/analitik.dart';
@@ -210,7 +211,7 @@ class KariyerNotifier extends Notifier<KariyerState> {
       _hataKaydet(e, iz, OyunIslemi.hamle);
       if (!ref.mounted) return null;
       state = state.copyWith(gonderiliyor: false);
-      return 'İpucu açılamadı. İnternet bağlantını kontrol edip tekrar dene.';
+      return ceviri('career.hint_failed');
     }
   }
 

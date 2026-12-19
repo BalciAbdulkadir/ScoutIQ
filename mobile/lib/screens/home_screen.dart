@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/oyun_modu.dart';
 import '../models/puan.dart';
 import '../models/seri.dart';
@@ -49,7 +50,7 @@ class HomeScreen extends ConsumerWidget {
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('${mod.baslik} henüz hazır değil.')));
+      ..showSnackBar(SnackBar(content: Text(ceviri('home.game_not_ready', {'game': mod.baslik}))));
   }
 
   @override
@@ -134,7 +135,7 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          kullanici != null ? 'Merhaba, ${kullanici.ilkAd}' : 'Merhaba',
+                          kullanici != null ? ceviri('home.hello_name', {'name': kullanici.ilkAd}) : ceviri('home.hello'),
                           style: Yazi.tebesir(26, kalinlik: FontWeight.w400),
                         ),
                       ),
@@ -161,7 +162,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   const SizedBox(height: 14),
                   Text(
-                    'gece yarısı tahta silinir, yeni oyunlar yazılır',
+                    ceviri('home.midnight_note'),
                     textAlign: TextAlign.center,
                     style: Yazi.tebesir(15, renk: Renkler.metinSoluk, kalinlik: FontWeight.w400),
                   ),
@@ -240,7 +241,7 @@ class BugunkuPuanRozeti extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Semantics(
       button: true,
-      label: 'Bugün $puan puan, sıralamayı aç',
+      label: ceviri('home.today_points_semantics', {'count': puan}),
       child: ExcludeSemantics(
         child: InkWell(
           onTap: () => liderligiAc(ref, donem: LiderlikDonemi.gun),

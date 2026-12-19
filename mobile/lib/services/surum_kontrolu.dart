@@ -4,6 +4,7 @@ import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../dil/dil.dart';
 
 // Zorunlu güncelleme (041_yayin_oncesi.sql). Uygulama açılışta, girişten önce sunucudaki en düşük sürüm kodunu okur.
 // Telefondaki sürüm kodu (pubspec.yaml'da "+"dan sonraki sayı) bundan küçükse "Güncelleme gerekli" sayfası açılır.
@@ -11,8 +12,8 @@ import 'package:url_launcher/url_launcher.dart';
 // Ayrıca (sadece Android) Play'e sorulur: Play'de daha yeni bir FootyLore sürümü varsa aynı sayfa kendiliğinden açılır,
 // her sürümde sunucudaki sınırı yükseltmek gerekmez. Sunucudaki sınır yedek olarak kalır.
 
-const varsayilanGuncellemeMesaji = "Bu sürüm artık desteklenmiyor. Oynamaya devam etmek için FootyLore'u güncelle.";
-const playGuncellemeMesaji = "FootyLore'un yeni sürümü çıktı. Oynamaya devam etmek için güncelle.";
+String get varsayilanGuncellemeMesaji => ceviri('update.unsupported');
+String get playGuncellemeMesaji => ceviri('update.new_version');
 
 // Saf karşılaştırma. Sürüm kodu sayı değilse ya da sunucu sınır vermediyse güncelleme istenmez (uygulama engellenmez).
 bool guncellemeGerekli({required String surumKodu, required int? enDusukSurumKodu}) {
@@ -21,10 +22,10 @@ bool guncellemeGerekli({required String surumKodu, required int? enDusukSurumKod
   return kod < enDusukSurumKodu;
 }
 
-// Gösterilecek mesaj: sunucudaki mesaj boşsa uygulamanın kendi mesajı
+// Gösterilecek mesaj: sunucudaki mesaj (Türkçe yazılır) boşsa ya da uygulama Türkçe değilse uygulamanın kendi mesajı
 String guncellemeMesaji(String? sunucuMesaji) {
   final mesaj = sunucuMesaji?.trim() ?? '';
-  return mesaj.isEmpty ? varsayilanGuncellemeMesaji : mesaj;
+  return mesaj.isEmpty || seciliDil != 'tr' ? varsayilanGuncellemeMesaji : mesaj;
 }
 
 typedef SurumSarti = ({int enDusukSurumKodu, String? mesaj});

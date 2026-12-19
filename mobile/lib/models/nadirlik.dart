@@ -1,15 +1,17 @@
+import '../dil/dil.dart';
+
 // Oyun bitince gösterilen nadirlik (Izgara) ve kutu oranları (Bingo), 062. Sayılar aynı günlük oyunu bitiren ve
 // liderlikte gizli olmayan oyunculardan sunucuda hesaplanır; bitiren 10 kişiden azsa (yeterli = false) yüzdeler gelmez.
 // Izgara'da bir kutuyu dolduran 5 kişiden azsa o kutunun yüzdesi de gelmez (065). Puanı etkilemez.
 
 // Kutudaki yüzde: 0 sunucuda "%1'in altı" demektir
-String yuzdeYazisi(int yuzde) => yuzde < 1 ? '<%1' : '%$yuzde';
+String yuzdeYazisi(int yuzde) => yuzde < 1 ? ceviri('format.percent_under_one') : yuzdeMetni(yuzde);
 
 // Izgara'da en az bu yüzdeyle yazılan oyuncu nadir sayılır: hapı vurgu renginde
 const nadirEsigi = 10;
 
-const nadirlikEsikMetni = 'Nadirlik için en az 10 kişinin bitirmesi gerekiyor';
-const azDolduranMetni = 'Bu kutuyu az kişi doldurdu';
+String get nadirlikEsikMetni => ceviri('rarity.needs_players');
+String get azDolduranMetni => ceviri('rarity.few_filled');
 
 class NadirlikOyuncusu {
   final String isim;

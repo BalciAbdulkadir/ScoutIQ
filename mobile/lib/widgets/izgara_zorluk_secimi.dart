@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/izgara.dart';
 import '../models/oyun_modu.dart';
 import '../models/puan.dart';
@@ -175,7 +176,7 @@ Future<void> izgaraAc(BuildContext context, WidgetRef ref) async {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => ZorlukSureSecimSayfasi(
-        oyunAdi: 'FL Izgara',
+        oyunAdi: oyunAdiMetni('izgara'),
         oyun: 'izgara',
         cizim: TebesirCizimi.izgara,
         zorluklar: [for (final z in IzgaraZorlugu.values) (ad: z.ad, aciklama: z.aciklama)],
@@ -302,7 +303,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
       child: TextButton(
         onPressed: () => setState(() => _onizlemede = true),
         style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil, padding: EdgeInsets.zero),
-        child: const Text('← Kurallara dön'),
+        child: Text(ceviri('setup.back_to_rules')),
       ),
     );
   }
@@ -317,7 +318,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _baslik(aciklama: zorluksuz ? 'Tek mod · günde bir oyun' : 'Kolay, Orta ya da Zor · günde bir zorluk'),
+          _baslik(aciklama: zorluksuz ? ceviri('setup.single_mode_note') : ceviri('setup.difficulty_note')),
           Flexible(
             child: SingleChildScrollView(child: OyunKurallari(onizleme: onizleme, cizim: widget.cizim)),
           ),
@@ -329,12 +330,12 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
                 : () => setState(() => _onizlemede = false),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             child: Text(Yazi.buyuk(_secimsiz
-                ? 'Anladım · başla'
+                ? ceviri('setup.got_it_start')
                 : widget.canSecimi
-                    ? 'Anladım · mod seç'
+                    ? ceviri('setup.got_it_mode')
                     : zorluksuz
-                        ? 'Anladım · süre seç'
-                        : 'Anladım · zorluk seç')),
+                        ? ceviri('setup.got_it_timer')
+                        : ceviri('setup.got_it_difficulty'))),
           ),
         ],
       ),
@@ -348,9 +349,9 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _baslik(aciklama: 'Bugün yalnızca bir zorluk oynayabilirsin.'),
+        _baslik(aciklama: ceviri('setup.one_difficulty_today')),
         _kurallaraDon(),
-        _adim('1 · Zorluk seç'),
+        _adim(ceviri('setup.step_difficulty')),
         for (var i = 0; i < zorluklar.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
           _SecimSatiri(
@@ -374,27 +375,27 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _baslik(aciklama: 'Nasıl oynamak istediğini seç.'),
+        _baslik(aciklama: ceviri('setup.choose_mode_hint')),
         _kurallaraDon(),
-        _adim('Mod seç'),
+        _adim(ceviri('setup.choose_mode')),
         _SecimSatiri(
-          baslik: '3 Can',
-          aciklama: 'Listede olmayan oyuncu bir can götürür. Puan kazanırsın.',
-          carpan: 'puanlı',
+          baslik: ceviri('setup.lives_title'),
+          aciklama: ceviri('setup.lives_body'),
+          carpan: ceviri('setup.with_points'),
           onTap: () => sec(false),
         ),
         const SizedBox(height: 8),
         _SecimSatiri(
-          baslik: 'Cansız',
-          aciklama: 'İstediğin kadar tahmin et, sadece eğlence için. Puan ve liderlik tablosu yok.',
-          carpan: 'puansız',
+          baslik: ceviri('setup.no_lives_title'),
+          aciklama: ceviri('setup.no_lives_body'),
+          carpan: ceviri('setup.without_points'),
           carpanRengi: Renkler.metinSoluk,
           onTap: () => sec(true),
         ),
         const SizedBox(height: 14),
-        const Text(
-          'Başladıktan sonra bugün mod değiştirilemez.',
-          style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.35),
+        Text(
+          ceviri('setup.mode_locked'),
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.35),
         ),
       ],
     );
@@ -402,12 +403,12 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
 
   // "En fazla 360 puan" ya da süresizde "Süresiz oyunlar tabloya girmez"
   String _puanOzeti(int? zorluk, OyunSuresi sure) {
-    if (sure.saniye == null) return 'Süresiz oyunlar tabloya girmez';
+    if (sure.saniye == null) return ceviri('setup.untimed_no_board');
     final oyun = widget.oyun;
     final enFazla = oyun == null
         ? null
         : enFazlaPuan(oyun: oyun, zorluk: zorluk == null ? null : _zorlukKodlari[zorluk], sure: sure.saniye);
-    return enFazla == null ? 'Bu süreyle puan kazanırsın' : 'En fazla ${binlik(enFazla)} puan';
+    return enFazla == null ? ceviri('setup.timer_earns_points') : ceviri('setup.max_points', {'count': enFazla});
   }
 
   Widget _sureAdimi(int? zorluk) {
@@ -421,7 +422,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
       final saniye = s.saniye;
       // Puan çarpanı; süresiz oyun puansızdır
       final carpanYazisi = Text(
-        saniye == null ? 'puansız' : '×${carpanMetni(sureCarpanlari[saniye] ?? 1)}',
+        saniye == null ? ceviri('setup.without_points') : '×${carpanMetni(sureCarpanlari[saniye] ?? 1)}',
         style: Yazi.tebesir(16, renk: saniye == null ? Renkler.metinSoluk : Renkler.vurgu, kalinlik: FontWeight.w400),
       );
       return Expanded(
@@ -442,7 +443,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
                 children: [
                   Text(saniye == null ? '∞' : '$saniye', style: Yazi.tebesir(30, renk: secili ? Renkler.vurgu : Renkler.metin)),
                   if (!dar) const SizedBox(width: 6),
-                  Text(Yazi.buyuk(saniye == null ? 'süresiz' : 'saniye'), style: Yazi.etiket(boyut: 10)),
+                  Text(Yazi.buyuk(saniye == null ? ceviri('setup.untimed_unit') : ceviri('setup.seconds_unit')), style: Yazi.etiket(boyut: 10)),
                   // Dar kutuda alta yazılır; geniş kutuda sağa yaslanır ve sığmazsa küçülür
                   if (dar) ...[const SizedBox(height: 4), carpanYazisi]
                   else ...[
@@ -467,7 +468,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _baslik(aciklama: 'Süreyi seç, sonra başla.', secilenZorluk: zorlukAdi),
+        _baslik(aciklama: ceviri('setup.choose_timer_hint'), secilenZorluk: zorlukAdi),
         if (zorlukAdi == null) _kurallaraDon(),
         if (zorlukAdi != null)
           Align(
@@ -478,10 +479,10 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
                 _sure = null;
               }),
               style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil, padding: EdgeInsets.zero),
-              child: const Text('← Zorluğu değiştir'),
+              child: Text(ceviri('setup.change_difficulty')),
             ),
           ),
-        _adim(zorlukAdi == null ? 'Süre seç' : '2 · Süre seç'),
+        _adim(zorlukAdi == null ? ceviri('setup.choose_timer') : ceviri('setup.step_timer')),
         // Üç ya da daha az seçenek tek satırda, dört seçenek iki satırda
         for (final (i, satir) in _satirlar(widget.sureler).indexed) ...[
           if (i > 0) const SizedBox(height: 8),
@@ -495,9 +496,8 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
         const SizedBox(height: 14),
         Text(
           zorlukAdi == null
-              ? 'Süre bütün oyun içindir ve oyundan çıksan da işler. Süre bitmediyse kaldığın yerden devam edersin.'
-              : 'Başladıktan sonra bugün başka zorluk ya da süre seçilemez. Süre oyundan çıksan da işler; '
-                  'bitmediyse kaldığın yerden devam edersin.',
+              ? ceviri('setup.timer_runs')
+              : ceviri('setup.choice_locked'),
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.35),
         ),
       ],
@@ -514,7 +514,7 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
           // Süre seçilmeden de yer tutar: seçim yapınca sayfanın boyu değişmesin
           const SizedBox(height: 12),
           Text(
-            sure == null ? 'Süre seç, puanını gör' : _puanOzeti(zorluk, sure),
+            sure == null ? ceviri('setup.choose_timer_points') : _puanOzeti(zorluk, sure),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -525,9 +525,13 @@ class _ZorlukSureSecimSayfasiState extends State<ZorlukSureSecimSayfasi> {
             onPressed: sure == null ? null : () => Navigator.pop(context, (zorluk: zorluk, sure: sure, cansiz: false)),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             child: Text(
-              sure == null
-                  ? 'SÜRE SEÇ'
-                  : Yazi.buyuk(zorlukAdi == null ? '${sure.ad} başla' : '$zorlukAdi · ${sure.ad} başla'),
+              Yazi.buyuk(
+                sure == null
+                    ? ceviri('setup.choose_timer')
+                    : zorlukAdi == null
+                        ? ceviri('setup.start_timer', {'timer': sure.ad})
+                        : ceviri('setup.start_difficulty_timer', {'difficulty': zorlukAdi, 'timer': sure.ad}),
+              ),
             ),
           ),
         ],

@@ -48,6 +48,9 @@ namespace ScoutIQ.API.Oyunlar
         public const int SupheliYazilan = 5;
 
         public const string DonemAltBasligi = "Aynı oyuncunun ayrı dönemleri ayrı satırdır";
+        public const string SezonKadrolari = "Sezon kadrolarına göre";
+        public const string DunyaKupasiVeEuro = "Dünya Kupası ve EURO kadroları";
+        public const string DunyaKupasiVeCopa = "Dünya Kupası ve Copa América kadroları";
         public const string SupheliNedeni = "sezon ortası numara eksik olabilir";
 
         // Dönem ipucu: 2019/20-2022/23 -> "2019–2023"
@@ -99,7 +102,7 @@ namespace ScoutIQ.API.Oyunlar
             Top10SoruSecici.OyuncuBilgisi? o = null;
             var id = d.OyuncuId != null && veri.Oyuncular.TryGetValue(d.OyuncuId, out o) ? d.OyuncuId : null;
             // Kronolojik: son sezonu yeni olan üstte, eşitse sonra başlayan üstte
-            return new Kayit(id, o?.Isim ?? d.Isim, o?.Uyruk, d.Son, -d.Ilk, null, ipucu);
+            return Kayit.Yaz(id, o?.Isim ?? d.Isim, o?.Uyruk, d.Son, -d.Ilk, null, new Yazi[] { ipucu });
         }
 
         private IEnumerable<ListeAdayi> Kulupler(Top10SoruSecici.Veri veri, DateTime bugun, int numara)
@@ -160,10 +163,11 @@ namespace ScoutIQ.API.Oyunlar
                 }
 
                 var kayitlar = donemler.Select(d => Yap(veri, d, Top10FormaMetinleri.Donem(d.Ilk, d.Son))).ToList();
-                yield return new ListeAdayi(Sablon, kulup, $"{bulunma} {numara} numarayı giyen son 10 oyuncu",
-                    $"Sezon kadrolarına göre · {Top10SezonMetinleri.Sezon(pencere)}–{Top10SezonMetinleri.Sezon(son)} · " +
-                    Top10FormaMetinleri.DonemAltBasligi,
-                    kayitlar, KaynakVeri, RedNedeni: red, AdayNedeni: adayNedeni);
+                yield return ListeAdayi.Yaz(Sablon, kulup, Metinler.Yaz($"{bulunma} {numara} numarayı giyen son 10 oyuncu",
+                        "top10.title.club_shirt_number", ("club", Top10SezonMetinleri.Kulup(kulup)), ("number", $"{numara}")),
+                    Top10Notlari.Alt(Top10FormaMetinleri.SezonKadrolari, $"{Top10SezonMetinleri.Sezon(pencere)}–{Top10SezonMetinleri.Sezon(son)}",
+                        Top10FormaMetinleri.DonemAltBasligi),
+                    kayitlar, KaynakVeri, redNedeni: red, adayNedeni: adayNedeni);
             }
         }
 
@@ -226,11 +230,12 @@ namespace ScoutIQ.API.Oyunlar
                 int pencere = ilk10.Min(d => d.Ilk);
                 int son = ilk10.Max(d => d.Son);
                 var ad = Top10FormaMetinleri.UlkeAdi[uyruk];
-                var turnuvalar = Top10FormaMetinleri.GuneyAmerika.Contains(uyruk) ? "Dünya Kupası ve Copa América" : "Dünya Kupası ve EURO";
+                var turnuvalar = Top10FormaMetinleri.GuneyAmerika.Contains(uyruk) ? Top10FormaMetinleri.DunyaKupasiVeCopa : Top10FormaMetinleri.DunyaKupasiVeEuro;
                 var kayitlar = oyuncular.Select(d => Yap(veri, d, Top10FormaMetinleri.TurnuvaYillari(d.Ilk, d.Son))).ToList();
-                yield return new ListeAdayi(Sablon, uyruk,
-                    $"{Top10KaynakMetinleri.MilliTakim(ad)}'nda {numara} numarayı giyen son 10 farklı oyuncu",
-                    $"{turnuvalar} kadroları · {pencere}–{son}", kayitlar, KaynakWikipedia);
+                yield return ListeAdayi.Yaz(Sablon, uyruk,
+                    Metinler.Yaz($"{Top10KaynakMetinleri.MilliTakim(ad)}'nda {numara} numarayı giyen son 10 farklı oyuncu",
+                        "top10.title.national_team_shirt_number", ("country", Metinler.Ulke(uyruk)), ("number", $"{numara}")),
+                    Top10Notlari.Alt(turnuvalar, $"{pencere}–{son}"), kayitlar, KaynakWikipedia);
             }
         }
     }

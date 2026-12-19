@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../models/oyun_modu.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -24,7 +25,7 @@ class OyunKurallari extends StatelessWidget {
         Text(onizleme.ozet, style: const TextStyle(color: Renkler.metin, fontSize: 15, height: 1.45)),
         Padding(
           padding: const EdgeInsets.only(top: 18, bottom: 10),
-          child: Text(Yazi.buyuk('Nasıl oynanır'), style: Yazi.etiket(renk: Renkler.vurgu)),
+          child: Text(Yazi.buyuk(ceviri('rules.how_to_play')), style: Yazi.etiket(renk: Renkler.vurgu)),
         ),
         for (final (i, kural) in onizleme.kurallar.indexed)
           Padding(
@@ -49,7 +50,7 @@ class OyunKurallari extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Text(Yazi.buyuk('Puan'), style: Yazi.etiket(renk: Renkler.vurgu)),
+              Text(Yazi.buyuk(ceviri('rules.points')), style: Yazi.etiket(renk: Renkler.vurgu)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -61,9 +62,9 @@ class OyunKurallari extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Her oyun günde bir kez oynanır. Oyundan çıksan da kaldığın yerden devam edersin.',
-          style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.35),
+        Text(
+          ceviri('rules.once_a_day'),
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5, height: 1.35),
         ),
       ],
     );
@@ -82,7 +83,7 @@ class KurallarDugmesi extends StatelessWidget {
     if (mod?.onizleme == null) return const SizedBox.shrink();
 
     return IconButton(
-      tooltip: 'Nasıl oynanır',
+      tooltip: ceviri('rules.how_to_play'),
       onPressed: () => kurallariGoster(context, mod!),
       icon: const Icon(Icons.help_outline_rounded, color: Renkler.metinIkincil),
     );
@@ -119,7 +120,7 @@ Future<void> kurallariGoster(BuildContext context, OyunModu mod) {
               FilledButton(
                 onPressed: () => Navigator.pop(context),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                child: Text(Yazi.buyuk('Oyuna dön')),
+                child: Text(Yazi.buyuk(ceviri('rules.back_to_game'))),
               ),
             ],
           ),

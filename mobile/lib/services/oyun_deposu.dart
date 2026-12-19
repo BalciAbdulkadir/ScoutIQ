@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../dil/dil.dart';
+import '../dil/sunucu_metni.dart';
 import '../models/bingo.dart';
 import '../models/bonservis_sorusu.dart';
 import '../models/gunluk_kiyas.dart';
@@ -27,13 +29,13 @@ class CevapBildirimHatasi implements Exception {
 
 // cevap_bildir'in hata ipucuna göre kullanıcı mesajı
 String cevapBildirimHataMesaji(String? hint) => switch (hint) {
-      'bildirim_siniri' => 'Bugün en fazla 10 bildirim yapabilirsin. Yarın tekrar dene.',
-      'bildirim_oyun_bitmedi' => 'Bildirim sadece bitmiş oyunda yapılabilir.',
-      'bildirim_uzun' => 'Yazdığın metin çok uzun.',
-      'bildirim_bos' => 'Bir oyuncu seç ya da ismini yaz.',
-      'bildirim_yer_gecersiz' => 'Bir kutu seç.',
-      'bildirim_oyuncu_yok' => 'Bu oyuncu bulunamadı.',
-      _ => 'Gönderilemedi. Bağlantını kontrol et.',
+      'bildirim_siniri' => ceviri('report.error_limit'),
+      'bildirim_oyun_bitmedi' => ceviri('report.error_not_finished'),
+      'bildirim_uzun' => ceviri('report.error_too_long'),
+      'bildirim_bos' => ceviri('report.error_empty'),
+      'bildirim_yer_gecersiz' => ceviri('report.error_no_box'),
+      'bildirim_oyuncu_yok' => ceviri('report.error_no_player'),
+      _ => ceviri('report.error_failed'),
     };
 
 // Oyunların veritabanı işlemleri. Oyun mantığı bu arayüz üzerinden çalışır,
@@ -164,6 +166,12 @@ abstract class OyunDeposu {
   // Başkasının takma adını uygunsuz diye bildirir (041). Farklı 3 kişi aynı adı bildirince sunucu adı sıfırlar
   // (kullanıcı tabloda varsayılan adla kalır). Sunucu reddederse TakmaAdHatasi fırlatır.
   Future<void> takmaAdBildir(String kullaniciId);
+
+  // Profilim'de seçilen dil ('tr' / 'en') sunucudaki profile yazılır (069)
+  Future<void> dilKaydet(String dil);
+
+  // Profildeki dil; hiç seçilmediyse null (069)
+  Future<String?> dilGetir();
 
   // Bitmiş Izgara, Bingo ya da Top 10'da eksik oyuncu / hatalı liste bildirir (056). yer: Izgara'da hücre, Bingo'da kutu,
   // Top 10'da null. oyuncuId (aramadan seçildiyse) ya da serbestMetin (bulunamadıysa) dolu olmalı.
@@ -467,7 +475,10 @@ class SupabaseOyunDeposu implements OyunDeposu {
           isim: satir['oyuncu_isim'] as String,
           fotoUrl: satir['foto_url'] as String?,
           // Hoca ve kulüp listelerinde değer boş yazılır
-          deger: switch (satir['deger']) { final String d when d.isNotEmpty => d, _ => null },
+          deger: switch (sunucuMetni(satir['deger_metni'], satir['deger'] as String?)) {
+            final String d when d.isNotEmpty => d,
+            _ => null,
+          },
           bulundu: satir['bulundu'] as bool?,
         ),
     };
@@ -516,6 +527,12 @@ class SupabaseOyunDeposu implements OyunDeposu {
       throw TakmaAdHatasi(takmaAdHataMesaji(e.hint));
     }
   }
+
+  @override
+  Future<void> dilKaydet(String dil) => _supabase.rpc<void>('dil_kaydet', params: {'p_dil': dil});
+
+  @override
+  Future<String?> dilGetir() async => await _supabase.rpc('dil_getir') as String?;
 
   @override
   Future<void> takmaAdBildir(String kullaniciId) async {

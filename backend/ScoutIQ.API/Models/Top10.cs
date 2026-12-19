@@ -124,6 +124,10 @@ namespace ScoutIQ.API.Models
         [Column("deger")]
         public string Deger { get; set; } = string.Empty;
 
+        // Değerin dil anahtarlı hâli (069, Metinler); Türkçesi eski sürümler için Deger'de
+        [Column("deger_metni")]
+        public object? DegerMetni { get; set; }
+
         // Son 10'da satırın sezonu ya da yıl aralığı: "2024/25 · 31 gol", "2021–2024"
         [Column("satir_ipucu")]
         public string? SatirIpucu { get; set; }
@@ -156,6 +160,14 @@ namespace ScoutIQ.API.Models
 
         [Column("alt_baslik")]
         public string? AltBaslik { get; set; }
+
+        // Başlık ve alt başlığın dil anahtarlı hâli (069, Metinler). 069'den önce yazılmış ve o günden beri
+        // yenilenmemiş satırda null.
+        [Column("baslik_metni")]
+        public object? BaslikMetni { get; set; }
+
+        [Column("alt_baslik_metni")]
+        public object? AltBaslikMetni { get; set; }
 
         [Column("satirlar")]
         public List<Top10Banka.Satir> Satirlar { get; set; } = new();

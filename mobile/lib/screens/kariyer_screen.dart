@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/kariyer.dart';
 import '../models/oyuncu_oneri.dart';
 import '../models/paylasim_karti.dart';
@@ -56,7 +57,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(Yazi.buyuk('FL Kariyer')),
+        title: Text(Yazi.buyuk(oyunAdiMetni('kariyer'))),
         actions: const [KurallarDugmesi(oyun: 'kariyer'), SizedBox(width: 4)],
       ),
       body: TahtaZemini(child: SafeArea(child: _govde(state))),
@@ -70,21 +71,22 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
       case 'error':
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: state.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: state.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(kariyerProvider(_secim)),
         );
       case 'no_game':
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün oyunu henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('game.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case 'already_played':
         return OyunMesajKarti(
           ikon: Icons.check_circle_outline_rounded,
-          baslik: 'Bugünkü oyununu oynadın',
-          aciklama: 'Skorun: ${state.skor ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
+          baslik: ceviri('game.already_played'),
+          aciklama: ceviri('game.already_played_score', {'correct': state.skor ~/ 2, 'total': _soruSayisi}),
+          geriSayim: true,
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
             GunlukKiyasi(
@@ -105,9 +107,9 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
   }
 
   (String, Color)? get _zorluk => switch (widget.oyunTipi.split('_').last) {
-        'kolay' => ('Kolay', Renkler.kolay),
-        'orta' => ('Orta', Renkler.orta),
-        'zor' => ('Zor', Renkler.zor),
+        'kolay' => (zorlukMetni('kolay'), Renkler.kolay),
+        'orta' => (zorlukMetni('orta'), Renkler.orta),
+        'zor' => (zorlukMetni('zor'), Renkler.zor),
         _ => null,
       };
 
@@ -136,7 +138,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
             sonuclar: [for (final s in state.sonuclar) s.dogru],
             ipuclu: [for (final s in state.sonuclar) s.ipucu > 0],
             renk: Renkler.kariyer,
-            sagMetin: '${state.dogruSayisi} doğru',
+            sagMetin: ceviri('game.correct_count', {'count': state.dogruSayisi}),
             sayac: state.bitisZamani == null
                 ? null
                 : SureSayaci(bitisZamani: state.bitisZamani!, onBitti: _notifier.sureDoldu),
@@ -145,10 +147,10 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
           Row(
             children: [
               if (zorluk != null) ...[OyunEtiketi(metin: zorluk.$1, renk: zorluk.$2), const SizedBox(width: 10)],
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Bu kulüp yolu hangi futbolcunun?',
-                  style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.3),
+                  ceviri('career.question'),
+                  style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.3),
                 ),
               ),
             ],
@@ -185,7 +187,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
           gonderiliyor: state.gonderiliyor,
           ara: _notifier.oyuncuAra,
           gonder: _tahminEt,
-          ipucuMetni: 'futbolcu yaz…',
+          ipucuMetni: ceviri('career.search_placeholder'),
         ),
         const SizedBox(height: 6),
         Align(
@@ -194,7 +196,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
             key: const ValueKey('bilmiyorum'),
             onPressed: state.gonderiliyor ? null : _bilmiyorum,
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Bilmiyorum'),
+            child: Text(ceviri('career.dont_know')),
           ),
         ),
       ],
@@ -212,7 +214,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
             key: const ValueKey('ipucu_ac'),
             onPressed: state.gonderiliyor ? null : _ipucuAc,
             icon: const Icon(Icons.lightbulb_outline_rounded, size: 18),
-            label: Text(seviye == 0 ? 'İpucu aç' : 'İkinci ipucunu aç'),
+            label: Text(seviye == 0 ? ceviri('career.open_hint') : ceviri('career.open_second_hint')),
             style: OutlinedButton.styleFrom(
               foregroundColor: Renkler.vurgu,
               side: const BorderSide(color: Renkler.vurgu, width: 1.4),
@@ -222,7 +224,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 3),
               child: Text(
-                seviye == 0 ? 'Doğru cevap $etki puan' : etki,
+                seviye == 0 ? ceviri('career.hint_effect', {'points': etki}) : etki,
                 style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12),
               ),
             ),
@@ -248,11 +250,11 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
     final onay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Bu soruyu boş geç?'),
-        content: const Text('Boş geçilen soru yanlış sayılır, cevap gösterilir ve sıradaki soru gelir.'),
+        title: Text(ceviri('career.skip_title')),
+        content: Text(ceviri('career.skip_body')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Boş geç')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(ceviri('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(ceviri('career.skip'))),
         ],
       ),
     );
@@ -302,8 +304,8 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
             const SizedBox(height: 4),
             CevapBildirDugmesi(
               oyunId: state.oyunId!,
-              metin: 'Hatalı yol bildir',
-              yerler: [for (var i = 0; i < state.soruSayisi; i++) BildirimYeri(i, 'Soru ${i + 1}')],
+              metin: ceviri('report.path_title'),
+              yerler: [for (var i = 0; i < state.soruSayisi; i++) BildirimYeri(i, ceviri('report.question', {'number': i + 1}))],
               sutunSayisi: 5,
               hataliYol: true,
             ),
@@ -311,13 +313,13 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
         ],
       ),
       skor: '$dogru/${state.soruSayisi}',
-      skorAciklamasi: 'doğru',
+      skorAciklamasi: ceviri('result.unit_correct'),
       puan: Column(children: [
         PuanKarti(oyunTipi: widget.oyunTipi),
         GunlukKiyasi(oyunId: state.oyunId, oyun: 'kariyer', soruSayisi: state.soruSayisi, skor: state.skor),
         SeriKorumaNotu(oyunTipi: widget.oyunTipi),
       ]),
-      baslik: state.sureDoldu ? 'Süre doldu' : bitisBasligi(dogru, state.soruSayisi),
+      baslik: state.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogru, state.soruSayisi),
       renk: Renkler.kariyer,
       ozetSatirlari: [
         for (var i = 0; i < state.sorular.length; i++)
@@ -350,7 +352,7 @@ class _IpucuSatiri extends StatelessWidget {
             height: 28,
             child: Row(
               children: [
-                Text('İpucu 1:  ', style: etiket),
+                Text('${ceviri('career.hint_label', {'number': 1})}  ', style: etiket),
                 _Bayrak(url: ipucu.bayrakUrl),
                 Text('  ·  ${ipucu.dogumYili ?? '?'}', key: const ValueKey('ipucu_yil'), style: deger),
               ],
@@ -361,7 +363,7 @@ class _IpucuSatiri extends StatelessWidget {
               height: 28,
               child: Row(
                 children: [
-                  Text('İpucu 2:  ', style: etiket),
+                  Text('${ceviri('career.hint_label', {'number': 2})}  ', style: etiket),
                   Text(ipucu.basHarfler ?? '?', key: const ValueKey('ipucu_harfler'), style: deger),
                 ],
               ),
@@ -414,7 +416,10 @@ class _GeriBildirim extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(sonuc.dogru ? 'Doğru' : (sonuc.cevap == null ? 'Boş geçildi' : 'Yanlış'),
+                Text(
+                    sonuc.dogru
+                            ? ceviri('game.correct')
+                            : (sonuc.cevap == null ? ceviri('career.skipped') : ceviri('game.wrong')),
                     style: Yazi.tebesir(16, renk: renk)),
                 Text(isim, maxLines: 1, overflow: TextOverflow.ellipsis, style: Yazi.baslik(18)),
               ],
@@ -447,9 +452,9 @@ class _OzetSorusu extends StatelessWidget {
     final foto = soru.cevap?.fotoUrl ?? s?.dogruFoto;
     final ayniYol = soru.cevap?.ayniYol ?? const [];
     final cevabin = switch (s) {
-      null => 'Cevaplanmadı',
-      KariyerSonucu(cevap: null) => 'Cevabın: Bilmiyorum',
-      _ => 'Cevabın: ${s.cevap}',
+      null => ceviri('result.not_answered'),
+      KariyerSonucu(cevap: null) => ceviri('result.your_answer', {'answer': ceviri('career.dont_know')}),
+      _ => ceviri('result.your_answer', {'answer': s.cevap!}),
     };
 
     return Padding(
@@ -476,14 +481,14 @@ class _OzetSorusu extends StatelessWidget {
                       style: const TextStyle(color: Renkler.metin, fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                     Text(
-                      [cevabin, if (s != null && s.dogru && s.ipucu > 0) '${s.ipucu} ipucu'].join('  ·  '),
+                      [cevabin, if (s != null && s.dogru && s.ipucu > 0) ceviri('career.hints_used', {'count': s.ipucu})].join('  ·  '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13),
                     ),
                     if (ayniYol.isNotEmpty)
                       Text(
-                        'Aynı yol: ${ayniYol.join(', ')}',
+                        ceviri('career.same_path', {'names': ayniYol.join(', ')}),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Renkler.basari, fontSize: 13),

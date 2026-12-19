@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../dil/dil.dart';
 import '../providers/hub_provider.dart';
 import '../services/analitik.dart' show oyunVeZorluk;
 import '../theme/renkler.dart';
@@ -48,7 +49,7 @@ class _SeriKorumaNotuState extends ConsumerState<SeriKorumaNotu> {
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Text(
-        'Dün oynamadın ama seri koruman serini kurtardı 🛡️',
+        ceviri('points.streak_saved'),
         textAlign: TextAlign.center,
         style: Yazi.tebesir(16, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400),
       ),

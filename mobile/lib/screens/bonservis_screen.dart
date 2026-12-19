@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bonservis_sorusu.dart';
 import '../providers/bonservis_provider.dart';
-import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
+import '../services/gunluk_oyun.dart' show GunlukOyunSecimi, baskaZorlukMesaji;
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../widgets/gunluk_kiyas.dart';
@@ -78,7 +79,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
     final durum = ref.watch(bonservisProvider(_secim));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('FL BONSERVİS'), actions: const [KurallarDugmesi(oyun: 'bonservis'), SizedBox(width: 4)]),
+      appBar: AppBar(title: Text(Yazi.buyuk(oyunAdiMetni('bonservis'))), actions: const [KurallarDugmesi(oyun: 'bonservis'), SizedBox(width: 4)]),
       body: TahtaZemini(child: SafeArea(child: _govde(durum))),
     );
   }
@@ -87,24 +88,32 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
     switch (durum.durum) {
       case BonservisDurumu.yukleniyor:
         return const Center(child: CircularProgressIndicator());
+      case BonservisDurumu.hata when durum.hataMesaji == baskaZorlukMesaji:
+        return OyunMesajKarti(
+          ikon: Icons.lock_clock_rounded,
+          baslik: ceviri('game.one_shot_used'),
+          aciklama: baskaZorlukMesaji,
+          geriSayim: true,
+        );
       case BonservisDurumu.hata:
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: durum.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: durum.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(bonservisProvider(_secim)),
         );
       case BonservisDurumu.oyunYok:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün oyunu henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('game.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case BonservisDurumu.zatenOynandi:
         return OyunMesajKarti(
           ikon: Icons.check_circle_outline_rounded,
-          baslik: 'Bugünkü oyununu oynadın',
-          aciklama: 'Skorun: ${durum.skor ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
+          baslik: ceviri('game.already_played'),
+          aciklama: ceviri('game.already_played_score', {'correct': durum.skor ~/ 2, 'total': _soruSayisi}),
+          geriSayim: true,
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
             GunlukKiyasi(
@@ -143,7 +152,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
                   mevcutSoru: durum.soruIndex,
                   sonuclar: durum.sonuclar,
                   renk: Renkler.bonservis,
-                  sagMetin: '${durum.sonuclar.where((d) => d).length} doğru',
+                  sagMetin: ceviri('game.correct_count', {'count': durum.sonuclar.where((d) => d).length}),
                   sayac: durum.bitisZamani == null
                       ? null
                       : SureSayaci(
@@ -153,10 +162,10 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
                 ),
                 const SizedBox(height: 24),
                 const Spacer(),
-                const Text(
-                  'Alttaki oyuncunun kariyeri boyunca ödenen toplam bonservis daha fazla mı, daha az mı?',
+                Text(
+                  ceviri('transfer_fee.question'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.4),
+                  style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.4),
                 ),
                 const SizedBox(height: 16),
                 _gecisli(
@@ -231,9 +240,9 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
 
     return Row(
       children: [
-        buton(metin: 'Daha az', ikon: Icons.arrow_downward_rounded, dahaFazla: false),
+        buton(metin: ceviri('transfer_fee.less'), ikon: Icons.arrow_downward_rounded, dahaFazla: false),
         const SizedBox(width: 12),
-        buton(metin: 'Daha fazla', ikon: Icons.arrow_upward_rounded, dahaFazla: true),
+        buton(metin: ceviri('transfer_fee.more'), ikon: Icons.arrow_upward_rounded, dahaFazla: true),
       ],
     );
   }
@@ -244,7 +253,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
     return OyunBitisEkrani(
       paylas: _paylas(durum),
       skor: '$dogruSayisi/${durum.soruSayisi}',
-      skorAciklamasi: 'doğru',
+      skorAciklamasi: ceviri('result.unit_correct'),
       puan: Column(children: [
         PuanKarti(oyunTipi: widget.oyunTipi),
         GunlukKiyasi(
@@ -255,7 +264,7 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
         ),
         SeriKorumaNotu(oyunTipi: widget.oyunTipi),
       ]),
-      baslik: durum.sureDoldu ? 'Süre doldu' : bitisBasligi(dogruSayisi, durum.soruSayisi),
+      baslik: durum.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogruSayisi, durum.soruSayisi),
       renk: Renkler.bonservis,
       ozetSatirlari: [
         // Süre dolduysa cevaplanmayan sorular da boş işaretle gösterilir
@@ -313,7 +322,7 @@ class _SonucBandi extends StatelessWidget {
   Widget build(BuildContext context) {
     final renk = dogru ? Renkler.basari : Renkler.hata;
     final fark = soru.fark;
-    final butonMetni = sonSoru ? 'Sonuçları gör' : 'Devam';
+    final butonMetni = sonSoru ? ceviri('transfer_fee.see_results') : ceviri('common.continue');
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
@@ -331,7 +340,7 @@ class _SonucBandi extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  dogru ? 'Doğru' : 'Yanlış',
+                  dogru ? ceviri('game.correct') : ceviri('game.wrong'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Yazi.tebesir(17, renk: renk).copyWith(height: 1.0),
@@ -339,7 +348,7 @@ class _SonucBandi extends StatelessWidget {
                 // Bedel sunucudan gelmediyse (eski sürümlü sunucu) fark yazılmaz
                 if (fark != null)
                   Text(
-                    '${soru.pahaliOlan.isim}, ${bonservisMetni(fark)} daha pahalı',
+                    ceviri('transfer_fee.difference', {'name': soru.pahaliOlan.isim, 'amount': bonservisMetni(fark)}),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13),

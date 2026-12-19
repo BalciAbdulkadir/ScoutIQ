@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import '../dil/dil.dart';
 import '../models/kariyer.dart';
 
 // Bitiş ekranındaki "Sonucu paylaş" düğmesinin metni. Cevapları ele vermez: sadece hangi soruların/kutuların
@@ -15,24 +16,17 @@ const _bos = '⬛';
 String paylasimBasligi({required String oyunAdi, String? zorluk, int? sure}) => [
       'FootyLore',
       oyunAdi,
-      if (zorluk != null) _zorlukAdi(zorluk),
-      if (sure != null && sure > 0) '$sure sn',
+      if (zorluk != null) zorlukMetni(zorluk),
+      if (sure != null && sure > 0) ceviri('timer.seconds_short', {'seconds': sure}),
     ].join(' · ');
 
-String _zorlukAdi(String zorluk) => switch (zorluk) {
-      'kolay' => 'Kolay',
-      'orta' => 'Orta',
-      'zor' => 'Zor',
-      _ => zorluk,
-    };
-
-// Ortak son satırlar: liderlik puanı (puanlı bitişte), seri (varsa) ve uygulamanın Play linki
+// Ortak son satırlar: liderlik puanı (puanlı bitişte), seri (varsa) ve çağrı cümlesiyle uygulamanın Play linki
 String _metin(String baslik, List<String> govde, int? seri, [int? puan]) => [
       baslik,
       ...govde,
-      if (puan != null && puan > 0) '⭐ $puan puan',
-      if (seri != null && seri > 0) '🔥 $seri gün seri',
-      playStoreLinki,
+      if (puan != null && puan > 0) '⭐ ${ceviri('share.points', {'count': puan})}',
+      if (seri != null && seri > 0) '🔥 ${ceviri('share.streak', {'count': seri})}',
+      ceviri('share.call_to_action', {'link': playStoreLinki}),
     ].join('\n');
 
 // Kesişim ve Bonservis: her soru için doğru 🟩, yanlış 🟥, cevaplanmadan biten (süre doldu) ⬛
@@ -43,7 +37,7 @@ String _soruSirasi(List<bool> sonuclar, int soruSayisi) => [
 String kesisimPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, String? zorluk, int? sure, int? seri, int? puan}) {
   final dogru = sonuclar.where((d) => d).length;
   return _metin(
-    paylasimBasligi(oyunAdi: 'FL Kesişim', zorluk: zorluk, sure: sure),
+    paylasimBasligi(oyunAdi: oyunAdiMetni('kesisim'), zorluk: zorluk, sure: sure),
     ['${_soruSirasi(sonuclar, soruSayisi)}   $dogru/$soruSayisi'],
     seri,
     puan,
@@ -53,7 +47,7 @@ String kesisimPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, Strin
 String bonservisPaylasimi({required List<bool> sonuclar, int soruSayisi = 5, String? zorluk, int? sure, int? seri, int? puan}) {
   final dogru = sonuclar.where((d) => d).length;
   return _metin(
-    paylasimBasligi(oyunAdi: 'FL Bonservis', zorluk: zorluk, sure: sure),
+    paylasimBasligi(oyunAdi: oyunAdiMetni('bonservis'), zorluk: zorluk, sure: sure),
     ['${_soruSirasi(sonuclar, soruSayisi)}   $dogru/$soruSayisi'],
     seri,
     puan,
@@ -83,7 +77,7 @@ String kariyerPaylasimi({
           : _bos,
   ].join();
   return _metin(
-    paylasimBasligi(oyunAdi: 'FL Kariyer', zorluk: zorluk, sure: sure),
+    paylasimBasligi(oyunAdi: oyunAdiMetni('kariyer'), zorluk: zorluk, sure: sure),
     ['$kareler   $dogru/$soruSayisi'],
     seri,
     puan,
@@ -109,15 +103,15 @@ String izgaraPaylasimi({
   int? nadirlik,
 }) =>
     _metin(
-      paylasimBasligi(oyunAdi: 'FL Izgara', zorluk: zorluk, sure: sure),
-      [..._kutular(dolu: doluHucreler, satir: 3, sutun: 3), if (nadirlik != null) '💎 Nadirlik $nadirlik'],
+      paylasimBasligi(oyunAdi: oyunAdiMetni('izgara'), zorluk: zorluk, sure: sure),
+      [..._kutular(dolu: doluHucreler, satir: 3, sutun: 3), if (nadirlik != null) '💎 ${ceviri('share.rarity', {'score': nadirlik})}'],
       seri,
       puan,
     );
 
 // Bingo: 4 satır 3 sütunluk kart, zorluk modu yok
 String bingoPaylasimi({required Set<int> doluKutular, int? sure, int? seri, int? puan}) => _metin(
-      paylasimBasligi(oyunAdi: 'FL Bingo', sure: sure),
+      paylasimBasligi(oyunAdi: oyunAdiMetni('bingo'), sure: sure),
       _kutular(dolu: doluKutular, satir: 4, sutun: 3),
       seri,
       puan,
@@ -136,7 +130,7 @@ String top10Paylasimi({
   String satir(int bas) => [for (var s = bas; s < bas + 5; s++) bulunanSiralar.contains(s) ? _dogru : _bos].join();
   final canlar = '${'❤️' * kalanCan}${'🤍' * (toplamCan - kalanCan).clamp(0, toplamCan)}';
   return _metin(
-    paylasimBasligi(oyunAdi: 'FL Top 10'),
+    paylasimBasligi(oyunAdi: oyunAdiMetni('top10')),
     [satir(1), '${satir(6)}   ${bulunanSiralar.length}/10', if (!cansiz) canlar],
     seri,
     puan,

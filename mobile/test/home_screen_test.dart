@@ -245,7 +245,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 · ZORLUK SEÇ'), findsNothing);
-    expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+    expect(find.text('Bugünkünü oynadın'), findsOneWidget);
     await ekraniKapat(tester);
   });
 

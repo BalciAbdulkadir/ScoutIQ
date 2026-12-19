@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest.dart' as tz_veri;
 import 'package:timezone/timezone.dart' as tz;
+import '../dil/dil.dart';
 import '../theme/renkler.dart';
 
-// Akşam hatırlatması: kullanıcı o gün hiç oyun bitirmediyse 20.00'de (Türkiye saati) yerel bildirim.
+// Akşam hatırlatması: kullanıcı o gün hiç oyun bitirmediyse telefonun saatiyle 20.00'de yerel bildirim.
+// Oyun günü her yerde Türkiye saatiyle 00.00'da döner: bildirimin günü, çalacağı andaki oyun günüdür (New York'ta
+// akşam 20.00'de Türkiye'de ertesi günün oyunları açıktır).
 // Sunucu yoktur, bildirimler telefonda kurulur. Önümüzdeki 7 günün her biri için ayrı bildirim kurulur:
 // uygulama birkaç gün açılmasa da her akşam bir hatırlatma gelir. O gün bir oyun bitince o günün bildirimi silinir.
 // Uygulama her açılışta (ana menü) planı yeniden kurar.
@@ -20,27 +22,39 @@ const _hatirlatmaKanali = 'gunluk_hatirlatma';
 const bildirimSimgesi = 'ic_bildirim';
 const bildirimRengi = Renkler.arkaPlanAcik;
 
-// Kurulacak tek bir bildirim. id günün tarihidir (yyyyMMdd): o günün bildirimi tarihten bulunup silinir.
-typedef PlanliHatirlatma = ({int id, tz.TZDateTime zaman, String metin});
+// Kurulacak tek bir bildirim. id oyun gününün tarihidir (yyyyMMdd): o günün bildirimi tarihten bulunup silinir.
+typedef PlanliHatirlatma = ({int id, DateTime zaman, String metin});
+
+// Bir andaki oyun günü (Türkiye saati: UTC+3, yaz saati yok)
+DateTime oyunGunuAni(DateTime an) {
+  final tr = an.toUtc().add(const Duration(hours: 3));
+  return DateTime.utc(tr.year, tr.month, tr.day);
+}
 
 int hatirlatmaKimligi(DateTime gun) => gun.year * 10000 + gun.month * 100 + gun.day;
 
 String hatirlatmaMetni(int? seri) => seri != null && seri > 0
-    ? 'Bugünün bulmacaları seni bekliyor 🔥 $seri günlük serini kaçırma'
-    : 'Bugünün bulmacaları seni bekliyor 🔥';
+    ? ceviri('notification.reminder_streak', {'count': seri})
+    : ceviri('notification.reminder');
 
-// Önümüzdeki günlerin bildirimleri. simdi Türkiye saatindedir.
-// - Bugün bir oyun bitirildiyse ya da saat 20.00'yi geçtiyse bugünün bildirimi kurulmaz.
+// Önümüzdeki günlerin bildirimleri. simdi telefonun saatidir (testlerde başka saat diliminden TZDateTime).
+// - Bugünün oyunlarından biri bitirildiyse o günün bildirimi kurulmaz; saat 20.00'yi geçtiyse bu akşamınki de.
 // - Seri sadece seriyi o akşam kurtarabilecek günün bildiriminde yazar: bugün oynanmadıysa bugün,
 //   bugün oynandıysa yarın. Daha sonraki günlerde seri ya bozulmuş olur ya da seri koruma (061) kurtarmıştır; ikisinde de
 //   o gün için bilinen seri yoktur, genel metin yazar.
-List<PlanliHatirlatma> hatirlatmaPlani({required tz.TZDateTime simdi, required int seri, required bool bugunBitirdi}) {
+List<PlanliHatirlatma> hatirlatmaPlani({required DateTime simdi, required int seri, required bool bugunBitirdi}) {
   final plan = <PlanliHatirlatma>[];
-  for (var gun = 0; gun < hatirlatmaGunSayisi; gun++) {
-    final zaman = tz.TZDateTime(simdi.location, simdi.year, simdi.month, simdi.day + gun, hatirlatmaSaati);
-    if (gun == 0 && (bugunBitirdi || !zaman.isAfter(simdi))) continue;
+  final bugun = oyunGunuAni(simdi);
+  for (var i = 0; i < hatirlatmaGunSayisi; i++) {
+    final zaman = simdi is tz.TZDateTime
+        ? tz.TZDateTime(simdi.location, simdi.year, simdi.month, simdi.day + i, hatirlatmaSaati)
+        : DateTime(simdi.year, simdi.month, simdi.day + i, hatirlatmaSaati);
+    if (!zaman.isAfter(simdi)) continue;
+    final oyunGunu = oyunGunuAni(zaman);
+    final gun = oyunGunu.difference(bugun).inDays; // 0: bugünün oyunları
+    if (gun == 0 && bugunBitirdi) continue;
     final seriYazar = (gun == 0 && !bugunBitirdi) || (gun == 1 && bugunBitirdi);
-    plan.add((id: hatirlatmaKimligi(zaman), zaman: zaman, metin: hatirlatmaMetni(seriYazar ? seri : null)));
+    plan.add((id: hatirlatmaKimligi(oyunGunu), zaman: zaman, metin: hatirlatmaMetni(seriYazar ? seri : null)));
   }
   return plan;
 }
@@ -77,14 +91,11 @@ class YerelHatirlatma implements Hatirlatma {
   static const _izinAnahtari = 'hatirlatma_izin_soruldu';
 
   final FlutterLocalNotificationsPlugin _eklenti;
-  late final tz.Location _istanbul;
 
   YerelHatirlatma(this._eklenti);
 
-  // Eklentiyi ve saat dilimlerini hazırlar. Bildirime dokunulunca (uygulama kapalıyken de) acildi çağrılır.
+  // Eklentiyi hazırlar. Bildirime dokunulunca (uygulama kapalıyken de) acildi çağrılır.
   Future<void> baslat({required VoidCallback acildi}) async {
-    tz_veri.initializeTimeZones();
-    _istanbul = tz.getLocation('Europe/Istanbul');
     await _eklenti.initialize(
       settings: const InitializationSettings(android: AndroidInitializationSettings(bildirimSimgesi)),
       onDidReceiveNotificationResponse: (_) => acildi(),
@@ -114,20 +125,20 @@ class YerelHatirlatma implements Hatirlatma {
     await _eklenti.cancelAll();
     if (!await acikMi()) return;
 
-    const ayrinti = NotificationDetails(
+    final ayrinti = NotificationDetails(
       android: AndroidNotificationDetails(
         _hatirlatmaKanali,
-        'Günlük hatırlatma',
-        channelDescription: 'O gün oyun oynamadıysan akşam 20.00\'de hatırlatır',
+        ceviri('notification.channel_name'),
+        channelDescription: ceviri('notification.channel_description'),
         icon: bildirimSimgesi,
         color: bildirimRengi,
       ),
     );
-    final plan = hatirlatmaPlani(simdi: tz.TZDateTime.now(_istanbul), seri: seri, bugunBitirdi: bugunBitirdi);
+    final plan = hatirlatmaPlani(simdi: DateTime.now(), seri: seri, bugunBitirdi: bugunBitirdi);
     for (final h in plan) {
       await _eklenti.zonedSchedule(
         id: h.id,
-        scheduledDate: h.zaman,
+        scheduledDate: tz.TZDateTime.from(h.zaman, tz.UTC), // Kesin an: telefonun saat diliminin adı gerekmez
         notificationDetails: ayrinti,
         // Tam saatinde çalması gerekmiyor: tam zamanlı alarm izni istenmez, Android birkaç dakika kaydırabilir
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -138,7 +149,7 @@ class YerelHatirlatma implements Hatirlatma {
   }
 
   @override
-  Future<void> bugunuIptalEt() => _eklenti.cancel(id: hatirlatmaKimligi(tz.TZDateTime.now(_istanbul)));
+  Future<void> bugunuIptalEt() => _eklenti.cancel(id: hatirlatmaKimligi(oyunGunuAni(DateTime.now())));
 
   @override
   Future<void> izinIste() async {

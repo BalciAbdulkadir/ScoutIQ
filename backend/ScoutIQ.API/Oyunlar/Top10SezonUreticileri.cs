@@ -85,6 +85,8 @@ namespace ScoutIQ.API.Oyunlar
 
         public const string SadeceLig = "Sadece lig maçları";
         public const string ButunKulvarlar = "Lig, kupa ve Avrupa maçları";
+        public const string GrupVeSonrasi = "Grup ve sonrası, eleme turları hariç";
+        public const string SezondaEsitlik = "Sezonda eşitlikte daha az maçta atan yazılır";
 
         // 2005 -> "2005/06"
         public static string Sezon(int yil) => $"{yil}/{(yil + 1) % 100:00}";
@@ -96,6 +98,9 @@ namespace ScoutIQ.API.Oyunlar
             int kesme = iyelik.LastIndexOf('\'');
             return kesme > 0 ? iyelik[..kesme] : iyelik;
         }
+
+        // Kulübün adı, uygulamanın dil dosyası için
+        public static Metin Kulup(string tmId) => Metinler.Kulup(tmId, KulupAdi(tmId));
 
         public static string Ay(DateTime tarih) => tarih.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("tr-TR"));
     }
@@ -134,17 +139,17 @@ namespace ScoutIQ.API.Oyunlar
                 .Where(r => r.Sezon >= ilk && r.Sezon <= son && Turnuvalar.Kulvar(r.TurnuvaId) && veri.Oyuncular.ContainsKey(r.OyuncuId))
                 .ToList();
 
-            Kayit Yap(Toplam t, double deger, double? ikincil, string metin)
+            Kayit Yap(Toplam t, double deger, double? ikincil, Yazi metin)
             {
                 var o = veri.Oyuncular[t.OyuncuId];
-                return new Kayit(t.OyuncuId, o.Isim, o.Uyruk, deger, ikincil, metin);
+                return Kayit.Yaz(t.OyuncuId, o.Isim, o.Uyruk, deger, ikincil, metin);
             }
             List<Kayit> Goller(IEnumerable<Top10SoruSecici.SezonSatiri> r) =>
-                Topla(r).Where(t => t.Gol > 0).Select(t => Yap(t, t.Gol, t.Mac, $"{t.Gol} gol")).ToList();
+                Topla(r).Where(t => t.Gol > 0).Select(t => Yap(t, t.Gol, t.Mac, Metinler.Gol(t.Gol))).ToList();
             List<Kayit> Asistler(IEnumerable<Top10SoruSecici.SezonSatiri> r) =>
-                Topla(r).Where(t => t.Asist > 0).Select(t => Yap(t, t.Asist, t.Mac, $"{t.Asist} asist")).ToList();
+                Topla(r).Where(t => t.Asist > 0).Select(t => Yap(t, t.Asist, t.Mac, Metinler.Asist(t.Asist))).ToList();
             List<Kayit> Maclar(IEnumerable<Top10SoruSecici.SezonSatiri> r) =>
-                Topla(r).Where(t => t.Mac > 0).Select(t => Yap(t, t.Mac, -t.Dakika, $"{t.Mac} maç")).ToList();
+                Topla(r).Where(t => t.Mac > 0).Select(t => Yap(t, t.Mac, -t.Dakika, Metinler.Mac(t.Mac))).ToList();
 
             // Lig şablonları: (üst lig, sezon) -> satırlar
             var ligSezon = satirlar.Where(r => Turnuvalar.UstLigler.Contains(r.TurnuvaId)).ToLookup(r => (r.TurnuvaId, r.Sezon));
@@ -169,10 +174,12 @@ namespace ScoutIQ.API.Oyunlar
                             if (!r.Any()) continue;
                             var sezon = Top10SezonMetinleri.Sezon(s);
                             yield return Sablon == "S1"
-                                ? new ListeAdayi(Sablon, $"{lig}|{s}", $"{sezon} {Top10SezonMetinleri.LigAdi[lig]} gol krallığı: ilk 10",
-                                    $"{Top10SezonMetinleri.SadeceLig} · {AzMactaUstte}", Goller(r))
-                                : new ListeAdayi(Sablon, $"{lig}|{s}", $"{sezon} {Top10SoruSecici.LigIyelik[lig]} en çok asist yapan 10 oyuncusu",
-                                    $"{Top10SezonMetinleri.SadeceLig} · {AzMactaUstte}", Asistler(r));
+                                ? ListeAdayi.Yaz(Sablon, $"{lig}|{s}", Metinler.Yaz($"{sezon} {Top10SezonMetinleri.LigAdi[lig]} gol krallığı: ilk 10",
+                                        "top10.title.league_top_scorers", ("season", sezon), ("league", Metinler.Lig(lig))),
+                                    Top10Notlari.Alt(Top10SezonMetinleri.SadeceLig, AzMactaUstte), Goller(r))
+                                : ListeAdayi.Yaz(Sablon, $"{lig}|{s}", Metinler.Yaz($"{sezon} {Top10SoruSecici.LigIyelik[lig]} en çok asist yapan 10 oyuncusu",
+                                        "top10.title.league_top_assists", ("season", sezon), ("league", Metinler.Lig(lig))),
+                                    Top10Notlari.Alt(Top10SezonMetinleri.SadeceLig, AzMactaUstte), Asistler(r));
                         }
                     }
                     break;
@@ -187,9 +194,11 @@ namespace ScoutIQ.API.Oyunlar
                             var alt = new List<string> { Top10SezonMetinleri.ButunKulvarlar };
                             if (IkinciLigde(r) is string ikinci) alt.Add(Top10SezonMetinleri.IkinciLigNotu[ikinci]);
                             alt.Add(CokDakikaUstte);
-                            yield return new ListeAdayi(Sablon, $"{kulup}|{s}",
-                                $"{Top10SezonMetinleri.KulupAdi(kulup)} {Top10SezonMetinleri.Sezon(s)}: en çok maça çıkan 10 oyuncu",
-                                string.Join(" · ", alt), Maclar(r));
+                            yield return ListeAdayi.Yaz(Sablon, $"{kulup}|{s}",
+                                Metinler.Yaz($"{Top10SezonMetinleri.KulupAdi(kulup)} {Top10SezonMetinleri.Sezon(s)}: en çok maça çıkan 10 oyuncu",
+                                    "top10.title.club_season_appearances", ("club", Top10SezonMetinleri.Kulup(kulup)),
+                                    ("season", Top10SezonMetinleri.Sezon(s))),
+                                Top10Notlari.Alt(alt.ToArray()), Maclar(r));
                         }
                     }
                     break;
@@ -210,16 +219,19 @@ namespace ScoutIQ.API.Oyunlar
                         var adayNedeni = eksik.Count > 0 ? EksikMetni(eksik) : null;
                         yield return Sablon switch
                         {
-                            "S5" => new ListeAdayi(Sablon, kulup,
-                                $"2000'den beri {Top10SezonMetinleri.KulupAdi(kulup)} formasıyla en çok gol atan 10 oyuncu",
-                                $"{Top10SezonMetinleri.ButunKulvarlar} · {donem} · {AzMactaUstte}", Goller(r), AdayNedeni: adayNedeni),
-                            "S6" => new ListeAdayi(Sablon, kulup,
-                                $"2000'den beri {Top10SezonMetinleri.KulupAdi(kulup)} formasıyla en çok maça çıkan 10 oyuncu",
-                                $"{Top10SezonMetinleri.ButunKulvarlar} · {donem} · {CokDakikaUstte}", Maclar(r), AdayNedeni: adayNedeni),
-                            _ => new ListeAdayi(Sablon, kulup,
-                                $"2000'den beri {Top10SoruSecici.KulupIyelik[kulup]} Şampiyonlar Ligi'nde en golcü 10 oyuncusu",
-                                $"Grup ve sonrası, eleme turları hariç · {donem} · {AzMactaUstte}",
-                                Goller(r.Where(x => x.TurnuvaId == Turnuvalar.SampiyonlarLigi)), AdayNedeni: adayNedeni),
+                            "S5" => ListeAdayi.Yaz(Sablon, kulup,
+                                Metinler.Yaz($"2000'den beri {Top10SezonMetinleri.KulupAdi(kulup)} formasıyla en çok gol atan 10 oyuncu",
+                                    "top10.title.club_scorers_since_2000", ("club", Top10SezonMetinleri.Kulup(kulup))),
+                                Top10Notlari.Alt(Top10SezonMetinleri.ButunKulvarlar, donem, AzMactaUstte), Goller(r), adayNedeni: adayNedeni),
+                            "S6" => ListeAdayi.Yaz(Sablon, kulup,
+                                Metinler.Yaz($"2000'den beri {Top10SezonMetinleri.KulupAdi(kulup)} formasıyla en çok maça çıkan 10 oyuncu",
+                                    "top10.title.club_appearances_since_2000", ("club", Top10SezonMetinleri.Kulup(kulup))),
+                                Top10Notlari.Alt(Top10SezonMetinleri.ButunKulvarlar, donem, CokDakikaUstte), Maclar(r), adayNedeni: adayNedeni),
+                            _ => ListeAdayi.Yaz(Sablon, kulup,
+                                Metinler.Yaz($"2000'den beri {Top10SoruSecici.KulupIyelik[kulup]} Şampiyonlar Ligi'nde en golcü 10 oyuncusu",
+                                    "top10.title.club_ucl_scorers_since_2000", ("club", Top10SezonMetinleri.Kulup(kulup))),
+                                Top10Notlari.Alt(Top10SezonMetinleri.GrupVeSonrasi, donem, AzMactaUstte),
+                                Goller(r.Where(x => x.TurnuvaId == Turnuvalar.SampiyonlarLigi)), adayNedeni: adayNedeni),
                         };
                     }
                     break;
@@ -232,9 +244,10 @@ namespace ScoutIQ.API.Oyunlar
                             int bit = donemSonu ?? son;
                             if (bit > son || bas > bit) continue;  // dönem henüz bitmedi
                             var r = Enumerable.Range(bas, bit - bas + 1).SelectMany(s => ligSezon[(lig, s)]);
-                            yield return new ListeAdayi(Sablon, $"{lig}|{bas}",
-                                $"{bas}–{bit + 1} {Top10SoruSecici.LigIyelik[lig]} en golcü 10 oyuncusu",
-                                $"{Top10SezonMetinleri.SadeceLig} · {Top10SezonMetinleri.Sezon(bas)}–{Top10SezonMetinleri.Sezon(bit)} · {AzMactaUstte}",
+                            yield return ListeAdayi.Yaz(Sablon, $"{lig}|{bas}",
+                                Metinler.Yaz($"{bas}–{bit + 1} {Top10SoruSecici.LigIyelik[lig]} en golcü 10 oyuncusu",
+                                    "top10.title.league_period_scorers", ("years", $"{bas}–{bit + 1}"), ("league", Metinler.Lig(lig))),
+                                Top10Notlari.Alt(Top10SezonMetinleri.SadeceLig, $"{Top10SezonMetinleri.Sezon(bas)}–{Top10SezonMetinleri.Sezon(bit)}", AzMactaUstte),
                                 Goller(r));
                         }
                     }
@@ -248,9 +261,10 @@ namespace ScoutIQ.API.Oyunlar
                         {
                             var kayitlar = Maclar(ligde.Where(x => veri.Oyuncular[x.OyuncuId].Uyruk == ulke));
                             if (kayitlar.Count < S9EnAzOyuncu) continue;
-                            yield return new ListeAdayi(Sablon, $"{lig}|{ulke}",
-                                $"{Top10SezonMetinleri.LigBulunma[lig]} en çok maça çıkan 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
-                                $"{Top10SezonMetinleri.SadeceLig} · {Top10SezonMetinleri.Sezon(ilk)}–{Top10SezonMetinleri.Sezon(son)} · {CokDakikaUstte}",
+                            yield return ListeAdayi.Yaz(Sablon, $"{lig}|{ulke}",
+                                Metinler.Yaz($"{Top10SezonMetinleri.LigBulunma[lig]} en çok maça çıkan 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
+                                    "top10.title.league_appearances_by_nationality", ("league", Metinler.Lig(lig)), ("nationality", Metinler.Uyruklu(ulke))),
+                                Top10Notlari.Alt(Top10SezonMetinleri.SadeceLig, $"{Top10SezonMetinleri.Sezon(ilk)}–{Top10SezonMetinleri.Sezon(son)}", CokDakikaUstte),
                                 kayitlar);
                         }
                     }
@@ -302,15 +316,17 @@ namespace ScoutIQ.API.Oyunlar
                 if (sirali.Count > 1 && sirali[1].Gol == kral.Gol && sirali[1].Mac == kral.Mac)
                     red ??= $"{Top10SezonMetinleri.Sezon(s)} sezonunda gol ve maç eşit";
                 var o = veri.Oyuncular[kral.OyuncuId];
-                kayitlar.Add(new Kayit(kral.OyuncuId, o.Isim, o.Uyruk, s, null, $"{kral.Gol} gol",
-                    $"{Top10SezonMetinleri.Sezon(s)} · {kral.Gol} gol"));
+                kayitlar.Add(Kayit.Yaz(kral.OyuncuId, o.Isim, o.Uyruk, s, null, Metinler.Gol(kral.Gol),
+                    new Yazi[] { Top10SezonMetinleri.Sezon(s), Metinler.Gol(kral.Gol) }));
             }
             if (eksik.Count > 0)
                 red = "veri eksik sezonlar: " + string.Join(", ", eksik.OrderBy(s => s).Select(Top10SezonMetinleri.Sezon));
 
-            return new ListeAdayi(Sablon, kulup, $"{Top10SoruSecici.KulupIyelik[kulup]} son 10 sezonda sezonluk en golcüleri",
-                $"{Top10SezonMetinleri.ButunKulvarlar} · {Top10SezonMetinleri.Sezon(ilk)}–{Top10SezonMetinleri.Sezon(son)} · " +
-                "Sezonda eşitlikte daha az maçta atan yazılır", kayitlar, RedNedeni: red);
+            return ListeAdayi.Yaz(Sablon, kulup,
+                Metinler.Yaz($"{Top10SoruSecici.KulupIyelik[kulup]} son 10 sezonda sezonluk en golcüleri",
+                    "top10.title.club_top_scorer_by_season", ("club", Top10SezonMetinleri.Kulup(kulup))),
+                Top10Notlari.Alt(Top10SezonMetinleri.ButunKulvarlar, $"{Top10SezonMetinleri.Sezon(ilk)}–{Top10SezonMetinleri.Sezon(son)}",
+                    Top10SezonMetinleri.SezondaEsitlik), kayitlar, redNedeni: red);
         }
     }
 
@@ -324,6 +340,7 @@ namespace ScoutIQ.API.Oyunlar
         public const int TazelikGunu = 35;
         public const int GecerlilikGunu = 30;
         public const string P1Anahtari = "dunya";
+        public const string PiyasaDegeri = "Transfermarkt piyasa değeri";
 
         private static readonly DateTime GunSifiri = new(1900, 1, 1);
 
@@ -339,41 +356,47 @@ namespace ScoutIQ.API.Oyunlar
                     g.KulupTmId != null && g.Deger is > 0 && veri.Oyuncular.ContainsKey(g.OyuncuId) &&
                     g.ProfilCekimTarihi is DateTime cekim && (bugun.Date - cekim.Date).TotalDays <= TazelikGunu)
                 .ToList();
-            var alt = $"Transfermarkt piyasa değeri · {Top10SezonMetinleri.Ay(bugun)} · {GencUstte}";
+            var alt = new[]
+            {
+                Top10Notlari.Not(PiyasaDegeri), new Yazi(Top10SezonMetinleri.Ay(bugun), Metinler.Ay(bugun)), Top10Notlari.Not(GencUstte),
+            };
             var bitis = bugun.Date.AddDays(GecerlilikGunu);
 
-            ListeAdayi Liste(string anahtar, string baslik, IEnumerable<Top10SoruSecici.GuncelDeger> secilen) =>
-                new(Sablon, anahtar, baslik, alt, secilen.Select(g =>
+            ListeAdayi Liste(string anahtar, Yazi baslik, IEnumerable<Top10SoruSecici.GuncelDeger> secilen) =>
+                ListeAdayi.Yaz(Sablon, anahtar, baslik, alt, secilen.Select(g =>
                 {
                     var o = veri.Oyuncular[g.OyuncuId];
                     // Genç olan üstte: doğum günü büyük olanın ikincil değeri küçük
                     double? ikincil = g.DogumTarihi is DateTime d ? -(d.Date - GunSifiri).TotalDays : null;
-                    return new Kayit(g.OyuncuId, o.Isim, o.Uyruk, g.Deger!.Value, ikincil, Top10SoruSecici.Milyon(g.Deger.Value));
-                }).ToList(), GecerlilikBitis: bitis);
+                    return Kayit.Yaz(g.OyuncuId, o.Isim, o.Uyruk, g.Deger!.Value, ikincil, Metinler.Milyon(g.Deger.Value));
+                }).ToList(), gecerlilikBitis: bitis);
 
             switch (Sablon)
             {
                 case "P1":
-                    yield return Liste(P1Anahtari, "Şu an dünyanın en değerli 10 oyuncusu", gecerli);
+                    yield return Liste(P1Anahtari, Metinler.Yaz("Şu an dünyanın en değerli 10 oyuncusu", "top10.title.world_most_valuable"), gecerli);
                     break;
 
                 case "P2":
                     var kulupLigi = veri.Kulupler.Where(k => k.Lig != null).GroupBy(k => k.TransfermarktId)
                         .ToDictionary(g => g.Key, g => g.First().Lig!);
                     foreach (var (lig, iyelik) in Top10SoruSecici.LigIyelik)
-                        yield return Liste(lig, $"{iyelik} şu an en değerli 10 oyuncusu",
+                        yield return Liste(lig, Metinler.Yaz($"{iyelik} şu an en değerli 10 oyuncusu",
+                                "top10.title.league_most_valuable", ("league", Metinler.Lig(lig))),
                             gecerli.Where(g => kulupLigi.TryGetValue(g.KulupTmId!, out var l) && l == lig));
                     break;
 
                 case "P3":
                     foreach (var kulup in Top10Ureticiler.Kulupler)
-                        yield return Liste(kulup, $"{Top10SezonMetinleri.KulupAdi(kulup)} kadrosunun şu an en değerli 10 oyuncusu",
+                        yield return Liste(kulup, Metinler.Yaz($"{Top10SezonMetinleri.KulupAdi(kulup)} kadrosunun şu an en değerli 10 oyuncusu",
+                                "top10.title.club_most_valuable", ("club", Top10SezonMetinleri.Kulup(kulup))),
                             gecerli.Where(g => g.KulupTmId == kulup));
                     break;
 
                 case "P4":
                     foreach (var ulke in Top10Ureticiler.Ulkeler)
-                        yield return Liste(ulke, $"Şu an en değerli 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
+                        yield return Liste(ulke, Metinler.Yaz($"Şu an en değerli 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
+                                "top10.title.nationality_most_valuable", ("nationality", Metinler.Uyruklu(ulke))),
                             gecerli.Where(g => veri.Oyuncular[g.OyuncuId].Uyruk == ulke));
                     break;
 

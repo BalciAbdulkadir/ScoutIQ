@@ -73,8 +73,50 @@ namespace ScoutIQ.API.Oyunlar
         public static IEnumerable<ListeAdayi> HepsiniUret(Top10SoruSecici.Veri veri, DateTime bugun) =>
             Hepsi.SelectMany(u => u.Uret(veri, bugun));
 
-        internal static string Donem(DateTime bugun) =>
-            $"{BaslangicYili}'den bugüne · {bugun.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("tr-TR"))} itibarıyla";
+        // "2000'den bugüne · Aralık 2026 itibarıyla" (Top10SoruSecici'nin canlı hesabı da kullanır)
+        internal static IReadOnlyList<Yazi> Donem(DateTime bugun) => new[]
+        {
+            Metinler.Yaz($"{BaslangicYili}'den bugüne", "top10.note.since_until", ("year", $"{BaslangicYili}")),
+            Metinler.Yaz($"{Top10SezonMetinleri.Ay(bugun)} itibarıyla", "top10.note.as_of", ("month", Metinler.Ay(bugun))),
+        };
+    }
+
+    // T1-T5 ve B1 başlıkları: hem bu üreticiler hem canlı hesap (Top10SoruSecici) kullanır
+    public static class Top10TransferBasliklari
+    {
+        public static Yazi KulupTransferleri(string tmId, string ad, string iyelik) =>
+            Metinler.Yaz($"{iyelik} en pahalı 10 transferi", "top10.title.club_record_signings", ("club", Metinler.Kulup(tmId, ad)));
+
+        public static Yazi KulupSatislari(string tmId, string ad, string iyelik) =>
+            Metinler.Yaz($"{iyelik} en pahalı 10 satışı", "top10.title.club_record_sales", ("club", Metinler.Kulup(tmId, ad)));
+
+        public static Yazi LigTransferleri(string lig) => Metinler.Yaz($"{Top10SoruSecici.LigIyelik[lig]} en pahalı 10 transferi",
+            "top10.title.league_record_signings", ("league", Metinler.Lig(lig)));
+
+        public static Yazi UlkeTransferleri(string ulke) => Metinler.Yaz($"En pahalı 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
+            "top10.title.most_expensive_by_nationality", ("nationality", Metinler.Uyruklu(ulke)));
+
+        public static IReadOnlyList<Yazi> UlkeNotu(IReadOnlyList<Yazi> donem) =>
+            donem.Prepend(Metinler.Yaz("Oyuncunun en yüksek bonservisi", "top10.note.highest_fee")).ToList();
+
+        // sezon: Transfermarkt biçiminde ("18/19")
+        public static Yazi SezonTransferleri(string sezon) => Metinler.Yaz($"{Top10SoruSecici.SezonAdi(sezon)} sezonunun en pahalı 10 transferi",
+            "top10.title.season_record_signings", ("season", Top10SoruSecici.SezonAdi(sezon)));
+
+        // fifa: 2010-2015, oy yüzdesiyle sıralanan FIFA Ballon d'Or
+        public static Yazi BallonDor(int yil, bool fifa) => Metinler.Yaz($"{yil} {(fifa ? "FIFA Ballon d'Or" : "Ballon d'Or")} sıralamasında ilk 10",
+            "top10.title.award_ranking", ("year", $"{yil}"), ("award", Metinler.Anahtar(fifa ? "award.fifa_ballon_dor" : "award.ballon_dor")));
+
+        public static IReadOnlyList<Yazi> BallonDorNotu(bool fifa) => new[]
+        {
+            fifa ? Metinler.Yaz("Oy yüzdesine göre", "top10.note.by_vote_share") : Metinler.Yaz("Aldığı puana göre", "top10.note.by_points"),
+        };
+
+        // Puan, yoksa oy yüzdesi, o da yoksa sıra ("3.")
+        public static Yazi BallonDorDegeri(Top10SoruSecici.BallonDorSatiri s) =>
+            s.Puan != null ? Metinler.Puan(s.Puan.Value.ToString("0.##", CultureInfo.InvariantCulture))
+            : s.Yuzde != null ? Metinler.Yuzde(s.Yuzde.Value)
+            : $"{s.Sira}.";
     }
 
     // Transfer ekseni: T1 kulübün en pahalı 10 transferi, T2 kulübün en pahalı 10 satışı, T3 ligin en pahalı 10
@@ -96,8 +138,8 @@ namespace ScoutIQ.API.Oyunlar
             var donem = Top10Ureticiler.Donem(bugun);
             HashSet<string> LigKulupleri(string lig) =>
                 veri.Kulupler.Where(k => k.Lig == lig).Select(k => k.TransfermarktId).ToHashSet();
-            ListeAdayi Liste(string anahtar, string baslik, string? alt, IEnumerable<Top10SoruSecici.Transfer> secilen) =>
-                new(Sablon, anahtar, baslik, alt, Kayitlar(secilen, veri));
+            ListeAdayi Liste(string anahtar, Yazi baslik, IReadOnlyList<Yazi>? alt, IEnumerable<Top10SoruSecici.Transfer> secilen) =>
+                ListeAdayi.Yaz(Sablon, anahtar, baslik, alt, Kayitlar(secilen, veri));
 
             switch (Sablon)
             {
@@ -105,18 +147,18 @@ namespace ScoutIQ.API.Oyunlar
                 case "T2":
                     foreach (var kulup in Top10Ureticiler.Kulupler)
                     {
-                        var iyelik = Top10SoruSecici.KulupIyelik[kulup];
+                        var (iyelik, ad) = (Top10SoruSecici.KulupIyelik[kulup], Top10SezonMetinleri.KulupAdi(kulup));
                         yield return Sablon == "T1"
-                            ? Liste(kulup, $"{iyelik} en pahalı 10 transferi", donem, transferler.Where(t => t.YeniKulupTmId == kulup))
-                            : Liste(kulup, $"{iyelik} en pahalı 10 satışı", donem, transferler.Where(t => t.EskiKulupTmId == kulup));
+                            ? Liste(kulup, Top10TransferBasliklari.KulupTransferleri(kulup, ad, iyelik), donem, transferler.Where(t => t.YeniKulupTmId == kulup))
+                            : Liste(kulup, Top10TransferBasliklari.KulupSatislari(kulup, ad, iyelik), donem, transferler.Where(t => t.EskiKulupTmId == kulup));
                     }
                     break;
 
                 case "T3":
-                    foreach (var (lig, iyelik) in Top10SoruSecici.LigIyelik)
+                    foreach (var lig in Top10SoruSecici.LigIyelik.Keys)
                     {
                         var ligde = LigKulupleri(lig);
-                        yield return Liste(lig, $"{iyelik} en pahalı 10 transferi", donem,
+                        yield return Liste(lig, Top10TransferBasliklari.LigTransferleri(lig), donem,
                             transferler.Where(t => t.YeniKulupTmId != null && ligde.Contains(t.YeniKulupTmId)));
                     }
                     break;
@@ -124,8 +166,7 @@ namespace ScoutIQ.API.Oyunlar
                 case "T4":
                     foreach (var ulke in Top10Ureticiler.Ulkeler)
                     {
-                        yield return Liste(ulke, $"En pahalı 10 {Top10SoruSecici.UlkeSifatlari[ulke]} oyuncu",
-                            $"Oyuncunun en yüksek bonservisi · {donem}",
+                        yield return Liste(ulke, Top10TransferBasliklari.UlkeTransferleri(ulke), Top10TransferBasliklari.UlkeNotu(donem),
                             transferler.Where(t => veri.Oyuncular[t.OyuncuId].Uyruk == ulke));
                     }
                     break;
@@ -137,7 +178,7 @@ namespace ScoutIQ.API.Oyunlar
                                  .Where(s => Top10SoruSecici.SezonYili(s) is int y && y >= Top10Ureticiler.BaslangicYili && y <= son)
                                  .Distinct().OrderBy(s => s, StringComparer.Ordinal))
                     {
-                        yield return Liste(sezon!, $"{Top10SoruSecici.SezonAdi(sezon!)} sezonunun en pahalı 10 transferi", null,
+                        yield return Liste(sezon!, Top10TransferBasliklari.SezonTransferleri(sezon!), null,
                             transferler.Where(t => t.Sezon == sezon));
                     }
                     break;
@@ -147,7 +188,8 @@ namespace ScoutIQ.API.Oyunlar
                     foreach (var (lig, ayrilma) in Top10Ureticiler.LigAyrilma)
                     {
                         var ligde = LigKulupleri(lig);
-                        yield return Liste(lig, $"{ayrilma} ayrılan en pahalı 10 oyuncu", donem,
+                        yield return Liste(lig, Metinler.Yaz($"{ayrilma} ayrılan en pahalı 10 oyuncu",
+                                "top10.title.league_record_departures", ("league", Metinler.Lig(lig))), donem,
                             transferler.Where(t => t.EskiKulupTmId != null && ligde.Contains(t.EskiKulupTmId) &&
                                                    t.YeniKulupTmId != null && !ligde.Contains(t.YeniKulupTmId)));
                     }
@@ -166,8 +208,8 @@ namespace ScoutIQ.API.Oyunlar
                 .Select(t =>
                 {
                     var o = veri.Oyuncular[t.OyuncuId];
-                    return new Kayit(t.OyuncuId, o.Isim, o.Uyruk, t.Bedel, (t.Tarih ?? DateTime.MaxValue).Ticks,
-                        Top10SoruSecici.Milyon(t.Bedel));
+                    return Kayit.Yaz(t.OyuncuId, o.Isim, o.Uyruk, t.Bedel, (t.Tarih ?? DateTime.MaxValue).Ticks,
+                        Metinler.Milyon(t.Bedel));
                 })
                 .ToList();
     }
@@ -185,7 +227,6 @@ namespace ScoutIQ.API.Oyunlar
             {
                 var satirlar = veri.BallonDor.Where(b => b.Yil == yil).ToList();
                 bool fifa = satirlar.All(s => s.Puan == null && s.Yuzde != null);
-                var ad = fifa ? "FIFA Ballon d'Or" : "Ballon d'Or";
                 var eksik = satirlar.Where(s => s.Sira <= Top10Banka.ListeBoyu && (s.OyuncuId == null || !veri.Oyuncular.ContainsKey(s.OyuncuId))).ToList();
 
                 var kayitlar = satirlar
@@ -195,16 +236,13 @@ namespace ScoutIQ.API.Oyunlar
                     .Select(s =>
                     {
                         var o = veri.Oyuncular[s.OyuncuId!];
-                        return new Kayit(s.OyuncuId, o.Isim, o.Uyruk, -s.Sira, null,
-                            s.Puan != null ? $"{s.Puan.Value.ToString("0.##", CultureInfo.InvariantCulture)} puan"
-                            : s.Yuzde != null ? $"%{s.Yuzde.Value.ToString("0.##", CultureInfo.GetCultureInfo("tr-TR"))}"
-                            : $"{s.Sira}.");
+                        return Kayit.Yaz(s.OyuncuId, o.Isim, o.Uyruk, -s.Sira, null, Top10TransferBasliklari.BallonDorDegeri(s));
                     })
                     .ToList();
 
-                yield return new ListeAdayi(Sablon, yil.ToString(CultureInfo.InvariantCulture),
-                    $"{yil} {ad} sıralamasında ilk 10", fifa ? "Oy yüzdesine göre" : "Aldığı puana göre", kayitlar,
-                    RedNedeni: eksik.Count > 0 ? $"ilk 10'da veritabanında olmayan {eksik.Count} oyuncu" : null);
+                yield return ListeAdayi.Yaz(Sablon, yil.ToString(CultureInfo.InvariantCulture),
+                    Top10TransferBasliklari.BallonDor(yil, fifa), Top10TransferBasliklari.BallonDorNotu(fifa), kayitlar,
+                    redNedeni: eksik.Count > 0 ? $"ilk 10'da veritabanında olmayan {eksik.Count} oyuncu" : null);
             }
         }
     }

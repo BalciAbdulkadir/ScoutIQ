@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/dil.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/screens/game_screen.dart';
 import 'package:mobile/screens/home_screen.dart';
@@ -206,7 +207,7 @@ void main() {
     testWidgets('puan okunamazsa kart gösterilmez, oyunun sonucu yine görünür', (tester) async {
       await bitmisOyunuAc(tester, puanHataVerir: true);
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       expect(find.textContaining('+'), findsNothing);
       expect(find.text('Sıralamaya bak →'), findsNothing);
     });

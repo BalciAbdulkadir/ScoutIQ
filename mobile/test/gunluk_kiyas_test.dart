@@ -323,7 +323,7 @@ void main() {
     });
   });
 
-  group('"Bugünkü oyununu oynadın" kartı', () {
+  group('"Bugünkünü oynadın" kartı', () {
     SahteOyunDeposu oynanmis(SahteOyunDeposu depo) => depo
       ..kayit = {'skor': 6, 'durum': 'tamamlandi'}
       ..kiyas = GunlukKiyas(
@@ -339,7 +339,7 @@ void main() {
       final depo = oynanmis(SahteOyunDeposu());
       await _ekran(tester, depo, const GameScreen(oyunTipi: 'kesisim_kolay'));
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       expect(depo.kiyasIstekleri, ['oyun-1']);
       expect(find.textContaining("%50'sinden iyisin", findRichText: true), findsOneWidget);
       final cubuklar = tester.widget<SkorCubuklari>(find.byType(SkorCubuklari));
@@ -351,7 +351,7 @@ void main() {
       final depo = oynanmis(bonservisDeposu());
       await _ekran(tester, depo, const BonservisScreen(oyunTipi: 'bonservis_zor'));
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       expect(depo.kiyasIstekleri, ['oyun-b']);
       expect(find.byType(SkorCubuklari), findsOneWidget);
     });
@@ -391,7 +391,7 @@ void main() {
       final depo = oynanmis(SahteOyunDeposu())..bugunkuOyunIdHataVerir = true;
       await _ekran(tester, depo, const GameScreen(oyunTipi: 'kesisim_kolay'));
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       expect(depo.kiyasIstekleri, isEmpty);
       expect(find.byType(SkorCubuklari), findsNothing);
       expect(find.textContaining('iyisin', findRichText: true), findsNothing);
@@ -402,7 +402,7 @@ void main() {
       final depo = oynanmis(bonservisDeposu())..kiyas = null;
       await _ekran(tester, depo, const BonservisScreen(oyunTipi: 'bonservis_zor'));
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       expect(find.byType(SkorCubuklari), findsNothing);
       expect(find.textContaining('iyisin', findRichText: true), findsNothing);
     });

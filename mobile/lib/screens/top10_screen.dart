@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/oyuncu_oneri.dart';
@@ -44,7 +45,7 @@ class Top10Screen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FL TOP 10'),
+        title: Text(Yazi.buyuk(oyunAdiMetni('top10'))),
         actions: [
           const KurallarDugmesi(oyun: 'top10'),
           if (oynaniyor)
@@ -57,7 +58,7 @@ class Top10Screen extends ConsumerWidget {
                   textStyle: Yazi.tebesir(16, kalinlik: FontWeight.w400),
                 ),
                 icon: const Icon(Icons.flag_outlined, size: 18),
-                label: const Text('Pes et'),
+                label: Text(ceviri('game.give_up')),
               ),
             ),
         ],
@@ -70,18 +71,18 @@ class Top10Screen extends ConsumerWidget {
     final onay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Pes etmek istiyor musun?'),
-        content: Text('Oyun şu anki skorunla (${state.skor}/$top10Boyu) biter. Bugün Top 10\'u tekrar oynayamazsın.'),
+        title: Text(ceviri('game.give_up_title')),
+        content: Text(ceviri('top10.give_up_body', {'score': state.skor, 'total': top10Boyu})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: const Text('Vazgeç'),
+            child: Text(ceviri('common.cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Renkler.hata),
-            child: const Text('Pes et'),
+            child: Text(ceviri('game.give_up')),
           ),
         ],
       ),
@@ -103,15 +104,15 @@ class Top10Screen extends ConsumerWidget {
       case Top10Durumu.hata:
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: state.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: state.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(top10Provider(_acilis)),
         );
       case Top10Durumu.oyunYok:
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün listesi henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('top10.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case Top10Durumu.oynaniyor:
         return _oyun(context, ref, state);
@@ -142,7 +143,7 @@ class Top10Screen extends ConsumerWidget {
         if (state.cansiz)
           Center(
             child: Text(
-              Yazi.buyuk('Cansız · puansız'),
+              Yazi.buyuk(ceviri('top10.no_lives_badge')),
               style: Yazi.etiket(renk: Renkler.metinSoluk),
             ),
           )
@@ -157,7 +158,7 @@ class Top10Screen extends ConsumerWidget {
           ara: notifier.ara,
           gonder: (oyuncu) => _tahminEt(ref, oyuncu),
           kullanilanlar: state.denenenler,
-          kullanildiEtiketi: 'denendi',
+          kullanildiEtiketi: ceviri('top10.tried'),
           ipucuMetni: state.soru!.cevapTipi.aramaIpucu,
           gorsel: oneriGorseli(state.soru!.cevapTipi),
         ),
@@ -183,7 +184,7 @@ class Top10Screen extends ConsumerWidget {
     final tam = state.skor == top10Boyu;
     final soru = state.soru!;
     // Sıralama + oyuncu listesinde skor bulunan oyuncu sayısıdır; diğerlerinde dolan satır sayısı (055)
-    final skorEtiketi = !soru.son10 && soru.cevapTipi == Top10CevapTipi.oyuncu ? 'oyuncu' : 'satır';
+    final skorEtiketi = !soru.son10 && soru.cevapTipi == Top10CevapTipi.oyuncu ? ceviri('result.unit_players') : ceviri('result.unit_rows');
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -212,8 +213,8 @@ class Top10Screen extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           tam
-              ? 'Yeni liste gece yarısı açılıyor.'
-              : '${state.canBitti ? 'Canların bitti. ' : ''}Bulamadığın ${soru.cevapTipi.cogul} kırmızıyla gösteriliyor.',
+              ? ceviri('top10.new_list')
+              : [if (state.canBitti) ceviri('top10.out_of_lives'), ceviri('top10.missed_in_red', {'nouns': soru.cevapTipi.cogul})].join(' '),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14),
         ),
@@ -251,14 +252,14 @@ class Top10Screen extends ConsumerWidget {
         FilledButton(
           onPressed: () => Navigator.pop(context),
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: const Text('Ana menüye dön'),
+          child: Text(ceviri('common.back_to_menu')),
         ),
         if (state.oyunId case final oyunId?) ...[
           const SizedBox(height: 8),
           // Hoca ve kulüp listelerinde oyuncu aranmaz, eksik ya da yanlış olan yazılır
           CevapBildirDugmesi(
             oyunId: oyunId,
-            metin: 'Bu listede hata mı var? Bildir',
+            metin: ceviri('top10.report_list'),
             oyuncuAranir: soru.cevapTipi == Top10CevapTipi.oyuncu,
           ),
         ],
@@ -297,7 +298,7 @@ class Top10Canlari extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '$kalan can kaldı',
+      label: ceviri('top10.lives_left_semantics', {'count': kalan}),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -330,9 +331,9 @@ OneriGorseli oneriGorseli(Top10CevapTipi tip) => switch (tip) {
 
 // "1., 4. ve 7."
 String _siraMetni(List<int> siralar) {
-  final metinler = [for (final s in siralar) '$s.'];
+  final metinler = [for (final s in siralar) ceviri('top10.rank_item', {'rank': s})];
   if (metinler.length < 2) return metinler.join();
-  return '${metinler.sublist(0, metinler.length - 1).join(', ')} ve ${metinler.last}';
+  return ceviri('format.list_and', {'items': metinler.sublist(0, metinler.length - 1).join(', '), 'last': metinler.last});
 }
 
 // Son tahminin sonucu: "Doğru · Arda Güler → 3. sıra". Son 10'da bir tahmin birden çok satırı doldurursa
@@ -349,33 +350,34 @@ class _SonTahmin extends StatelessWidget {
     final s = sonuc;
     final ad = soru.cevapTipi.ad;
     if (s == null) {
-      final canMetni = cansiz ? 'Cansız oynuyorsun: istediğin kadar tahmin edebilirsin.' : 'Listede olmayan $ad bir can götürür.';
+      final canMetni = cansiz ? ceviri('top10.no_lives_hint') : ceviri('top10.lives_hint', {'noun': ad});
+      final ipucu = soru.son10
+          ? ceviri('top10.hint_last10', {'noun': ad})
+          : soru.cevapTipi == Top10CevapTipi.oyuncu
+              ? ceviri('top10.hint_players')
+              : ceviri('top10.hint_others', {'nouns': soru.cevapTipi.cogul, 'noun': ad});
       return Text(
-        soru.son10
-            ? 'Liste en yeniden eskiye sıralı; her satırda sezon ya da yıl aralığı var. Aynı $ad birden fazla satırdaysa '
-                'tek tahmin hepsini doldurur. $canMetni'
-            : soru.cevapTipi == Top10CevapTipi.oyuncu
-                ? 'Listedeki oyuncuları bul. Her satırda oyuncunun uyruğunun bayrağı var; bulduğun oyuncu kendi sırasına '
-                    'yerleşir. $canMetni'
-                : 'Listedeki ${soru.cevapTipi.cogul} bul; bulduğun $ad kendi sırasına yerleşir. $canMetni',
+        '$ipucu $canMetni',
         style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
       );
     }
 
     final (ikon, renk, baslik, ayrinti) = switch (s) {
-      Top10TahminSonucu(tekrar: true) => (Icons.info_rounded, Renkler.orta, 'Zaten denedin', '${s.oyuncuIsim} daha önce denendi'),
+      Top10TahminSonucu(tekrar: true) => (Icons.info_rounded, Renkler.orta, ceviri('top10.already_tried'), ceviri('top10.already_tried_body', {'name': s.oyuncuIsim})),
       Top10TahminSonucu(dogru: true, siralar: final siralar) when siralar.length > 1 => (
           Icons.check_circle_rounded,
           Renkler.basari,
-          '${siralar.length} satır!',
-          '${s.oyuncuIsim} → ${_siraMetni(siralar)} sıra',
+          ceviri('top10.rows_filled', {'count': siralar.length}),
+          ceviri('top10.filled_ranks', {'name': s.oyuncuIsim, 'ranks': _siraMetni(siralar)}),
         ),
-      Top10TahminSonucu(dogru: true, sira: final sira?) => (Icons.check_circle_rounded, Renkler.basari, 'Doğru', '${s.oyuncuIsim} → $sira. sıra'),
+      Top10TahminSonucu(dogru: true, sira: final sira?) => (Icons.check_circle_rounded, Renkler.basari, ceviri('game.correct'), ceviri('top10.filled_rank', {'name': s.oyuncuIsim, 'rank': sira})),
       _ => (
           Icons.cancel_rounded,
           Renkler.hata,
-          'Listede değil',
-          '${s.oyuncuIsim} bu listede yok${cansiz ? '' : ' · bir can gitti'}',
+          ceviri('top10.not_in_list'),
+          cansiz
+              ? ceviri('top10.not_in_list_body', {'name': s.oyuncuIsim})
+              : ceviri('top10.not_in_list_life_lost', {'name': s.oyuncuIsim}),
         ),
     };
 

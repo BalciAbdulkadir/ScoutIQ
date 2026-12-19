@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
 import '../models/top10.dart';
@@ -273,7 +274,7 @@ class Top10Notifier extends Notifier<Top10State> {
       _hataKaydet(e, iz, OyunIslemi.pes);
       if (!ref.mounted) return null;
       state = state.copyWith(gonderiliyor: false);
-      return 'Bağlantı sorunu. İnternet bağlantını kontrol edip tekrar dene.';
+      return ceviri('common.connection_retry');
     }
     if (!ref.mounted) return null;
 

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../dil/dil.dart';
 import '../models/izgara.dart';
 import '../models/oyun_modu.dart';
 import '../models/seri.dart';
@@ -14,14 +15,11 @@ DateTime turkiyeSaati() => DateTime.now().toUtc().add(const Duration(hours: 3));
 
 String bugununTarihi() => DateFormat('yyyy-MM-dd').format(turkiyeSaati());
 
-const _aylar = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-const _gunler = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-
 // "25 Ekim, Cumartesi"
-String tarihMetni(DateTime tarih) => '${tarih.day} ${_aylar[tarih.month - 1]}, ${_gunler[tarih.weekday - 1]}';
+String tarihMetni(DateTime tarih) => tarihBicimle(tarih, 'format.date_weekday');
 
 // "16 Aralık 2026" (paylaşım kartı)
-String gunAyYil(DateTime tarih) => '${tarih.day} ${_aylar[tarih.month - 1]} ${tarih.year}';
+String gunAyYil(DateTime tarih) => tarihBicimle(tarih, 'format.date_full');
 
 // Oyun günü: sunucudan gelen tarih (yyyy-MM-dd) okunamazsa bugün (Türkiye saatiyle)
 DateTime oyunGunu(String? tarih) => (tarih == null ? null : DateTime.tryParse(tarih)) ?? turkiyeSaati();
@@ -80,7 +78,7 @@ final kullaniciProvider = Provider<KullaniciBilgisi?>((ref) {
   if (kullanici == null) return null;
 
   final bilgiler = kullanici.userMetadata ?? const {};
-  final ad = (bilgiler['full_name'] ?? bilgiler['name'] ?? kullanici.email?.split('@').first ?? 'Futbolsever') as String;
+  final ad = (bilgiler['full_name'] ?? bilgiler['name'] ?? kullanici.email?.split('@').first ?? ceviri('home.default_name')) as String;
   return KullaniciBilgisi(
     ad: ad,
     eposta: kullanici.email,

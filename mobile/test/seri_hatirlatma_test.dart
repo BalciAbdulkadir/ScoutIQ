@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 // KIŞ TEMASI: geçici, kış bitince silinecek
 import 'package:mobile/kis/kis_temasi.dart';
+import 'package:mobile/dil/dil.dart';
 import 'package:mobile/models/oyuncu_oneri.dart';
 import 'package:mobile/providers/auth_provider.dart';
 import 'package:mobile/providers/game_provider.dart';
@@ -61,6 +62,48 @@ void main() {
 
       expect(plan.first.metin, 'Bugünün bulmacaları seni bekliyor 🔥');
       expect(plan.map((h) => h.id), [20261128, 20261129, 20261130, 20261201, 20261202, 20261203, 20261204]);
+    });
+  });
+
+  group('Hatırlatma telefonun saatiyle 20.00\'de, oyun günü Türkiye saatiyle', () {
+    final newYork = tz.getLocation('America/New_York');
+    tz.TZDateTime ny(int gun, int saat, [int dakika = 0]) => tz.TZDateTime(newYork, 2026, 11, gun, saat, dakika);
+
+    test('New York: akşamki bildirim Türkiye\'de açılmış yeni günün oyunları içindir', () {
+      // 19 Kasım 10.00 New York = 18.00 Türkiye: bugünün (19) oyunu bitti, akşam 20.00'de 20 Kasım'ın oyunları açık
+      final plan = hatirlatmaPlani(simdi: ny(19, 10), seri: 6, bugunBitirdi: true);
+
+      expect(plan, hasLength(7));
+      expect(plan.first.zaman, ny(19, 20));
+      expect(plan.first.id, 20261120);
+      expect(plan.first.metin, contains('6 günlük serini'));
+      expect(plan[1].metin, isNot(contains('serini')));
+    });
+
+    test('New York: Türkiye\'de gün döndükten sonra oynandıysa o akşamın bildirimi kurulmaz', () {
+      // 19 Kasım 18.00 New York = 20 Kasım 02.00 Türkiye
+      final plan = hatirlatmaPlani(simdi: ny(19, 18), seri: 6, bugunBitirdi: true);
+
+      expect(plan.first.zaman, ny(20, 20));
+      expect(plan.first.id, 20261121);
+      expect(plan.first.metin, contains('6 günlük serini'));
+    });
+
+    test('Tokyo: akşam 20.00 aynı oyun günüdür', () {
+      final tokyo = tz.getLocation('Asia/Tokyo');
+      final plan = hatirlatmaPlani(simdi: tz.TZDateTime(tokyo, 2026, 11, 19, 12), seri: 2, bugunBitirdi: false);
+
+      expect((plan.first.zaman, plan.first.id), (tz.TZDateTime(tokyo, 2026, 11, 19, 20), 20261119));
+      expect(plan.first.metin, contains('2 günlük serini'));
+    });
+
+    test('bildirim metni seçili dilde', () {
+      seciliDil = 'en';
+      addTearDown(() => seciliDil = 'tr');
+      final plan = hatirlatmaPlani(simdi: saat(19, 14), seri: 6, bugunBitirdi: false);
+
+      expect(plan.first.metin, "Today's puzzles are waiting 🔥 Don't break your 6-day streak");
+      expect(plan[1].metin, "Today's puzzles are waiting. One shot each. Don't bottle it.");
     });
   });
 

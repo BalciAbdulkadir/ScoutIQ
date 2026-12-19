@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/dil.dart';
 import 'package:mobile/models/kariyer.dart';
 import 'package:mobile/models/top10.dart';
 import 'package:mobile/providers/hub_provider.dart';
@@ -23,6 +24,8 @@ class SahtePaylasici implements Paylasici {
   Future<void> paylas(String metin) async => paylasilanlar.add(metin);
 }
 
+const _sonSatir = 'Futbolu bildiğini mi düşünüyorsun? Kanıtla 👉 $playStoreLinki';
+
 void main() {
   group('Metinler', () {
     test('başlık: zorluk ve süre varsa yazar, yoksa yazmaz', () {
@@ -40,7 +43,7 @@ void main() {
           '🟩🟩🟩\n'
           '⬛🟩🟩   7/9\n'
           '🔥 6 gün seri\n'
-          '$playStoreLinki');
+          'Futbolu bildiğini mi düşünüyorsun? Kanıtla 👉 $playStoreLinki');
     });
 
     test('Izgara: nadirlik varsa kutuların altında yazar', () {
@@ -52,7 +55,7 @@ void main() {
           '💎 Nadirlik 143\n'
           '⭐ 120 puan\n'
           '🔥 6 gün seri\n'
-          '$playStoreLinki');
+          'Futbolu bildiğini mi düşünüyorsun? Kanıtla 👉 $playStoreLinki');
     });
 
     test('Izgara: nadirlik yoksa satır yazmaz', () {
@@ -71,7 +74,7 @@ void main() {
         zorluk: 'zor',
         sure: 40,
       );
-      expect(metin.split('\n'), ['FootyLore · FL Kariyer · Zor · 40 sn', '🟨🟩🟥⬛⬛   2/5', playStoreLinki]);
+      expect(metin.split('\n'), ['FootyLore · FL Kariyer · Zor · 40 sn', '🟨🟩🟥⬛⬛   2/5', _sonSatir]);
       expect(kesisimPaylasimi(sonuclar: [true, true, false]), isNot(contains('🟨')));
       expect(bonservisPaylasimi(sonuclar: [true, true, false]), isNot(contains('🟨')));
     });
@@ -79,7 +82,7 @@ void main() {
     test('Bonservis: 5 tahmin için doğru/yanlış sırası', () {
       final metin = bonservisPaylasimi(sonuclar: [false, true, true, true, true], zorluk: 'kolay', sure: 90);
 
-      expect(metin.split('\n'), ['FootyLore · FL Bonservis · Kolay · 90 sn', '🟥🟩🟩🟩🟩   4/5', playStoreLinki]);
+      expect(metin.split('\n'), ['FootyLore · FL Bonservis · Kolay · 90 sn', '🟥🟩🟩🟩🟩   4/5', _sonSatir]);
     });
 
     test('Bingo: 4x3 kart, zorluk yazmaz', () {
@@ -91,7 +94,7 @@ void main() {
         '🟩⬛🟩',
         '🟩⬛🟩',
         '🟩⬛🟩   9/12',
-        playStoreLinki,
+        _sonSatir,
       ]);
     });
 
@@ -104,13 +107,34 @@ void main() {
         '🟩🟩⬛🟩🟩   7/10',
         '❤️🤍🤍',
         '🔥 3 gün seri',
-        playStoreLinki,
+        _sonSatir,
       ]);
     });
 
     test('seri yoksa seri satırı yazmaz', () {
       expect(top10Paylasimi(bulunanSiralar: {}, kalanCan: 3, seri: 0), isNot(contains('seri')));
       expect(izgaraPaylasimi(doluHucreler: {}, seri: null), isNot(contains('🔥')));
+    });
+
+    test('İngilizce: biçim aynı, etiketler ve çağrı cümlesi İngilizce', () {
+      seciliDil = 'en';
+      addTearDown(() => seciliDil = 'tr');
+
+      expect(
+        izgaraPaylasimi(doluHucreler: {0, 1, 3, 4, 5, 7, 8}, zorluk: 'zor', sure: 60, seri: 6, puan: 1200, nadirlik: 143),
+        'FootyLore · FL Grid · Hard · 60s\n'
+        '🟩🟩⬛\n'
+        '🟩🟩🟩\n'
+        '⬛🟩🟩   7/9\n'
+        '💎 Rarity 143\n'
+        '⭐ 1,200 points\n'
+        '🔥 6-day streak\n'
+        'Think you know football? Prove it 👉 $playStoreLinki',
+      );
+      expect(kesisimPaylasimi(sonuclar: [true], zorluk: 'kolay'), startsWith('FootyLore · FL Crossover · Easy\n'));
+      expect(bonservisPaylasimi(sonuclar: [true], zorluk: 'orta'), startsWith('FootyLore · FL Transfer Fee · Medium\n'));
+      expect(bingoPaylasimi(doluKutular: {}), startsWith('FootyLore · FL Bingo\n'));
+      expect(top10Paylasimi(bulunanSiralar: {}, kalanCan: 3), startsWith('FootyLore · FL Top 10\n'));
     });
   });
 
@@ -179,7 +203,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
+      expect(find.text('Bugünkünü oynadın'), findsOneWidget);
       await tester.tap(find.text('Sonucu paylaş'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Paylaş'));

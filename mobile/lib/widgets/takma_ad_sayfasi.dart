@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../dil/dil.dart';
 import '../models/puan.dart';
 import '../providers/liderlik_provider.dart';
 import '../theme/renkler.dart';
@@ -25,17 +26,17 @@ Future<void> takmaAdSifirlandiPenceresi(BuildContext context) async {
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: Renkler.yuzey,
-      title: const Text('Takma adın sıfırlandı'),
-      content: const Text(
-        'Takma adın bildirildiği için sıfırlandı, yeni bir ad seç. Puanın ve sıralamadaki yerin duruyor.',
+      title: Text(ceviri('nickname.reset_title')),
+      content: Text(
+        ceviri('nickname.reset_body'),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
           style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-          child: const Text('Sonra'),
+          child: Text(ceviri('nickname.later')),
         ),
-        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Yeni ad seç')),
+        TextButton(onPressed: () => Navigator.pop(context, true), child: Text(ceviri('nickname.choose_new'))),
       ],
     ),
   );
@@ -72,11 +73,11 @@ class _TakmaAdSayfasiState extends ConsumerState<TakmaAdSayfasi> {
     final onay = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Takma adın kaydedilsin mi?'),
-        content: const Text('Takma adını 7 gün boyunca değiştiremezsin. Devam?'),
+        title: Text(ceviri('nickname.confirm_title')),
+        content: Text(ceviri('nickname.confirm_body')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(ceviri('common.cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(ceviri('common.save'))),
         ],
       ),
     );
@@ -108,11 +109,11 @@ class _TakmaAdSayfasiState extends ConsumerState<TakmaAdSayfasi> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Yazi.buyuk('Takma adın'), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
+            Text(Yazi.buyuk(ceviri('nickname.title')), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
             const SizedBox(height: 6),
-            const Text(
-              'Sıralamada bu ad görünür. Google adın ve fotoğrafın gösterilmez.',
-              style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
+            Text(
+              ceviri('nickname.body'),
+              style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
             ),
             const SizedBox(height: 18),
             TextField(
@@ -124,15 +125,15 @@ class _TakmaAdSayfasiState extends ConsumerState<TakmaAdSayfasi> {
               onSubmitted: (_) => _kaydet(),
               style: Yazi.tebesir(22),
               decoration: InputDecoration(
-                hintText: 'ör. tribun_kartali',
+                hintText: ceviri('nickname.placeholder'),
                 errorText: _hata,
                 errorStyle: const TextStyle(color: Renkler.hata, fontSize: 13),
                 errorMaxLines: 2,
               ),
             ),
-            const Text(
-              '3-16 karakter; harf, rakam, _ ve .',
-              style: TextStyle(color: Renkler.metinSoluk, fontSize: 12.5),
+            Text(
+              ceviri('nickname.rules'),
+              style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12.5),
             ),
             const SizedBox(height: 18),
             FilledButton(
@@ -140,7 +141,7 @@ class _TakmaAdSayfasiState extends ConsumerState<TakmaAdSayfasi> {
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               child: _kaydediliyor
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(Yazi.buyuk('Kaydet')),
+                  : Text(Yazi.buyuk(ceviri('common.save'))),
             ),
           ],
         ),

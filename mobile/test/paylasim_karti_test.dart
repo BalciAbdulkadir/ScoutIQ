@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/dil.dart';
 import 'package:mobile/models/izgara.dart';
 import 'package:mobile/models/kariyer.dart';
 import 'package:mobile/models/nadirlik.dart';
@@ -151,6 +152,17 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(tester.getSize(find.byType(PaylasimKarti)), bicim.boyut);
         });
+
+        testWidgets('$ad ${bicim.name} kartı İngilizcede de taşmadan çizilir, Türkçe yazı kalmaz', (tester) async {
+          seciliDil = 'en';
+          addTearDown(() => seciliDil = 'tr');
+          await _kartiCiz(tester, veri, bicim);
+
+          expect(tester.takeException(), isNull);
+          for (final yazi in tester.widgetList<RichText>(_kartta(find.byType(RichText)))) {
+            expect(yazi.text.toPlainText(), isNot(matches(RegExp('[çğışöüÇĞİŞÖÜ]'))));
+          }
+        });
       }
     }
 
@@ -169,7 +181,7 @@ void main() {
       expect(find.text('ORTA'), findsOneWidget);
       expect(find.text('40 SN'), findsOneWidget);
       expect(find.text('7 / 9'), findsOneWidget);
-      expect(find.text('9999 puan'), findsOneWidget);
+      expect(find.text('9.999 puan'), findsOneWidget);
       expect(find.text('365 gün seri'), findsOneWidget);
       expect(find.text('Sen kaç kutu doldurursun?'), findsOneWidget);
       expect(find.text('Google Play · FootyLore'), findsOneWidget);
@@ -182,7 +194,7 @@ void main() {
       expect(find.text('16 Aralık 2026'), findsOneWidget);
       expect(find.text('ZOR · 60 SN'), findsOneWidget);
       expect(find.text('3 / 5'), findsOneWidget);
-      expect(find.text('9999 puan · 365 gün seri'), findsOneWidget);
+      expect(find.text('9.999 puan · 365 gün seri'), findsOneWidget);
       expect(find.text('Sen kaç yaparsın?'), findsOneWidget);
     });
 

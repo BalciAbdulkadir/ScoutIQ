@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/oyuncu_oneri.dart';
 import '../services/oyun_deposu.dart';
 import '../theme/renkler.dart';
@@ -72,7 +73,7 @@ class CevapBildirDugmesi extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Teşekkürler, inceleyeceğiz.')));
+        ..showSnackBar(SnackBar(content: Text(ceviri('common.thanks_will_review'))));
     }
   }
 
@@ -86,7 +87,7 @@ class CevapBildirDugmesi extends ConsumerWidget {
               key: const ValueKey('bildirildi'),
               onPressed: null,
               icon: const Icon(Icons.check_rounded, size: 18),
-              label: const Text('Bildirildi'),
+              label: Text(ceviri('report.reported')),
               style: TextButton.styleFrom(disabledForegroundColor: Renkler.metinSoluk),
             )
           : TextButton.icon(
@@ -257,19 +258,19 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                Yazi.buyuk(_top10 ? 'Listede hata bildir' : 'Eksik oyuncu bildir'),
+                Yazi.buyuk(_top10 ? ceviri('report.list_title') : ceviri('report.player_title')),
                 style: Yazi.baslik(26, kalinlik: FontWeight.w900),
               ),
               const SizedBox(height: 6),
               Text(
                 _top10
-                    ? 'Listede eksik ya da yanlış biri varsa yaz, inceleyelim.'
-                    : 'Doğru bildiğin bir oyuncu kabul edilmediyse yaz, inceleyelim.',
+                    ? ceviri('report.list_body')
+                    : ceviri('report.player_body'),
                 style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
               ),
               if (!_top10) ...[
                 const SizedBox(height: 18),
-                _AdimBasligi(no: ++adim, metin: 'Kutuyu seç'),
+                _AdimBasligi(no: ++adim, metin: ceviri('report.choose_box')),
                 const SizedBox(height: 8),
                 _YerIzgarasi(
                   yerler: widget.yerler,
@@ -279,11 +280,11 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 ),
               ],
               const SizedBox(height: 18),
-              _AdimBasligi(no: ++adim, metin: widget.oyuncuAranir ? 'Oyuncuyu seç' : 'İsmini yaz'),
+              _AdimBasligi(no: ++adim, metin: widget.oyuncuAranir ? ceviri('report.choose_player') : ceviri('report.write_name')),
               const SizedBox(height: 8),
               _oyuncuAlani(),
               const SizedBox(height: 18),
-              _AdimBasligi(no: ++adim, metin: 'Not (isteğe bağlı)'),
+              _AdimBasligi(no: ++adim, metin: ceviri('report.note')),
               const SizedBox(height: 4),
               TextField(
                 controller: _not,
@@ -292,7 +293,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 maxLines: 2,
                 minLines: 1,
                 textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'ör. 2019\'da kiralık oynadı'),
+                decoration: InputDecoration(hintText: ceviri('report.note_hint')),
               ),
               if (_hata != null) ...[
                 const SizedBox(height: 6),
@@ -304,7 +305,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 child: _gonderiliyor
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(Yazi.buyuk('Gönder')),
+                    : Text(Yazi.buyuk(ceviri('common.submit'))),
               ),
             ],
           ),
@@ -324,14 +325,14 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(Yazi.buyuk('Hatalı yol bildir'), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
+              Text(Yazi.buyuk(ceviri('report.path_title')), style: Yazi.baslik(26, kalinlik: FontWeight.w900)),
               const SizedBox(height: 6),
-              const Text(
-                'Bir sorudaki kulüp yolu yanlış ya da eksikse yaz, inceleyelim.',
-                style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
+              Text(
+                ceviri('report.path_body'),
+                style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.35),
               ),
               const SizedBox(height: 18),
-              const _AdimBasligi(no: 1, metin: 'Soruyu seç'),
+              _AdimBasligi(no: 1, metin: ceviri('report.choose_question')),
               const SizedBox(height: 8),
               _YerIzgarasi(
                 yerler: widget.yerler,
@@ -340,7 +341,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 onSec: _gonderiliyor ? null : (yer) => setState(() => _yer = yer),
               ),
               const SizedBox(height: 18),
-              const _AdimBasligi(no: 2, metin: 'Ne yanlış?'),
+              _AdimBasligi(no: 2, metin: ceviri('report.path_note')),
               const SizedBox(height: 4),
               TextField(
                 key: const ValueKey('bildirim_aciklama'),
@@ -351,10 +352,10 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 minLines: 1,
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: (_) => setState(() => _hata = null),
-                decoration: const InputDecoration(hintText: 'ör. 2015\'te Porto\'ya kiralık gitti, yolda yok'),
+                decoration: InputDecoration(hintText: ceviri('report.path_note_hint')),
               ),
               const SizedBox(height: 14),
-              const _AdimBasligi(no: 3, metin: 'Bu yol başka bir futbolcunun da mı? (isteğe bağlı)'),
+              _AdimBasligi(no: 3, metin: ceviri('report.path_other_player')),
               const SizedBox(height: 8),
               _oyuncuAlani(),
               if (_hata != null) ...[
@@ -367,7 +368,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                 child: _gonderiliyor
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(Yazi.buyuk('Gönder')),
+                    : Text(Yazi.buyuk(ceviri('common.submit'))),
               ),
             ],
           ),
@@ -398,7 +399,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: Yazi.tebesir(19, renk: Renkler.vurgu)),
               ),
               IconButton(
-                tooltip: 'Seçimi kaldır',
+                tooltip: ceviri('common.remove_selection'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _gonderiliyor ? null : _oyuncuyuKaldir,
                 icon: const Icon(Icons.close_rounded, color: Renkler.metinIkincil, size: 18),
@@ -423,7 +424,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() => _hata = null),
             style: Yazi.tebesir(20),
-            decoration: InputDecoration(hintText: widget.oyuncuAranir ? 'Oyuncunun adı' : 'Eksik ya da yanlış olan'),
+            decoration: InputDecoration(hintText: widget.oyuncuAranir ? ceviri('report.player_name') : ceviri('report.missing_or_wrong')),
           ),
           if (widget.oyuncuAranir)
             Align(
@@ -431,7 +432,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
               child: TextButton(
                 onPressed: _gonderiliyor ? null : _aramayaDon,
                 style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-                child: const Text('Aramaya dön'),
+                child: Text(ceviri('report.back_to_search')),
               ),
             ),
         ],
@@ -452,7 +453,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
           onChanged: _aramaDegisti,
           style: Yazi.tebesir(20),
           decoration: InputDecoration(
-            hintText: 'Oyuncu ara…',
+            hintText: ceviri('report.search_player'),
             suffixIcon: _araniyor
                 ? const Padding(
                     padding: EdgeInsets.all(14),
@@ -462,9 +463,9 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
           ),
         ),
         if (_aramaHatasi)
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text('Arama yapılamadı. Bağlantını kontrol et.', style: TextStyle(color: Renkler.hata, fontSize: 13)),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(ceviri('common.search_failed'), style: const TextStyle(color: Renkler.hata, fontSize: 13)),
           ),
         for (final oyuncu in _oneriler)
           InkWell(
@@ -487,9 +488,9 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
             ),
           ),
         if (aranan.length >= 2 && !_araniyor && _oneriler.isEmpty && !_aramaHatasi)
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text('Bu isimde kimse yok.', style: TextStyle(color: Renkler.metinSoluk, fontSize: 13)),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(ceviri('common.no_name_match'), style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13)),
           ),
         if (!widget.hataliYol)
         Align(
@@ -497,7 +498,7 @@ class _CevapBildirimSayfasiState extends ConsumerState<CevapBildirimSayfasi> {
           child: TextButton.icon(
             onPressed: _gonderiliyor ? null : _elleYazmayaGec,
             icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('Listede yok, ismini yaz'),
+            label: Text(ceviri('report.not_listed')),
             style: TextButton.styleFrom(foregroundColor: Renkler.vurgu),
           ),
         ),
@@ -513,7 +514,7 @@ class _AdimBasligi extends StatelessWidget {
   const _AdimBasligi({required this.no, required this.metin});
 
   @override
-  Widget build(BuildContext context) => Text(Yazi.buyuk('$no. $metin'), style: Yazi.etiket(boyut: 12));
+  Widget build(BuildContext context) => Text(Yazi.buyuk(ceviri('report.step', {'number': no, 'title': metin})), style: Yazi.etiket(boyut: 12));
 }
 
 // Kutular, kartın ya da tahtanın dizilişiyle. Seçilen kutu tebeşir sarısıyla çizilir.

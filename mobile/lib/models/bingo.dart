@@ -1,3 +1,6 @@
+import '../dil/dil.dart';
+import '../dil/sunucu_metni.dart';
+
 // Bingo oyununun verileri. Kart ve deste oyun_ac'ın soru verisinden okunur (biçim: 020_bingo.sql, 040_oyun_ac.sql).
 // Hangi oyuncunun hangi kutuya uyduğu soru verisinde yoktur; hamleler sunucuda kontrol edilir.
 // Açık oyunda deste sadece görülmüş oyuncuları taşır (yerleşmiş, pas geçilmiş ve sıradaki); görülmemiş oyuncunun yeri
@@ -15,39 +18,40 @@ class BingoKategorisi {
   final BingoKategoriTipi tip;
   final String isim;
   final String? logoUrl; // Kulüp logosu, bayrak, lig ya da kupa logosu; yoksa simge gösterilir
-  // Soru verisindeki açıklama ("uyruklu" ...); eski kartlarda yoktur, o zaman tipin sabit metni yazılır
+  // Uygulamanın tanımadığı türde soru verisindeki açıklama: ileride eklenen bir tür güncelleme olmadan anlaşılır
   final String? sunucuAciklamasi;
 
   const BingoKategorisi({required this.tip, required this.isim, this.logoUrl, this.sunucuAciklamasi});
 
-  // Kutuda ismin altında yazan, kategorinin ne istediği. Sunucu gönderiyorsa o yazılır: ileride eklenen bir tür
-  // uygulama güncellemesi olmadan doğru açıklamayla görünür.
+  // Kutuda ismin altında yazan, kategorinin ne istediği: türünden, seçili dilde yazılır
   String get aciklama =>
       sunucuAciklamasi ??
       switch (tip) {
-        BingoKategoriTipi.kulup => 'kulübünde oynadı',
-        BingoKategoriTipi.milli => 'milli takımında oynadı',
-        BingoKategoriTipi.lig => 'liginde oynadı',
-        BingoKategoriTipi.basari => 'kazandı',
-        BingoKategoriTipi.kita => 'uyruklu',
-        BingoKategoriTipi.transfer => 'bedelle transfer oldu',
+        BingoKategoriTipi.kulup => ceviri('category.club'),
+        BingoKategoriTipi.milli => ceviri('category.national_team'),
+        BingoKategoriTipi.lig => ceviri('category.league'),
+        BingoKategoriTipi.basari => ceviri('category.achievement'),
+        BingoKategoriTipi.kita => ceviri('category.continent'),
+        BingoKategoriTipi.transfer => ceviri('category.transfer'),
       };
+
+  static const _tipler = {
+    'kulup': BingoKategoriTipi.kulup,
+    'milli': BingoKategoriTipi.milli,
+    'lig': BingoKategoriTipi.lig,
+    'basari': BingoKategoriTipi.basari,
+    'kita': BingoKategoriTipi.kita,
+    'transfer': BingoKategoriTipi.transfer,
+  };
 
   factory BingoKategorisi.fromJson(Map<String, dynamic> json) {
     final aciklama = json['aciklama'] as String?;
     return BingoKategorisi(
       // Tanınmayan tip başarı gibi gösterilir (simge kupa); açıklaması varsa o yazılır
-      tip: switch (json['tip']) {
-        'kulup' => BingoKategoriTipi.kulup,
-        'milli' => BingoKategoriTipi.milli,
-        'lig' => BingoKategoriTipi.lig,
-        'kita' => BingoKategoriTipi.kita,
-        'transfer' => BingoKategoriTipi.transfer,
-        _ => BingoKategoriTipi.basari,
-      },
-      isim: json['isim'] as String,
+      tip: _tipler[json['tip']] ?? BingoKategoriTipi.basari,
+      isim: sunucuMetni(json['isim_metni'], json['isim'] as String?) ?? '—',
       logoUrl: json['logo'] as String?,
-      sunucuAciklamasi: aciklama == null || aciklama.trim().isEmpty ? null : aciklama,
+      sunucuAciklamasi: aciklama == null || aciklama.trim().isEmpty || _tipler.containsKey(json['tip']) ? null : aciklama,
     );
   }
 }

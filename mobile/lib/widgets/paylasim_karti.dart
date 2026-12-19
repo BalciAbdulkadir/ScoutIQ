@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show gunAyYil;
 import '../theme/renkler.dart';
@@ -129,13 +130,13 @@ class _KareYerlesimi extends StatelessWidget {
     final etiket = [
       if (veri.zorluk case final z?)
         TextSpan(
-          text: Yazi.buyuk(_zorlukAdi(z)),
+          text: Yazi.buyuk(zorlukMetni(z)),
           style: TextStyle(color: _zorlukRengi(z)),
         ),
-      if (veri.sure case final s?) TextSpan(text: '$s SN'),
-      if (veri.cansiz) const TextSpan(text: 'CANSIZ'),
+      if (veri.sure case final s?) TextSpan(text: Yazi.buyuk(ceviri('timer.seconds_short', {'seconds': s}))),
+      if (veri.cansiz) TextSpan(text: Yazi.buyuk(ceviri('setup.no_lives_title'))),
     ];
-    final altSatir = [if (veri.puanVar) '${veri.puan} puan', if (veri.seriVar) '${veri.seri} gün seri'];
+    final altSatir = [if (veri.puanVar) ceviri('share.points', {'count': veri.puan!}), if (veri.seriVar) ceviri('share.streak', {'count': veri.seri!})];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
@@ -241,7 +242,7 @@ class _KareYerlesimi extends StatelessWidget {
             children: [
               Expanded(
                 child: _TekSatir(
-                  Text('Sen kaç yaparsın?', style: Yazi.tebesir(16, kalinlik: FontWeight.w400)),
+                  Text(ceviri('share.challenge_square'), style: Yazi.tebesir(16, kalinlik: FontWeight.w400)),
                   hiza: Alignment.centerLeft,
                 ),
               ),
@@ -265,7 +266,7 @@ class _NadirlikYazisi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text('Nadirlik $nadirlik', maxLines: 1, style: Yazi.tebesir(16, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400));
+      Text(ceviri('share.rarity', {'score': nadirlik}), maxLines: 1, style: Yazi.tebesir(16, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400));
 }
 
 // Tek satırlık yazı: sığmazsa küçülür, alt satıra geçmez ve taşmaz (gerçek yazı tipiyle normalde sığar)
@@ -279,13 +280,6 @@ class _TekSatir extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: hiza, child: child);
 }
 
-String _zorlukAdi(String zorluk) => switch (zorluk) {
-  'kolay' => 'Kolay',
-  'orta' => 'Orta',
-  'zor' => 'Zor',
-  _ => zorluk,
-};
-
 Color _zorlukRengi(String zorluk) => switch (zorluk) {
   'kolay' => Renkler.kolay,
   'orta' => Renkler.orta,
@@ -295,9 +289,9 @@ Color _zorlukRengi(String zorluk) => switch (zorluk) {
 
 // Zorluk, süre ve "CANSIZ" hapları; hiçbiri yoksa boş liste (satır yer kaplamaz)
 List<Widget> _haplar(PaylasimKartiVerisi veri) => [
-  if (veri.zorluk case final z?) _Hap(Yazi.buyuk(_zorlukAdi(z)), _zorlukRengi(z)),
-  if (veri.sure case final s?) _Hap('$s SN', Renkler.metinIkincil),
-  if (veri.cansiz) const _Hap('CANSIZ', Renkler.metinIkincil),
+  if (veri.zorluk case final z?) _Hap(Yazi.buyuk(zorlukMetni(z)), _zorlukRengi(z)),
+  if (veri.sure case final s?) _Hap(Yazi.buyuk(ceviri('timer.seconds_short', {'seconds': s})), Renkler.metinIkincil),
+  if (veri.cansiz) _Hap(Yazi.buyuk(ceviri('setup.no_lives_title')), Renkler.metinIkincil),
 ];
 
 class _Hap extends StatelessWidget {
@@ -370,13 +364,13 @@ Widget? _puanSeri(PaylasimKartiVerisi veri, {required double boyut}) {
       if (veri.puanVar) ...[
         Icon(Icons.star_rounded, size: boyut + 3, color: Renkler.vurgu),
         const SizedBox(width: 4),
-        Text('${veri.puan} puan', style: yazi),
+        Text(ceviri('share.points', {'count': veri.puan!}), style: yazi),
       ],
       if (veri.puanVar && veri.seriVar) const SizedBox(width: 18),
       if (veri.seriVar) ...[
         Icon(Icons.local_fire_department_rounded, size: boyut + 2, color: Renkler.hata),
         const SizedBox(width: 3),
-        Text('${veri.seri} gün seri', style: yazi),
+        Text(ceviri('share.streak', {'count': veri.seri!}), style: yazi),
       ],
     ],
   );

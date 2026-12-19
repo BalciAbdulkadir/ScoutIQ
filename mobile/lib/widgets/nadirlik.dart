@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dil/dil.dart';
 import '../models/nadirlik.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -47,20 +48,20 @@ class NadirlikSatiri extends StatelessWidget {
   Widget build(BuildContext context) {
     final skor = nadirlik.nadirlik;
     if (!nadirlik.yeterli || skor == null) {
-      return const Text(
+      return Text(
         nadirlikEsikMetni,
         textAlign: TextAlign.center,
-        style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+        style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
       );
     }
     return Column(
       children: [
-        Text('Nadirlik: $skor', textAlign: TextAlign.center, style: Yazi.tebesir(26, renk: Renkler.vurgu)),
+        Text(ceviri('rarity.score', {'score': skor}), textAlign: TextAlign.center, style: Yazi.tebesir(26, renk: Renkler.vurgu)),
         const SizedBox(height: 2),
-        const Text(
-          'Ne kadar düşükse o kadar nadir',
+        Text(
+          ceviri('rarity.lower_is_rarer'),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
         ),
       ],
     );
@@ -88,27 +89,27 @@ Future<void> enCokYazilanlariGoster(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(Yazi.buyuk('Bu kutuya en çok yazılanlar'), style: Yazi.baslik(24, kalinlik: FontWeight.w900)),
+            Text(Yazi.buyuk(ceviri('rarity.most_picked')), style: Yazi.baslik(24, kalinlik: FontWeight.w900)),
             const SizedBox(height: 4),
             Text(kutuAdi, style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14)),
             const SizedBox(height: 14),
             if (!nadirlik.yeterli)
-              const Text(nadirlikEsikMetni, style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
+              Text(nadirlikEsikMetni, style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14))
             else if (kutu != null && !kutu.yeterli)
-              const Text(azDolduranMetni, style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
+              Text(azDolduranMetni, style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14))
             else if (kutu == null || kutu.enCok.isEmpty)
-              const Text('Bu kutuyu bugün henüz kimse doldurmadı.', style: TextStyle(color: Renkler.metinSoluk, fontSize: 14))
+              Text(ceviri('rarity.nobody_filled'), style: const TextStyle(color: Renkler.metinSoluk, fontSize: 14))
             else
               for (final (i, oyuncu) in kutu.enCok.indexed) _OyuncuSatiri(sira: i + 1, oyuncu: oyuncu),
             const SizedBox(height: 10),
             const Divider(color: Renkler.kenar, height: 1),
             const SizedBox(height: 12),
             if (benim == null)
-              const Text('Bu kutuyu boş bıraktın.', style: TextStyle(color: Renkler.metinIkincil, fontSize: 14))
+              Text(ceviri('rarity.left_empty'), style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14))
             else
               Text.rich(
                 TextSpan(children: [
-                  const TextSpan(text: 'Senin oyuncun: ', style: TextStyle(color: Renkler.metinIkincil)),
+                  TextSpan(text: '${ceviri('rarity.your_player')} ', style: const TextStyle(color: Renkler.metinIkincil)),
                   TextSpan(text: benim.isim, style: const TextStyle(color: Renkler.metin, fontWeight: FontWeight.w700)),
                   if (nadirlik.yuzde(hucre) case final y?)
                     TextSpan(
@@ -125,7 +126,7 @@ Future<void> enCokYazilanlariGoster(
             FilledButton(
               onPressed: () => Navigator.pop(context),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: Text(Yazi.buyuk('Tamam')),
+              child: Text(Yazi.buyuk(ceviri('common.ok'))),
             ),
           ],
         ),
@@ -173,7 +174,7 @@ class KutuOraniYazisi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      '%$yuzde',
+      yuzdeMetni(yuzde),
       textAlign: TextAlign.center,
       style: const TextStyle(
         fontFamily: Yazi.govdeAilesi,

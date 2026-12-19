@@ -92,7 +92,9 @@ namespace ScoutIQ.API.Oyunlar
         // KulupId: kulübün veritabanı ID'si (kulüp dışında null). TmId: kulüp ve milli takımda Transfermarkt ID'si, ligde
         // turnuva kimliği (GB1), kıtada kıta adı, başarıda basari_kategorileri anahtarı, transferde TransferAnahtari.
         // LogoUrl sadece uygulamaya taşınır. Lig: kulübün ligi (kulüp x kendi ligi çifti yasak).
-        public record Baslik(BaslikTipi Tip, string? KulupId, string TmId, string Isim, string? LogoUrl = null, string? Lig = null);
+        // Ulke: milli takımın Transfermarkt'taki İngilizce adı (dil anahtarı buradan bulunur).
+        public record Baslik(BaslikTipi Tip, string? KulupId, string TmId, string Isim, string? LogoUrl = null, string? Lig = null,
+            string? Ulke = null);
 
         // Kulüp ve milli takım dışındaki başlıklar, gece işinin okuduğu veriden kurulur (EkBasliklariKur).
         // Oyuncular: cevap olarak kabul edilenler; Oynayanlar: hücre kademesine girenler.
@@ -107,6 +109,17 @@ namespace ScoutIQ.API.Oyunlar
             BaslikTipi.Kita => "uyruklu",
             BaslikTipi.Basari => "kazandı",
             _ => "bedelle transfer oldu"
+        };
+
+        // Başlığın adının dil anahtarlı hâli (Metinler). Altındaki küçük açıklamayı uygulama türünden (tip) yazar.
+        public static Metin IsimMetni(Baslik b) => b.Tip switch
+        {
+            BaslikTipi.Kulup => Metinler.Kulup(b.TmId, b.Isim),
+            BaslikTipi.Milli => Metinler.Ulke(b.Ulke ?? b.Isim),
+            BaslikTipi.Lig => Metinler.Lig(b.TmId),
+            BaslikTipi.Kita => Metinler.Kita(b.TmId),
+            BaslikTipi.Basari => Metinler.Basari(b.TmId, b.Isim),
+            _ => Metinler.Anahtar("category.transfer_over_80m")
         };
 
         // CevapSayilari, HucreKademeleri ve UnluCevapSayilari satır satır: hücre = satır * 3 + sütun.
@@ -239,7 +252,7 @@ namespace ScoutIQ.API.Oyunlar
                         var oyuncular = g.Select(m => m.OyuncuId).ToHashSet();
                         var isim = OrtaMilliTakimlar.TryGetValue(g.Key, out var turkce) ? turkce : g.First().MilliTakimIsim;
                         var bayrak = Logolar.Bayrak(g.First().MilliTakimIsim);
-                        return new Aday(new Baslik(BaslikTipi.Milli, null, g.Key, isim, bayrak), oyuncular, oyuncular);
+                        return new Aday(new Baslik(BaslikTipi.Milli, null, g.Key, isim, bayrak, Ulke: g.First().MilliTakimIsim), oyuncular, oyuncular);
                     })
                     .ToList();
 
@@ -455,7 +468,9 @@ namespace ScoutIQ.API.Oyunlar
                 tip = TipMetni(b.Tip),
                 id = b.KulupId,
                 tm_id = b.TmId,
+                // isim ve aciklama eski sürümler için Türkçedir; yeni sürüm isim_metni'ni ve tip'i okur
                 isim = b.Isim,
+                isim_metni = IsimMetni(b),
                 logo = b.LogoUrl,
                 aciklama = Aciklama(b.Tip)
             };

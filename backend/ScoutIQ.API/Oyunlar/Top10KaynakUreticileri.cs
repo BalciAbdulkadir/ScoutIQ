@@ -29,12 +29,28 @@ namespace ScoutIQ.API.Oyunlar
         public const string ElemeHaric = "Eleme turları hariç";
         public const string ButunResmiMaclar = "Bütün resmi maçlar";
         public const string SadeceSuperLig = "Sadece Süper Lig maçları";
-        public const string HocaAltBasligi = "Geçici hocalar hariç · Aynı hocanın iki dönemi ayrı satırdır";
+        public const string GeciciHocaHaric = "Geçici hocalar hariç";
+        public const string HocaDonemleri = "Aynı hocanın iki dönemi ayrı satırdır";
+        public const string HocaAltBasligi = GeciciHocaHaric + Metinler.Ayrac + HocaDonemleri;
 
         // K2: 2008/09'a kadar UEFA Kupası, sonra Avrupa Ligi
         public const int SonUefaKupasi = 2008;
 
         public static string MilliTakim(string ad) => $"{ad} Milli Takımı";
+
+        // K3'ün turnuvası: "DK2022" -> 2022 Dünya Kupası, "EURO2024" -> EURO 2024; tanınmayan anahtarda kaynaktaki ad
+        public static Metin Turnuva(string anahtar, string ad) =>
+            anahtar.StartsWith("DK", StringComparison.Ordinal) ? Metinler.Anahtar("tournament.world_cup", ("year", anahtar[2..]))
+            : anahtar.StartsWith("EURO", StringComparison.Ordinal) ? Metinler.Anahtar("tournament.euro", ("year", anahtar[4..]))
+            : new Metin { ["isim"] = ad };
+
+        // Kaynaktaki satır ipucu: "2021–2024", "2024/25" ya da kupa finalinde "2023/24 · şampiyon"
+        public static IReadOnlyList<Yazi>? Ipucu(string? ipucu) => ipucu?.Split(Metinler.Ayrac).Select(p => p switch
+        {
+            "şampiyon" => Metinler.Yaz(p, "top10.value.winner"),
+            "finalist" => Metinler.Yaz(p, "top10.value.runner_up"),
+            _ => (Yazi)p,
+        }).ToList();
     }
 
     // Kaynaklı listeler (Adım 5): top10_kaynak_listeleri'ndeki (Adım 4, Wikipedia; K11 kendi verimizden) durumu tamam olan
@@ -90,8 +106,8 @@ namespace ScoutIQ.API.Oyunlar
             var ad = l.BaslikDegiskeni;
             var anahtar = l.Anahtar;
             int? sezon = int.TryParse(l.Anahtar, NumberStyles.None, CultureInfo.InvariantCulture, out var y) ? y : null;
-            string baslik;
-            string? alt = null;
+            Yazi baslik;
+            IReadOnlyList<Yazi>? alt = null;
             string? turnuva = null;  // K1, K2: maç sayısının turnuvası
 
             switch (Sablon)
@@ -99,55 +115,75 @@ namespace ScoutIQ.API.Oyunlar
                 case "K1":
                     if (sezon == null) return null;
                     turnuva = Turnuvalar.SampiyonlarLigi;
-                    baslik = $"{Top10SezonMetinleri.Sezon(sezon.Value)} Şampiyonlar Ligi gol krallığı: ilk 10";
-                    alt = $"{Top10KaynakMetinleri.ElemeHaric} · {AzMactaUstte}";
+                    baslik = Metinler.Yaz($"{Top10SezonMetinleri.Sezon(sezon.Value)} Şampiyonlar Ligi gol krallığı: ilk 10",
+                        "top10.title.tournament_season_scorers", ("season", Top10SezonMetinleri.Sezon(sezon.Value)),
+                        ("tournament", Metinler.Anahtar("tournament.champions_league")));
+                    alt = Top10Notlari.Alt(Top10KaynakMetinleri.ElemeHaric, AzMactaUstte);
                     break;
                 case "K2":
                     if (sezon == null) return null;
                     bool uefa = sezon <= Top10KaynakMetinleri.SonUefaKupasi;
                     turnuva = uefa ? "UEFA" : "EL";
-                    baslik = $"{Top10SezonMetinleri.Sezon(sezon.Value)} {(uefa ? "UEFA Kupası" : "Avrupa Ligi")} gol krallığı: ilk 10";
-                    alt = $"{Top10KaynakMetinleri.ElemeHaric} · {AzMactaUstte}";
+                    baslik = Metinler.Yaz($"{Top10SezonMetinleri.Sezon(sezon.Value)} {(uefa ? "UEFA Kupası" : "Avrupa Ligi")} gol krallığı: ilk 10",
+                        "top10.title.tournament_season_scorers", ("season", Top10SezonMetinleri.Sezon(sezon.Value)),
+                        ("tournament", Metinler.Anahtar(uefa ? "tournament.uefa_cup" : "tournament.europa_league")));
+                    alt = Top10Notlari.Alt(Top10KaynakMetinleri.ElemeHaric, AzMactaUstte);
                     break;
                 case "K3":
-                    baslik = $"{ad} gol krallığı: ilk 10";
+                    baslik = Metinler.Yaz($"{ad} gol krallığı: ilk 10", "top10.title.tournament_scorers",
+                        ("tournament", Top10KaynakMetinleri.Turnuva(l.Anahtar, ad)));
                     break;
                 case "K4":
-                    baslik = $"{KulupAdi(l.Anahtar, ad)} tarihinin en golcü 10 oyuncusu";
-                    alt = $"{Top10KaynakMetinleri.ButunResmiMaclar} · {AzMacaCikanUstte}";
+                    baslik = Metinler.Yaz($"{KulupAdi(l.Anahtar, ad)} tarihinin en golcü 10 oyuncusu", "top10.title.club_all_time_scorers",
+                        ("club", Kulup(l.Anahtar, ad)));
+                    alt = Top10Notlari.Alt(Top10KaynakMetinleri.ButunResmiMaclar, AzMacaCikanUstte);
                     break;
                 case "K11":
                     int son = Top10Ureticiler.SonBitenSezonYili(l.CekimTarihi);
-                    baslik = $"Süper Lig tarihinde {KulupAdi(l.Anahtar, ad)} formasıyla en çok gol atan 10 oyuncu";
-                    alt = $"{Top10KaynakMetinleri.SadeceSuperLig} · {Top10SezonMetinleri.Sezon(son)} sonuna kadar · {AzMacaCikanUstte}";
+                    baslik = Metinler.Yaz($"Süper Lig tarihinde {KulupAdi(l.Anahtar, ad)} formasıyla en çok gol atan 10 oyuncu",
+                        "top10.title.league_all_time_scorers_for_club", ("club", Kulup(l.Anahtar, ad)), ("league", Metinler.Lig("TR1")));
+                    alt = new[]
+                    {
+                        Top10Notlari.Not(Top10KaynakMetinleri.SadeceSuperLig),
+                        Metinler.Yaz($"{Top10SezonMetinleri.Sezon(son)} sonuna kadar", "top10.note.until_season_end",
+                            ("season", Top10SezonMetinleri.Sezon(son))),
+                        Top10Notlari.Not(AzMacaCikanUstte),
+                    };
                     break;
                 case "K5":
                 case "K6":
                     if (!Top10KaynakMetinleri.MilliTakimUyrugu.TryGetValue(l.Anahtar, out var uyruk5)) return null;
                     anahtar = uyruk5;
                     baslik = Sablon == "K5"
-                        ? $"{Top10KaynakMetinleri.MilliTakim(ad)} tarihinin en golcü 10 oyuncusu"
-                        : $"{Top10KaynakMetinleri.MilliTakim(ad)} tarihinin en çok maça çıkan 10 oyuncusu";
+                        ? Metinler.Yaz($"{Top10KaynakMetinleri.MilliTakim(ad)} tarihinin en golcü 10 oyuncusu",
+                            "top10.title.national_team_all_time_scorers", ("country", Metinler.Ulke(uyruk5)))
+                        : Metinler.Yaz($"{Top10KaynakMetinleri.MilliTakim(ad)} tarihinin en çok maça çıkan 10 oyuncusu",
+                            "top10.title.national_team_all_time_appearances", ("country", Metinler.Ulke(uyruk5)));
                     break;
                 case "K7":
-                    baslik = $"{(Top10SoruSecici.KulupIyelik.TryGetValue(l.Anahtar, out var iy) ? iy : $"{ad} kulübünün")} son 10 teknik direktörü";
-                    alt = Top10KaynakMetinleri.HocaAltBasligi;
+                    baslik = Metinler.Yaz($"{(Top10SoruSecici.KulupIyelik.TryGetValue(l.Anahtar, out var iy) ? iy : $"{ad} kulübünün")} son 10 teknik direktörü",
+                        "top10.title.club_last_managers", ("club", Kulup(l.Anahtar, ad)));
+                    alt = Top10Notlari.Alt(Top10KaynakMetinleri.GeciciHocaHaric, Top10KaynakMetinleri.HocaDonemleri);
                     break;
                 case "K8":
                     if (!Top10KaynakMetinleri.MilliTakimUyrugu.TryGetValue(l.Anahtar, out var uyruk8)) return null;
                     anahtar = uyruk8;
-                    baslik = $"{Top10KaynakMetinleri.MilliTakim(ad)}'nın son 10 teknik direktörü";
-                    alt = Top10KaynakMetinleri.HocaAltBasligi;
+                    baslik = Metinler.Yaz($"{Top10KaynakMetinleri.MilliTakim(ad)}'nın son 10 teknik direktörü",
+                        "top10.title.national_team_last_managers", ("country", Metinler.Ulke(uyruk8)));
+                    alt = Top10Notlari.Alt(Top10KaynakMetinleri.GeciciHocaHaric, Top10KaynakMetinleri.HocaDonemleri);
                     break;
                 case "K9":
-                    baslik = $"{(Top10KaynakMetinleri.KupaIyelik.TryGetValue(l.Anahtar, out var ki) ? ki : $"{ad} kupasının")} son 10 şampiyonu";
+                    baslik = Metinler.Yaz($"{(Top10KaynakMetinleri.KupaIyelik.TryGetValue(l.Anahtar, out var ki) ? ki : $"{ad} kupasının")} son 10 şampiyonu",
+                        "top10.title.cup_last_winners", ("cup", Metinler.Kupa(l.Anahtar, ad)));
                     break;
                 case "K10":
-                    baslik = $"Son 5 {ad} finali: şampiyonlar ve finalistler";
+                    baslik = Metinler.Yaz($"Son 5 {ad} finali: şampiyonlar ve finalistler", "top10.title.cup_last_finals",
+                        ("cup", Metinler.Kupa(l.Anahtar, ad)));
                     break;
                 case "B2":
                 case "B3":
-                    baslik = $"{ad} {(Sablon == "B2" ? "Kopa" : "Yashin")} Trofesi sıralamasında ilk 10";
+                    baslik = Metinler.Yaz($"{ad} {(Sablon == "B2" ? "Kopa" : "Yashin")} Trofesi sıralamasında ilk 10", "top10.title.award_ranking",
+                        ("year", ad), ("award", Metinler.Anahtar(Sablon == "B2" ? "award.kopa" : "award.yashin")));
                     break;
                 default:
                     throw new InvalidOperationException($"Kaynak üreticisi bu şablonu bilmiyor: {Sablon}");
@@ -166,8 +202,8 @@ namespace ScoutIQ.API.Oyunlar
                     var isim = o?.Isim ?? s.KaynakIsim;
                     if (Sablon is "B2" or "B3")
                     {
-                        kayitlar.Add(new Kayit(id, isim, o?.Uyruk, -s.Sira, null,
-                            s.Deger is double puan ? $"{puan.ToString("0.##", CultureInfo.InvariantCulture)} puan" : $"{s.Sira}."));
+                        kayitlar.Add(Kayit.Yaz(id, isim, o?.Uyruk, -s.Sira, null,
+                            s.Deger is double puan ? Metinler.Puan(puan.ToString("0.##", CultureInfo.InvariantCulture)) : $"{s.Sira}."));
                         continue;
                     }
                     if (s.Deger is not double deger)
@@ -181,8 +217,9 @@ namespace ScoutIQ.API.Oyunlar
                         "K4" or "K11" => s.Mac,
                         _ => null,
                     };
-                    var metin = Sablon == "K6" ? $"{deger:0} maç" : $"{deger:0} gol";
-                    kayitlar.Add(new Kayit(id, isim, o?.Uyruk, deger, ikincil, metin));
+                    var sayi = (int)Math.Round(deger, MidpointRounding.AwayFromZero);
+                    var metin = Sablon == "K6" ? Metinler.Mac(sayi) : Metinler.Gol(sayi);
+                    kayitlar.Add(Kayit.Yaz(id, isim, o?.Uyruk, deger, ikincil, metin));
                 }
                 else
                 {
@@ -191,7 +228,7 @@ namespace ScoutIQ.API.Oyunlar
                     string? isim = s.CevapId == null ? null
                         : ayar.CevapTipi == CevapHoca ? (veri.Hocalar != null && veri.Hocalar.TryGetValue(s.CevapId, out var h) ? h : null)
                         : (kulupIsimleri.TryGetValue(s.CevapId, out var k) ? k : null);
-                    kayitlar.Add(new Kayit(s.CevapId, isim ?? s.KaynakIsim, null, -s.Sira, null, null, s.Ipucu));
+                    kayitlar.Add(Kayit.Yaz(s.CevapId, isim ?? s.KaynakIsim, null, -s.Sira, null, null, Top10KaynakMetinleri.Ipucu(s.Ipucu)));
                 }
             }
 
@@ -203,13 +240,15 @@ namespace ScoutIQ.API.Oyunlar
                 if (degerler.Count > ListeBoyu && degerler[ListeBoyu - 1] == degerler[ListeBoyu]) adayNedeni = EsitlikAdayNedeni;
             }
 
-            return new ListeAdayi(Sablon, anahtar, baslik, alt, kayitlar, KaynakWikipedia, l.KaynakUrl, RedNedeni: red,
-                AdayNedeni: adayNedeni);
+            return ListeAdayi.Yaz(Sablon, anahtar, baslik, alt, kayitlar, KaynakWikipedia, l.KaynakUrl, redNedeni: red,
+                adayNedeni: adayNedeni);
         }
 
         private static bool MacGerekir(string sablon) => sablon is "K1" or "K2";
 
         private static string KulupAdi(string tmId, string yedek) =>
             Top10SoruSecici.KulupIyelik.ContainsKey(tmId) ? Top10SezonMetinleri.KulupAdi(tmId) : yedek;
+
+        private static Metin Kulup(string tmId, string yedek) => Metinler.Kulup(tmId, KulupAdi(tmId, yedek));
     }
 }

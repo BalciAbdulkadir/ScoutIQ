@@ -111,10 +111,23 @@ namespace ScoutIQ.API.Oyunlar
         {
             tip = TipMetni(h.Tip),
             anahtar = h.Anahtar,
+            // isim ve aciklama eski sürümler için Türkçedir; yeni sürüm isim_metni'ni ve tip'i okur
             isim = h.Isim,
+            isim_metni = IsimMetni(h),
             id = h.KulupId,
             logo = h.LogoUrl,
             aciklama = Aciklama(h.Tip)
+        };
+
+        // Kutunun adının dil anahtarlı hâli (Metinler). Altındaki küçük açıklamayı uygulama türünden (tip) yazar.
+        public static Metin IsimMetni(Kategori k) => k.Tip switch
+        {
+            KategoriTipi.Kulup => Metinler.Kulup(k.Anahtar, k.Isim),
+            KategoriTipi.Milli => Metinler.Ulke(k.Ulke ?? k.Isim),
+            KategoriTipi.Lig => Metinler.Lig(k.Anahtar),
+            KategoriTipi.Kita => Metinler.Kita(k.Anahtar),
+            KategoriTipi.Basari => Metinler.Basari(k.Anahtar, k.Isim),
+            _ => Metinler.Anahtar("category.transfer_over_80m_short")
         };
 
         // Yeni kategoriler (kıta, transfer) açık mı (Cloud Run ortam değişkeni BingoYeniKategorilerAcik, varsayılan kapalı).
@@ -144,9 +157,10 @@ namespace ScoutIQ.API.Oyunlar
         // BasAlti: baş altı kulüp (kartta sayısı sınırlıdır); diğer kategorilerde false.
         // Lig: sadece kulüpte, kulübün ligi (KulupLigleri); kapsama kuralında kullanılır, uygulamaya taşınmaz.
         // Kita: sadece milli takımda, ülkenin kıtası (ulke_kitalari); kapsama kuralında kullanılır, uygulamaya taşınmaz.
+        // Ulke: sadece milli takımda, Transfermarkt'taki İngilizce ad (dil anahtarı buradan bulunur).
         // Kıtada Anahtar ve Isim kıta adıdır ("Afrika"), transferde TransferAnahtari ve TransferIsmi.
         public record Kategori(KategoriTipi Tip, string Anahtar, string Isim, string? KulupId = null, string? LogoUrl = null,
-            bool BasAlti = false, string? Lig = null, string? Kita = null);
+            bool BasAlti = false, string? Lig = null, string? Kita = null, string? Ulke = null);
 
         // Kategorinin bağlı olduğu kıta: kıtada kendisi, milli takımda ülkenin kıtası; diğerlerinde null
         public static string? KategoriKitasi(Kategori k) => k.Tip switch

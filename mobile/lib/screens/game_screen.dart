@@ -2,11 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../dil/dil.dart';
 import '../models/paylasim_karti.dart';
 import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/oyuncu_oneri.dart';
 import '../providers/game_provider.dart';
-import '../services/gunluk_oyun.dart' show GunlukOyunSecimi;
+import '../services/gunluk_oyun.dart' show GunlukOyunSecimi, baskaZorlukMesaji;
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../widgets/gunluk_kiyas.dart';
@@ -44,7 +45,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final state = ref.watch(gameProvider(_secim));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('FL KESİŞİM'), actions: const [KurallarDugmesi(oyun: 'kesisim'), SizedBox(width: 4)]),
+      appBar: AppBar(title: Text(Yazi.buyuk(oyunAdiMetni('kesisim'))), actions: const [KurallarDugmesi(oyun: 'kesisim'), SizedBox(width: 4)]),
       body: TahtaZemini(child: SafeArea(child: _govde(state))),
     );
   }
@@ -53,24 +54,32 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     switch (state.status) {
       case 'loading':
         return const Center(child: CircularProgressIndicator());
+      case 'error' when state.hataMesaji == baskaZorlukMesaji:
+        return OyunMesajKarti(
+          ikon: Icons.lock_clock_rounded,
+          baslik: ceviri('game.one_shot_used'),
+          aciklama: baskaZorlukMesaji,
+          geriSayim: true,
+        );
       case 'error':
         return OyunMesajKarti(
           ikon: Icons.wifi_off_rounded,
-          baslik: 'Bağlantı sorunu',
-          aciklama: state.hataMesaji ?? 'Lütfen biraz sonra tekrar dene.',
+          baslik: ceviri('common.connection_problem'),
+          aciklama: state.hataMesaji ?? ceviri('common.please_try_later'),
           onTekrarDene: () => ref.invalidate(gameProvider(_secim)),
         );
       case 'no_game':
-        return const OyunMesajKarti(
+        return OyunMesajKarti(
           ikon: Icons.schedule_rounded,
-          baslik: 'Bugünün oyunu henüz hazır değil',
-          aciklama: 'Biraz sonra tekrar dene.',
+          baslik: ceviri('game.not_ready'),
+          aciklama: ceviri('common.try_later'),
         );
       case 'already_played':
         return OyunMesajKarti(
           ikon: Icons.check_circle_outline_rounded,
-          baslik: 'Bugünkü oyununu oynadın',
-          aciklama: 'Skorun: ${state.score ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
+          baslik: ceviri('game.already_played'),
+          aciklama: ceviri('game.already_played_score', {'correct': state.score ~/ 2, 'total': _soruSayisi}),
+          geriSayim: true,
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
             GunlukKiyasi(
@@ -105,7 +114,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             mevcutSoru: state.currentIndex,
             sonuclar: state.sonuclar,
             renk: Renkler.kesisim,
-            sagMetin: '${state.sonuclar.where((d) => d).length} doğru',
+            sagMetin: ceviri('game.correct_count', {'count': state.sonuclar.where((d) => d).length}),
             sayac: state.bitisZamani == null
                 ? null
                 : SureSayaci(
@@ -117,10 +126,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           Row(
             children: [
               if (zorluk != null) ...[OyunEtiketi(metin: zorluk.$1, renk: zorluk.$2), const SizedBox(width: 10)],
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'İki takımda da forma giymiş bir oyuncu bul',
-                  style: TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.3),
+                  ceviri('crossover.question'),
+                  style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14, height: 1.3),
                 ),
               ),
             ],
@@ -159,9 +168,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   (String, Color)? _zorluk(String? zorluk) => switch (zorluk) {
-        'kolay' => ('Kolay', Renkler.kolay),
-        'orta' => ('Orta', Renkler.orta),
-        'zor' => ('Zor', Renkler.zor),
+        'kolay' => (zorlukMetni('kolay'), Renkler.kolay),
+        'orta' => (zorlukMetni('orta'), Renkler.orta),
+        'zor' => (zorlukMetni('zor'), Renkler.zor),
         _ => null,
       };
 
@@ -204,7 +213,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         children: [
           Icon(dogru ? Icons.check_circle_rounded : Icons.cancel_rounded, color: renk, size: 18),
           const SizedBox(width: 8),
-          Text(dogru ? 'Doğru' : 'Yanlış', style: Yazi.tebesir(16, renk: renk)),
+          Text(dogru ? ceviri('game.correct') : ceviri('game.wrong'), style: Yazi.tebesir(16, renk: renk)),
           Expanded(
             child: Text(
               '  ·  ${state.cevaplar.last}',
@@ -224,20 +233,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     return OyunBitisEkrani(
       paylas: _paylas(state),
       skor: '$dogruSayisi/${state.soruSayisi}',
-      skorAciklamasi: 'doğru',
+      skorAciklamasi: ceviri('result.unit_correct'),
       puan: Column(children: [
         PuanKarti(oyunTipi: widget.oyunTipi),
         GunlukKiyasi(oyunId: state.gameId, oyun: 'kesisim', soruSayisi: state.soruSayisi, skor: state.score),
         SeriKorumaNotu(oyunTipi: widget.oyunTipi),
       ]),
-      baslik: state.sureDoldu ? 'Süre doldu' : bitisBasligi(dogruSayisi, state.soruSayisi),
+      baslik: state.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogruSayisi, state.soruSayisi),
       renk: Renkler.kesisim,
       ozetSatirlari: [
         for (var i = 0; i < state.questions.length; i++)
           OzetSatiri(
             dogru: i < state.sonuclar.length ? state.sonuclar[i] : null,
             baslik: '${state.questions[i]['kulup_a']}  ×  ${state.questions[i]['kulup_b']}',
-            altBaslik: i < state.cevaplar.length ? 'Cevabın: ${state.cevaplar[i]}' : 'Cevaplanmadı',
+            altBaslik: i < state.cevaplar.length ? ceviri('result.your_answer', {'answer': state.cevaplar[i]}) : ceviri('result.not_answered'),
             // Doğru cevap yanlış bilinen ve süre dolduğu için cevaplanmayan sorularda gösterilir
             dogruCevap: (i < state.sonuclar.length && state.sonuclar[i]) ? null : state.ornekCevaplar[i],
           ),
