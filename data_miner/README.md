@@ -72,3 +72,24 @@ Geçmiş skorlar değişmez. `sezon_istatistikleri.py --guncelle` ya da `toplu_c
 | Her büyük turnuvadan sonra | `python forma_numaralari.py --milli` | Yeni turnuva `TURNUVALAR`'a eklenir, sonra çekilir. |
 | Her yaz, finallerden sonra | `python kaynakli_listeler.py` | Biten sezonun gol krallıkları, kupa finalleri ve Kopa/Yashin listeleri. |
 | Yeni oyuncu eklenince | `python toplu_cekim.py` | Sezon istatistikleri dahil bütün adımlar yeni oyuncular için çalışır. |
+
+## Kariyer yolları (FL Kariyer, Adım 1)
+
+Önce `supabase/migrations/066_kariyer_yollari.sql` çalıştırılmış olmalıdır. `--kulupler` için Transfermarkt API açık
+olmalıdır. Yol `transferler` tablosundan kurulur (`kariyer_gecmisi`'nden değil: orada küçük kulüpler, sıra, kiralık ve
+aynı kulübe dönüş yok). Kurallar betiğin başındaki açıklamadadır. Sırayla:
+
+1. `python kariyer_yollari.py --kulupler`: transferlerde geçen kulüpleri `kariyer_kulupleri`'ne yazar (sahte kulüpler,
+   altyapı / B takımı → ana takım), soru adaylarının kulüplerinin logo ve ülkesini çözer. Uzun sürer, kaldığı yerden
+   devam eder. Eşlenemeyen ekli kulüpler `kariyer_ana_takim_aday.csv`'ye yazılır.
+2. `python kariyer_yollari.py --dene`: yolları hesaplar, yazmaz. `kariyer_rapor.txt`, `kariyer_tutarsiz.csv`,
+   `kariyer_yollar.csv` (hiçbiri repoya girmez). Rapordaki en sık 30 kulüp (sahte kulüp kontrolü) ve 20 örnek ünlü yol
+   gözle kontrol edilir. Uygun ünlü 250'nin altındaysa raporun başında uyarı vardır (celal'a sorulur).
+3. Gerekirse `kariyer_kulup_duzeltme.csv`'ye düzeltme yazılır (`tm_id, ana_tm_id, sahte, isim, ulke`; boş `ana_tm_id`
+   A takım, boş `sahte` hayır, boş `isim` otomatik ad, boş `ulke` değiştirme demektir) ve 1. adım tekrar çalıştırılır.
+   Bu satırlar `kaynak = 'elle'` olur, betik isim, ana takım ve sahte alanlarına bir daha dokunmaz.
+4. `python kariyer_yollari.py`: yolları ve özetleri yazar (`kariyer_yollari`, `kariyer_yolu_ozet`).
+
+Tek oyuncu: `python kariyer_yollari.py --oyuncu 128223` (Morata) yolu adım adım yazdırır, yazmaz. Transfer
+dönemlerinden sonra (2 Şubat, 2 Eylül civarı) `transferler.py`'den sonra 1, 2 ve 4. adımlar tekrar çalıştırılır;
+geçmiş oyunlar etkilenmez.
