@@ -95,7 +95,7 @@ abstract class OyunDeposu {
   Future<IzgaraNadirlik> izgaraNadirlik(String oyunId);
   Future<BingoKutuOranlari> bingoKutuOranlari(String oyunId);
 
-  // Bitmiş oyunda kullanıcının skorunun aynı günlük oyunu bitirenlerle kıyası (063). Oyun bitmediyse hata fırlatır.
+  // Bitmiş oyunda kullanıcının skorunun aynı günlük oyunu bitirenlerle kıyası (063, 065). Oyun bitmediyse hata fırlatır.
   Future<GunlukKiyas> gunlukKiyas(String oyunId);
 
   // Kullanıcının bugünkü bitmiş kaydının oyun kimliği (kendi kullanici_oyun_gecmisi satırı); yoksa null

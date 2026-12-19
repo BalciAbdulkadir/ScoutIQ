@@ -76,6 +76,18 @@ void main() {
       expect(n.hucreler[4]!.benim!.isim, 'Arda Güler');
     });
 
+    test('az doldurulan kutunun yüzdesi yok; kutu bayrağı yoksa (062) yeterli sayılır', () {
+      final json = _nadirlikJson();
+      expect(IzgaraNadirlik.fromJson(json).hucreler[4]!.yeterli, isTrue);
+
+      // Karar yüzdenin boş gelmesine değil sunucunun bayrağına bakar (065)
+      (json['hucreler'] as List)[4]['yeterli'] = false;
+      final n = IzgaraNadirlik.fromJson(json);
+      expect(n.hucreler[4]!.yeterli, isFalse);
+      expect(n.yuzde(4), isNull);
+      expect(n.nadirlik, 143); // Toplam yine gelir
+    });
+
     test('Bingo kutu oranları: yeterli değilse boş', () {
       final o = BingoKutuOranlari.fromJson({
         'bitiren': 830,
@@ -120,6 +132,27 @@ void main() {
       expect(find.text('Mauro Icardi'), findsOneWidget);
       expect(find.text('%41'), findsOneWidget);
       expect(find.textContaining('Senin oyuncun: Arda Güler', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('5 kişiden az dolduran kutuda yüzde ve liste yerine "az kişi doldurdu" (065)', (tester) async {
+      final json = _nadirlikJson();
+      (json['hucreler'] as List)[4]
+        ..['dolduran'] = 4
+        ..['yeterli'] = false
+        ..['benim'] = {'oyuncu_isim': 'Arda Güler', 'yuzde': null}
+        ..['en_cok'] = [];
+      await _ekran(tester, _bitmisIzgara(IzgaraNadirlik.fromJson(json)), const IzgaraScreen(zorluk: IzgaraZorlugu.orta));
+
+      expect(find.byType(YuzdeHapi), findsNothing);
+      expect(find.text('Nadirlik: 143'), findsOneWidget);
+
+      await tester.tap(find.text('Arda Güler').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Bu kutuyu az kişi doldurdu'), findsOneWidget);
+      expect(find.text('Mauro Icardi'), findsNothing);
+      expect(find.textContaining('%', findRichText: true), findsNothing);
+      expect(find.textContaining('Senin oyuncun: Arda Güler', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('boş kutuya dokununca da açılır', (tester) async {

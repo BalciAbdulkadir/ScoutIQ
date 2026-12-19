@@ -107,7 +107,13 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
           aciklama: 'Skorun: ${durum.skor ~/ 2}/$_soruSayisi doğru\nYeni oyun gece yarısı açılıyor.',
           ek: Column(children: [
             PuanKarti(oyunTipi: widget.oyunTipi),
-            GunlukKiyasi(oyunId: null, oyunTipi: widget.oyunTipi, oyun: 'bonservis', soruSayisi: _soruSayisi),
+            GunlukKiyasi(
+              oyunId: null,
+              oyunTipi: widget.oyunTipi,
+              oyun: 'bonservis',
+              soruSayisi: _soruSayisi,
+              skor: durum.skor,
+            ),
             if (durum.sonuclar.isNotEmpty) ...[const SizedBox(height: 12), _paylas(durum)],
           ]),
         );

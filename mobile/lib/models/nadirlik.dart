@@ -1,6 +1,6 @@
 // Oyun bitince gösterilen nadirlik (Izgara) ve kutu oranları (Bingo), 062. Sayılar aynı günlük oyunu bitiren ve
 // liderlikte gizli olmayan oyunculardan sunucuda hesaplanır; bitiren 10 kişiden azsa (yeterli = false) yüzdeler gelmez.
-// Puanı etkilemez.
+// Izgara'da bir kutuyu dolduran 5 kişiden azsa o kutunun yüzdesi de gelmez (065). Puanı etkilemez.
 
 // Kutudaki yüzde: 0 sunucuda "%1'in altı" demektir
 String yuzdeYazisi(int yuzde) => yuzde < 1 ? '<%1' : '%$yuzde';
@@ -9,11 +9,12 @@ String yuzdeYazisi(int yuzde) => yuzde < 1 ? '<%1' : '%$yuzde';
 const nadirEsigi = 10;
 
 const nadirlikEsikMetni = 'Nadirlik için en az 10 kişinin bitirmesi gerekiyor';
+const azDolduranMetni = 'Bu kutuyu az kişi doldurdu';
 
 class NadirlikOyuncusu {
   final String isim;
   final String? fotoUrl;
-  final int? yuzde; // yeterli değilse null
+  final int? yuzde; // Oyun ya da kutu yeterli değilse null
 
   const NadirlikOyuncusu({required this.isim, this.fotoUrl, this.yuzde});
 
@@ -32,22 +33,33 @@ class NadirlikOyuncusu {
 class NadirlikHucresi {
   final int hucre;
   final int dolduran; // Bu kutuyu dolduran bitmiş oyun sayısı
+  // Kutuyu en az 5 kişi doldurdu mu (065). Yüzdenin boş gelmesinden çıkarılmaz, sunucu söyler; eski sunucu göndermez.
+  final bool yeterli;
   final NadirlikOyuncusu? benim; // Kullanıcının bu kutuya koyduğu oyuncu; boş kutuda null
   final List<NadirlikOyuncusu> enCok; // En çok yazılan en fazla 3 oyuncu (yeterli değilse boş)
 
-  const NadirlikHucresi({required this.hucre, required this.dolduran, this.benim, this.enCok = const []});
+  const NadirlikHucresi({
+    required this.hucre,
+    required this.dolduran,
+    this.yeterli = true,
+    this.benim,
+    this.enCok = const [],
+  });
 }
 
 class IzgaraNadirlik {
   final int bitiren;
   final bool yeterli;
-  final int? nadirlik; // 9 kutunun yüzdeleri toplamı, boş kutu 100; düşük iyidir
+  final int? nadirlik; // 9 kutunun yüzdeleri toplamı (payda en az 5, 065), boş kutu 100; düşük iyidir
   final Map<int, NadirlikHucresi> hucreler;
 
   const IzgaraNadirlik({required this.bitiren, required this.yeterli, this.nadirlik, this.hucreler = const {}});
 
-  // Dolu kutunun yüzdesi (yeterli değilse ya da kutu boşsa null)
-  int? yuzde(int hucre) => yeterli ? hucreler[hucre]?.benim?.yuzde : null;
+  // Dolu kutunun yüzdesi (oyun ya da kutu yeterli değilse, kutu boşsa null)
+  int? yuzde(int hucre) {
+    final kutu = hucreler[hucre];
+    return yeterli && kutu != null && kutu.yeterli ? kutu.benim?.yuzde : null;
+  }
 
   factory IzgaraNadirlik.fromJson(Map<String, dynamic> json) {
     final yeterli = json['yeterli'] == true;
@@ -61,6 +73,7 @@ class IzgaraNadirlik {
             (h['hucre'] as num).toInt(): NadirlikHucresi(
               hucre: (h['hucre'] as num).toInt(),
               dolduran: (h['dolduran'] as num?)?.toInt() ?? 0,
+              yeterli: h['yeterli'] != false,
               benim: NadirlikOyuncusu.fromJson(h['benim']),
               enCok: [
                 for (final o in (h['en_cok'] as List<dynamic>? ?? const [])) ?NadirlikOyuncusu.fromJson(o),

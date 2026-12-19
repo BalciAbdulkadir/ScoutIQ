@@ -1,10 +1,26 @@
 import 'puan.dart' show binlik;
 
-// Bitiş ekranındaki "başkalarına göre sonuç" (063): kullanıcının skoru, aynı günlük oyunu bitiren diğer oyuncularla
-// kıyaslanır. Diğer bitiren 10 kişiden azsa (yeterli = false) sayılar gelmez. Paylaşıma eklenmez.
+// Kıyas neden yok (065). Eski sunucu sebep göndermez: null.
+enum KiyasSebebi {
+  azKisi, // Diğer puanlı bitiren 10 kişiden az
+  suresiz, // Kullanıcının oyunu süresiz: puansız oyun kıyaslanmaz
+  cansiz; // Cansız Top 10: puansız oyun kıyaslanmaz
+
+  static KiyasSebebi? oku(Object? deger) => switch (deger) {
+        'az_kisi' => azKisi,
+        'suresiz' => suresiz,
+        'cansiz' => cansiz,
+        _ => null,
+      };
+}
+
+// Bitiş ekranındaki "başkalarına göre sonuç" (063, 065): kullanıcının skoru, aynı günlük oyunu puanlı (süreli; Top 10'da
+// canlı) bitiren diğer oyuncularla kıyaslanır. Diğer bitiren 10 kişiden azsa ya da kullanıcının oyunu puansızsa
+// (yeterli = false) sayılar gelmez. Paylaşıma eklenmez.
 class GunlukKiyas {
-  final int diger; // Diğer bitirenler (gizliler ve kullanıcı hariç)
+  final int diger; // Diğer puanlı bitirenler (gizliler ve kullanıcı hariç)
   final bool yeterli;
+  final KiyasSebebi? sebep; // yeterli değilse neden
   final int? sendenDusuk;
   final int? esit;
   final int? skor; // Kullanıcının sunucudaki skoru (Kesişim ve Bonservis'te her doğru 2)
@@ -13,6 +29,7 @@ class GunlukKiyas {
   const GunlukKiyas({
     required this.diger,
     required this.yeterli,
+    this.sebep,
     this.sendenDusuk,
     this.esit,
     this.skor,
@@ -24,6 +41,7 @@ class GunlukKiyas {
     return GunlukKiyas(
       diger: (json['diger'] as num?)?.toInt() ?? 0,
       yeterli: yeterli,
+      sebep: KiyasSebebi.oku(json['sebep']),
       sendenDusuk: (json['senden_dusuk'] as num?)?.toInt(),
       esit: (json['esit'] as num?)?.toInt(),
       skor: (json['skor'] as num?)?.toInt(),
@@ -46,7 +64,24 @@ class GunlukKiyas {
 // Kıyas cümlesi: vurgu kısmı (yüzde) ayrı yazılır ki kalın ve renkli gösterilsin
 typedef KiyasCumlesi = ({String once, String? vurgu, String sonra, bool soluk});
 
+// Kusursuz bitişte (oyunun en yüksek skoru) kıyas cümlesinin yerine yazılır. Kolay günde herkes kusursuz bitirince
+// "%15'inden iyisin" demesin diye hiçbir sayı ve istatistik içermez; 10 kişi sınırına ve süreye bağlı değildir.
+const kusursuzCumleleri = {
+  'kesisim': 'Beş kesişimin beşini de buldun. Kusursuz!',
+  'bonservis': 'Bütün bonservisleri doğru bildin. Kusursuz!',
+  'izgara': 'Dokuz kutunun dokuzu da dolu. Kusursuz bir tahta!',
+  'bingo': 'Kartta boş kutu kalmadı. Tam bingo!',
+  'top10': 'Listenin onunu da buldun. Kusursuz!',
+};
+
 KiyasCumlesi kiyasCumlesi(GunlukKiyas k) {
+  final puansiz = switch (k.sebep) {
+    KiyasSebebi.suresiz => 'Kıyas sadece süreli oyunlarda yapılır.',
+    KiyasSebebi.cansiz => 'Kıyas sadece canlı oyunlarda yapılır.',
+    KiyasSebebi.azKisi || null => null,
+  };
+  if (puansiz != null) return (once: puansiz, vurgu: null, sonra: '', soluk: true);
+
   final yuzde = k.yuzde;
   if (yuzde == null) {
     return (once: 'Kıyas için biraz daha oyuncu bekleniyor.', vurgu: null, sonra: '', soluk: true);

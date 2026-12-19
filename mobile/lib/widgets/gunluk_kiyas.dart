@@ -7,8 +7,10 @@ import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import 'skor_cubuklari.dart';
 
-// Bitiş ekranında puan kartının altında: "Bugün bitiren 1.239 kişinin %72'sinden iyisin." ve skor dağılımı (063).
+// Bitiş ekranında puan kartının altında: "Bugün bitiren 1.239 kişinin %72'sinden iyisin." ve skor dağılımı (063, 065).
 // Yüklenirken ve okunamazsa hiçbir şey göstermez; bitiş ekranı eskisi gibi kalır. Paylaşıma eklenmez.
+// Kusursuz bitişte cümlenin yerine oyunun özel cümlesi yazar (kusursuzCumleleri). Kıyas olmadığı için sunucuyu
+// beklemez: süresiz ve cansız oyunda, az kişi bitirdiğinde ve kıyas okunamadığında da görünür.
 // "Bugünkü oyununu oynadın" kartında oyun kimliği bilinmez: oyunTipi verilir, kimlik kullanıcının bugünkü bitmiş
 // kaydından okunur (okunamazsa kıyas görünmez).
 class GunlukKiyasi extends StatelessWidget {
@@ -19,7 +21,7 @@ class GunlukKiyasi extends StatelessWidget {
   // Sorulu oyunlarda (Kesişim, Bonservis) soru sayısı: sunucu skoru her doğruya 2 verir; çubuklar doğru sayısıyla
   // (skor / (en yüksek skor / soru sayısı), 0–5) gösterilir. Kıyas yüzdesi sunucu skoruyla hesaplanır, değişmez.
   final int? soruSayisi;
-  final int? skor; // Sunucu skoru göndermezse vurgulanacak skor (sunucu ölçüsünde)
+  final int? skor; // Ekrandaki skor, sunucu ölçüsünde: kusursuz bitiş ve sunucu skoru göndermezse vurgu
 
   const GunlukKiyasi({
     super.key,
@@ -33,19 +35,24 @@ class GunlukKiyasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (oyunId == null && oyunTipi == null) return const SizedBox.shrink();
     return Consumer(
       builder: (context, ref, _) {
-        final id = oyunId ?? ref.watch(bugunkuOyunIdProvider(oyunTipi!)).value;
-        if (id == null) return const SizedBox.shrink();
-        final kiyas = ref.watch(gunlukKiyasProvider(id)).value;
-        if (kiyas == null) return const SizedBox.shrink();
         final ust = enYuksek ?? _oyununEnYuksegi();
+        final tip = oyunTipi;
+        final id = oyunId ?? (tip == null ? null : ref.watch(bugunkuOyunIdProvider(tip)).value);
+        final kiyas = id == null ? null : ref.watch(gunlukKiyasProvider(id)).value;
+        final tam = ust > 0 && [skor, kiyas?.skor].nonNulls.any((s) => s >= ust);
+        final kusursuz = tam ? kusursuzCumleleri[oyun] : null;
+        if (kiyas == null) {
+          if (kusursuz == null) return const SizedBox.shrink();
+          return Padding(padding: const EdgeInsets.only(top: 14), child: _KusursuzCumlesi(kusursuz));
+        }
         final adim = soruSayisi == null || soruSayisi! <= 0 ? 1 : ust ~/ soruSayisi!;
         final bolen = adim < 1 ? 1 : adim;
         final vurgu = kiyas.skor ?? skor;
         return _Kiyas(
           kiyas: kiyas,
+          kusursuz: kusursuz,
           dagilim: bolen == 1
               ? kiyas.dagilim
               : {
@@ -61,13 +68,24 @@ class GunlukKiyasi extends StatelessWidget {
   int _oyununEnYuksegi() => oyunModlari.where((m) => m.tip == oyun).firstOrNull?.maksimumSkor ?? 0;
 }
 
+class _KusursuzCumlesi extends StatelessWidget {
+  final String cumle;
+
+  const _KusursuzCumlesi(this.cumle);
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(cumle, textAlign: TextAlign.center, style: Yazi.tebesir(18, renk: Renkler.vurgu));
+}
+
 class _Kiyas extends StatelessWidget {
   final GunlukKiyas kiyas;
+  final String? kusursuz; // Doluysa kıyas cümlesinin yerine yazılır; çubuklar aynen kalır
   final Map<int, int> dagilim; // Gösterilecek ölçüde (Kesişim ve Bonservis'te doğru sayısı)
   final int enYuksek;
   final int? skor;
 
-  const _Kiyas({required this.kiyas, required this.dagilim, required this.enYuksek, required this.skor});
+  const _Kiyas({required this.kiyas, required this.kusursuz, required this.dagilim, required this.enYuksek, required this.skor});
 
   @override
   Widget build(BuildContext context) {
@@ -78,16 +96,19 @@ class _Kiyas extends StatelessWidget {
       padding: const EdgeInsets.only(top: 14),
       child: Column(
         children: [
-          Text.rich(
-            TextSpan(children: [
-              TextSpan(text: c.once),
-              if (c.vurgu case final v?)
-                TextSpan(text: v, style: const TextStyle(color: Renkler.vurgu, fontWeight: FontWeight.w700)),
-              if (c.sonra.isNotEmpty) TextSpan(text: c.sonra),
-            ]),
-            textAlign: TextAlign.center,
-            style: c.soluk ? yazi.copyWith(fontSize: 15) : yazi,
-          ),
+          if (kusursuz case final cumle?)
+            _KusursuzCumlesi(cumle)
+          else
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: c.once),
+                if (c.vurgu case final v?)
+                  TextSpan(text: v, style: const TextStyle(color: Renkler.vurgu, fontWeight: FontWeight.w700)),
+                if (c.sonra.isNotEmpty) TextSpan(text: c.sonra),
+              ]),
+              textAlign: TextAlign.center,
+              style: c.soluk ? yazi.copyWith(fontSize: 15) : yazi,
+            ),
           if (kiyas.yeterli && dagilim.isNotEmpty && enYuksek > 0) ...[
             const SizedBox(height: 10),
             Padding(

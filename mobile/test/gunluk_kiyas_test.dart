@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/bingo.dart';
 import 'package:mobile/models/gunluk_kiyas.dart';
 import 'package:mobile/models/izgara.dart';
+import 'package:mobile/models/oyun_modu.dart';
 import 'package:mobile/screens/bingo_screen.dart';
 import 'package:mobile/screens/bonservis_screen.dart';
 import 'package:mobile/screens/game_screen.dart';
@@ -104,6 +105,83 @@ void main() {
       final az = GunlukKiyas.fromJson({'diger': 4, 'yeterli': false, 'senden_dusuk': null, 'skor': 3, 'dagilim': null});
       expect(az.yuzde, isNull);
       expect(az.dagilim, isEmpty);
+      expect(az.sebep, isNull); // 063: sebep alanı yok
+    });
+
+    test('puansız oyunda sebep okunur, "az kişi" metniyle karışmaz (065)', () {
+      KiyasCumlesi cumle(String sebep) => kiyasCumlesi(
+            GunlukKiyas.fromJson({'diger': 25, 'yeterli': false, 'sebep': sebep, 'skor': 3, 'dagilim': null}),
+          );
+      expect(_duz(cumle('suresiz')), 'Kıyas sadece süreli oyunlarda yapılır.');
+      expect(_duz(cumle('cansiz')), 'Kıyas sadece canlı oyunlarda yapılır.');
+      expect(_duz(cumle('az_kisi')), 'Kıyas için biraz daha oyuncu bekleniyor.');
+      expect(cumle('suresiz').soluk, isTrue);
+    });
+
+    test('beş oyunun da kusursuz cümlesi var, hiçbirinde rakam ve yüzde yok', () {
+      expect(kusursuzCumleleri.keys, unorderedEquals(oyunModlari.map((m) => m.tip)));
+      for (final c in kusursuzCumleleri.values) {
+        expect(RegExp(r'[\d%]').hasMatch(c), isFalse, reason: c);
+      }
+    });
+  });
+
+  group('Kusursuz bitiş (065)', () {
+    Future<void> kiyasi(
+      WidgetTester tester, {
+      required String oyun,
+      required int skor,
+      GunlukKiyas? kiyas,
+      int? soruSayisi,
+    }) async {
+      final depo = SahteOyunDeposu()..kiyas = kiyas;
+      await _ekran(
+        tester,
+        depo,
+        Scaffold(body: GunlukKiyasi(oyunId: 'oyun-1', oyun: oyun, skor: skor, soruSayisi: soruSayisi)),
+      );
+    }
+
+    const kusursuz = {'kesisim': 10, 'bonservis': 10, 'izgara': 9, 'bingo': 12, 'top10': 10};
+
+    for (final MapEntry(key: oyun, value: tam) in kusursuz.entries) {
+      testWidgets('$oyun: $tam skorda özel cümle, bir eksiğinde kıyas', (tester) async {
+        await kiyasi(tester, oyun: oyun, skor: tam, kiyas: _kiyas(dusuk: 190, skor: tam));
+        expect(find.text(kusursuzCumleleri[oyun]!), findsOneWidget);
+        expect(find.textContaining('iyisin', findRichText: true), findsNothing);
+        expect(find.byType(SkorCubuklari), findsOneWidget); // Dağılım kusursuz oyuncuya da görünür
+
+        await tester.pumpWidget(const SizedBox());
+        await kiyasi(tester, oyun: oyun, skor: tam - 1, kiyas: _kiyas(dusuk: 190, skor: tam - 1));
+        expect(find.text(kusursuzCumleleri[oyun]!), findsNothing);
+        expect(find.textContaining("%15'inden iyisin", findRichText: true), findsOneWidget);
+      });
+    }
+
+    testWidgets('az kişi, süresiz, cansız ve okunamayan kıyasta da görünür; çubuk ve bilgi metni yok', (tester) async {
+      for (final kiyas in [
+        const GunlukKiyas(diger: 3, yeterli: false, sebep: KiyasSebebi.azKisi, skor: 10),
+        const GunlukKiyas(diger: 40, yeterli: false, sebep: KiyasSebebi.suresiz, skor: 10),
+        const GunlukKiyas(diger: 40, yeterli: false, sebep: KiyasSebebi.cansiz, skor: 10),
+        null,
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await kiyasi(tester, oyun: 'top10', skor: 10, kiyas: kiyas);
+        expect(find.text(kusursuzCumleleri['top10']!), findsOneWidget, reason: '${kiyas?.sebep}');
+        expect(find.textContaining('Kıyas', findRichText: true), findsNothing, reason: '${kiyas?.sebep}');
+        expect(find.byType(SkorCubuklari), findsNothing, reason: '${kiyas?.sebep}');
+      }
+    });
+
+    testWidgets('puansız oyunda kıyas yerine bilgi, çubuk yok', (tester) async {
+      await kiyasi(
+        tester,
+        oyun: 'izgara',
+        skor: 4,
+        kiyas: const GunlukKiyas(diger: 40, yeterli: false, sebep: KiyasSebebi.suresiz, skor: 4),
+      );
+      expect(find.text('Kıyas sadece süreli oyunlarda yapılır.', findRichText: true), findsOneWidget);
+      expect(find.byType(SkorCubuklari), findsNothing);
     });
   });
 
@@ -276,6 +354,37 @@ void main() {
       expect(find.text('Bugünkü oyununu oynadın'), findsOneWidget);
       expect(depo.kiyasIstekleri, ['oyun-b']);
       expect(find.byType(SkorCubuklari), findsOneWidget);
+    });
+
+    testWidgets('kusursuz oyunda kartta da özel cümle, çubuklar kalır (065)', (tester) async {
+      GunlukKiyas tam() => const GunlukKiyas(
+            diger: 40,
+            yeterli: true,
+            sendenDusuk: 6,
+            esit: 34,
+            skor: 10,
+            dagilim: {6: 6, 10: 35},
+          );
+      await _ekran(
+        tester,
+        SahteOyunDeposu()
+          ..kayit = {'skor': 10, 'durum': 'tamamlandi'}
+          ..kiyas = tam(),
+        const GameScreen(oyunTipi: 'kesisim_kolay'),
+      );
+      expect(find.text(kusursuzCumleleri['kesisim']!), findsOneWidget);
+      expect(find.byType(SkorCubuklari), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await _ekran(
+        tester,
+        bonservisDeposu()
+          ..kayit = {'skor': 10, 'durum': 'tamamlandi'}
+          ..kiyas = tam(),
+        const BonservisScreen(oyunTipi: 'bonservis_zor'),
+      );
+      expect(find.text(kusursuzCumleleri['bonservis']!), findsOneWidget);
+      expect(find.textContaining('iyisin', findRichText: true), findsNothing);
     });
 
     testWidgets('oyun kimliği okunamazsa kart eskisi gibi', (tester) async {

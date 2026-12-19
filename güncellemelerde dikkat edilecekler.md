@@ -104,6 +104,13 @@ Bazı SQL dosyaları, telefonlardaki eski sürümün yaptığı bir şeyi yasakl
   where conname in ('kullanici_oyun_gecmisi_sure_saniye_check', 'izgara_sureleri_sure_saniye_check');
   ```
 
+**Kıyas ve nadirlik (065):**
+- `gunluk_kiyas` ve `izgara_nadirlik`'in son hâli 065'tedir (062 ve 063'teki değil).
+- **Izgara'nın süresi `kullanici_oyun_gecmisi.sure_saniye`'de değil, `izgara_sureleri` tablosundadır.** "Süreli mi" diye bakan her sorguda Izgara ayrıca ele alınır. Unutulursa bütün Izgara oyunları süresiz sayılır; hata çıkmaz, kıyas sadece hiç görünmez.
+- Kıyas sadece puanlı oyunları sayar: süreli oyunlar ve canlı Top 10. Yeni oyun tipi ya da puanlı / puansız ayrımı eklenirse (ör. Top 10'a süre) `gunluk_kiyas`'taki iki koşul (çağıran ve diğerleri) birlikte değişir.
+- Kıyas yoksa nedeni `sebep` alanındadır (`suresiz`, `cansiz`, `az_kisi`). Izgara'da kutunun az doldurulduğu kutudaki `yeterli` alanındadır. Uygulama boş gelen sayıdan neden çıkarmaz.
+- Yeni oyun eklenirse uygulamada kusursuz bitiş cümlesi de yazılır (`mobile/lib/models/gunluk_kiyas.dart`, `kusursuzCumleleri`; cümlede sayı olmaz).
+
 ## 5. Soru verisinin biçimi değişirken
 
 - Eski günlerin oyunları veritabanında eski biçimle durur. Örnekler:
