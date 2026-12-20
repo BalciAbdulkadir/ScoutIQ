@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dil/dil.dart';
 import '../providers/hub_provider.dart' show gunAyYil;
 import '../providers/seri_koruma_reklami_provider.dart';
-import '../services/odullu_reklam.dart';
+import '../providers/reklam_provider.dart';
 import '../theme/renkler.dart';
 
 // İstatistiklerim'de, dolmayı bekleyen seri koruma satırının altında: reklam izleyip korumayı hemen doldurma (070).

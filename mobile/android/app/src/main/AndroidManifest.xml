@@ -1,5 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Supabase ve oyuncu fotoğrafları için. Flutter bu izni sadece debug/profile derlemelerine ekler,
          release derlemede ve debug manifest'i olmayan makinelerde uygulama internete çıkamaz. -->
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -7,12 +6,8 @@
          başlayınca kurulu bildirimlerin yeniden kurulması. Tam zamanlı alarm izni istenmez. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <!-- Uygulamada reklam yok: Firebase Analytics'in eklediği reklam kimliği izinleri birleştirilmiş manifest'ten
-         çıkarılır. Play Console'daki "Reklam kimliği" beyanı buna göre "kullanılmıyor" olur. ADSERVICES izinleri
-         Android'in Privacy Sandbox reklam kimliğidir (Android 13+); Analytics bunlarsız da çalışır. -->
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
+    <!-- Reklam kimliği: AdMob kullanır. Play Console'daki "Reklam kimliği" beyanı "kullanılıyor (reklam)" olmalıdır. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID"/>
     <application
         android:label="FootyLore"
         android:name="${applicationName}"
@@ -49,7 +44,16 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
-        <!-- Firebase Analytics reklam kimliği toplamaz (uygulamada reklam yok) -->
+        <!-- AdMob uygulama kimliği. lib/services/reklam_kimlikleri.dart'taki ile aynı olmalıdır. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+        <!-- Reklam SDK'sı uygulama açılınca kendi ölçümünü başlatmaz: önce reklam anahtarı ve kullanıcı onayı
+             okunur (providers/reklam_provider.dart) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
+        <!-- Firebase Analytics reklam kimliği toplamaz; reklam kimliğini sadece AdMob kullanır -->
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false" />

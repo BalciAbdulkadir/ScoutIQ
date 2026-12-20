@@ -184,6 +184,7 @@ class KariyerNotifier extends Notifier<KariyerState> {
       };
       if (acilis is Oynanabilir) {
         if (acilis.yeni) _olaylar.basladi(sure: sure);
+        if (acilis.odulAlindi) _devam.odulluIzlendi = true;
         final sureDoldu = acilis.sureDolmus;
         if (sureDoldu || state.sonuclar.length >= state.soruSayisi) {
           await _kapat(sureDoldu: sureDoldu);

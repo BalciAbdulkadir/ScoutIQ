@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/dil.dart';
+import 'package:mobile/dil/en.dart';
 import 'package:mobile/dil/tr.dart';
 import 'package:mobile/screens/profil_screen.dart';
 import 'package:mobile/services/paylasim.dart';
@@ -10,10 +12,11 @@ import 'package:mobile/services/paylasim.dart';
 // hesap silme sayfası. Sitede JavaScript, çerez ve takip kodu olmaz; dışarıya istek atılmaz.
 void main() {
   final site = Directory('../web_sitesi');
-  const sayfalar = ['index.html', 'gizlilik.html', 'hesap-silme.html', '404.html'];
+  const turkce = ['index.html', 'gizlilik.html', 'hesap-silme.html', '404.html'];
+  const sayfalar = [...turkce, 'privacy.html'];
   String oku(String ad) => File('${site.path}/$ad').readAsStringSync();
 
-  test('üç sayfa ve 404 var', () {
+  test('dört sayfa ve 404 var', () {
     for (final ad in sayfalar) {
       expect(File('${site.path}/$ad').existsSync(), isTrue, reason: ad);
     }
@@ -47,7 +50,7 @@ void main() {
   });
 
   test('her sayfanın altında gizlilik, hesap silme, iletişim ve son güncelleme var', () {
-    for (final ad in sayfalar) {
+    for (final ad in turkce) {
       final alt = oku(ad).split('<footer').last;
       expect(alt, contains('href="/gizlilik"'), reason: ad);
       expect(alt, contains('href="/hesap-silme"'), reason: ad);
@@ -69,8 +72,28 @@ void main() {
     expect(profil, contains("title: Text(Yazi.buyuk(ceviri('nav.profile')))"));
   });
 
-  test("uygulamadaki gizlilik bağlantısı sitedeki sayfayı gösterir", () {
-    expect(gizlilikPolitikasiAdresi, 'https://footylore.web.app/gizlilik');
+  test('uygulamadaki gizlilik bağlantısı uygulama dilindeki sayfayı gösterir', () {
+    addTearDown(() => seciliDil = 'tr');
+    for (final (dil, sayfa) in [('tr', 'gizlilik'), ('en', 'privacy')]) {
+      seciliDil = dil;
+      expect(gizlilikPolitikasiAdresi, 'https://footylore.web.app/$sayfa');
+      expect(oku('$sayfa.html'), contains('<html lang="$dil">'));
+    }
+  });
+
+  test('gizlilik sayfaları: birbirine bağlı, doldurulmamış yer yok, uygulamadaki adlarla aynı', () {
+    final (tr, en) = (oku('gizlilik.html'), oku('privacy.html'));
+    expect(tr, contains('<a href="/privacy" lang="en">English</a>'));
+    expect(en, contains('<a href="/gizlilik" lang="tr">Türkçe</a>'));
+    for (final (sayfa, metinler) in [(tr, trMetinleri), (en, enMetinleri)]) {
+      expect(sayfa, isNot(matches(RegExp('[{}]'))));
+      expect(sayfa, contains('href="/hesap-silme"'));
+      expect(sayfa, contains('AdMob'));
+      for (final anahtar in ['ad.preferences', 'profile.delete_account']) {
+        expect(sayfa, contains('${metinler['nav.profile']} &gt; ${metinler[anahtar]}'));
+      }
+    }
+    expect(oku('index.html'), isNot(contains('reklam yok')));
   });
 
   test('Firebase ayarı sadece hosting içerir ve sadece footylore sitesine yayın yapar', () {

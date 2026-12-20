@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/hub_provider.dart';
 import '../models/puan.dart';
 import '../providers/liderlik_provider.dart';
+import '../providers/reklam_provider.dart';
 import '../services/hatirlatma.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -18,7 +19,8 @@ import '../widgets/takma_ad_sayfasi.dart';
 import '../widgets/tebesir.dart';
 
 // Gizlilik politikasının yayınlandığı sayfa (repo kökündeki web_sitesi/, Firebase Hosting'deki footylore sitesi)
-const gizlilikPolitikasiAdresi = 'https://footylore.web.app/gizlilik';
+// Uygulama İngilizceyse İngilizce sayfa açılır.
+String get gizlilikPolitikasiAdresi => 'https://footylore.web.app/${seciliDil == 'tr' ? 'gizlilik' : 'privacy'}';
 
 // Profilim (hesap) sayfası: giriş yapılan hesap, çıkış, gizlilik politikası ve hesap silme (Google Play zorunluluğu).
 // Ana kabuğun sağdaki sekmesidir, geri oku yoktur.
@@ -141,6 +143,22 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
               ),
               // KIŞ TEMASI: geçici, kış bitince silinecek
               const KarYagisiAyari(),
+              // Sadece onay aracı gerekli dediğinde (AB, Birleşik Krallık, İsviçre)
+              if (ref.watch(reklamIzniProvider).tercihGerekli)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  leading: const Icon(Icons.ads_click_rounded, color: Renkler.metinIkincil),
+                  title: Text(
+                    ceviri('ad.preferences'),
+                    style: const TextStyle(color: Renkler.metin, fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    ceviri('ad.preferences_body'),
+                    style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded, color: Renkler.metinSoluk),
+                  onTap: _isleniyor ? null : _reklamTercihleriniAc,
+                ),
               _Satir(
                 ikon: Icons.privacy_tip_outlined,
                 metin: ceviri('profile.privacy'),
@@ -193,10 +211,16 @@ class _ProfilScreenState extends ConsumerState<ProfilScreen> {
     await takmaAdSayfasiniAc(context, mevcut: profil.varsayilan ? null : profil.takmaAd);
   }
 
+  Future<void> _reklamTercihleriniAc() async {
+    final acildi = await ref.read(reklamIzniProvider.notifier).tercihleriAc();
+    if (!acildi && mounted) _mesajGoster(ceviri('ad.preferences_failed'));
+  }
+
   Future<void> _gizlilikPolitikasiniAc() async {
-    final acildi = await launchUrl(Uri.parse(gizlilikPolitikasiAdresi), mode: LaunchMode.externalApplication)
+    final adres = gizlilikPolitikasiAdresi;
+    final acildi = await launchUrl(Uri.parse(adres), mode: LaunchMode.externalApplication)
         .catchError((_) => false);
-    if (!acildi && mounted) _mesajGoster(ceviri('profile.link_failed', {'link': gizlilikPolitikasiAdresi}));
+    if (!acildi && mounted) _mesajGoster(ceviri('profile.link_failed', {'link': adres}));
   }
 
   Future<void> _cikisYap() async {

@@ -81,6 +81,8 @@ void main() {
     expect(find.text('Çıkış yap'), findsOneWidget);
     expect(find.text('Hesabımı sil'), findsOneWidget);
     expect(gizlilikPolitikasiAdresi, 'https://footylore.web.app/gizlilik');
+    // Onay aracı gerekli demediyse reklam tercihi satırı yoktur
+    expect(find.text('Reklam tercihlerim'), findsNothing);
   });
 
   testWidgets('çıkış onay sorar, vazgeçince oturum açık kalır', (tester) async {

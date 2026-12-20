@@ -349,6 +349,9 @@ const trMetinleri = <String, String>{
   'ad.freeze_button': 'Reklam izle, seri korumayı hemen doldur',
   'ad.freeze_done': 'Seri koruma hazır 🛡️',
   'ad.freeze_used_week': 'Bu hafta reklamla doldurdun. Sonraki hak {date}.',
+  'ad.preferences': 'Reklam tercihlerim',
+  'ad.preferences_body': 'Kişiselleştirilmiş reklam iznini değiştir',
+  'ad.preferences_failed': 'Reklam tercihleri açılamadı. Tekrar dene.',
 
   // Ekran: Bitiş ekranı, kusursuz bitiş cümlesi
   'perfect.crossover': 'Beş kesişimin beşini de buldun. Kusursuz!',

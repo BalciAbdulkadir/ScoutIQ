@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Ödüllü reklamın kendisi. Reklam SDK'sı bu arayüzün arkasında durur: oyunlar ve testler SDK'yı bilmez.
 abstract class OdulluReklam {
@@ -14,7 +13,7 @@ abstract class OdulluReklam {
   Future<bool> goster({required String teklifId, required String kullaniciId});
 }
 
-// Reklam SDK'sı yokken: hiçbir zaman hazır değildir, teklif çıkmaz
+// Reklam izni yokken (providers/reklam_provider.dart): hiçbir zaman hazır değildir, teklif çıkmaz
 class KapaliReklam implements OdulluReklam {
   const KapaliReklam();
 
@@ -29,5 +28,3 @@ class KapaliReklam implements OdulluReklam {
   @override
   Future<bool> goster({required String teklifId, required String kullaniciId}) async => false;
 }
-
-final odulluReklamProvider = Provider<OdulluReklam>((ref) => const KapaliReklam());

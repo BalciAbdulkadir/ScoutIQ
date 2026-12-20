@@ -6,6 +6,7 @@ import '../dil/dil_secimi.dart';
 import '../kis/kar_yagisi.dart';
 import '../providers/ana_sekme_provider.dart';
 import '../providers/hub_provider.dart';
+import '../providers/reklam_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import '../widgets/kullanici_avatari.dart';
@@ -39,6 +40,10 @@ class _AnaKabukState extends ConsumerState<AnaKabuk> {
   void initState() {
     super.initState();
     ref.read(dilProvider.notifier).esitle();
+    // Reklam ayarları ve onay durumu; ilk çizim bittikten sonra
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(reklamIzniProvider.notifier).baslat();
+    });
   }
 
   @override

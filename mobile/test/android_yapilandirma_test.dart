@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/services/reklam_kimlikleri.dart';
 
 // Play'e yüklenecek paketin ayarları. Paket adı ilk yüklemeden sonra değiştirilemez; yanlışlıkla bozulmasın.
 void main() {
@@ -50,23 +51,18 @@ void main() {
     expect(gradle, contains('isShrinkResources = false'));
   });
 
-  test('reklam kimliği kapalı: AD_ID izni çıkarılır, Analytics reklam kimliği toplamaz', () {
+  test('reklam: AD_ID izni açık, uygulama kimliği tek, SDK ölçümü onaydan önce başlamaz', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    expect(manifest, contains('xmlns:tools="http://schemas.android.com/tools"'));
-    expect(
-      manifest,
-      matches(RegExp(r'<uses-permission\s+android:name="com\.google\.android\.gms\.permission\.AD_ID"\s+tools:node="remove"\s*/>')),
-    );
-    for (final izin in ['android.permission.ACCESS_ADSERVICES_AD_ID', 'android.permission.ACCESS_ADSERVICES_ATTRIBUTION']) {
-      expect(manifest, contains('<uses-permission android:name="$izin" tools:node="remove"/>'));
-    }
-    expect(
-      manifest,
-      matches(RegExp(r'<meta-data\s+android:name="google_analytics_adid_collection_enabled"\s+android:value="false"\s*/>')),
-    );
+    expect(manifest, contains('<uses-permission android:name="com.google.android.gms.permission.AD_ID"/>'));
+    expect(manifest, isNot(contains('tools:node="remove"')));
     // meta-data <application> içinde olmalı, yoksa Android okumaz
     final uygulama = manifest.substring(manifest.indexOf('<application'), manifest.indexOf('</application>'));
-    expect(uygulama, contains('google_analytics_adid_collection_enabled'));
+    String? deger(String ad) =>
+        RegExp('<meta-data\\s+android:name="${RegExp.escape(ad)}"\\s+android:value="([^"]*)"').firstMatch(uygulama)?.group(1);
+    // Kimlik iki yerde yazar (manifest ve Dart); biri unutulursa SDK yanlış hesaba istek atar
+    expect(deger('com.google.android.gms.ads.APPLICATION_ID'), admobUygulamaKimligi);
+    expect(deger('com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT'), 'true');
+    expect(deger('google_analytics_adid_collection_enabled'), 'false');
   });
 
   test('pubspec açıklaması şablon metni değil', () {

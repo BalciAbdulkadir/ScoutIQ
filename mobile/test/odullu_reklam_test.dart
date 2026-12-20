@@ -25,7 +25,7 @@ import 'package:mobile/screens/izgara_screen.dart';
 import 'package:mobile/screens/kariyer_screen.dart';
 import 'package:mobile/screens/top10_screen.dart';
 import 'package:mobile/services/odul_deposu.dart';
-import 'package:mobile/services/odullu_reklam.dart';
+import 'package:mobile/providers/reklam_provider.dart';
 import 'package:mobile/services/oyun_deposu.dart';
 import 'package:mobile/theme/tema.dart';
 import 'package:mobile/widgets/puan_karti.dart';

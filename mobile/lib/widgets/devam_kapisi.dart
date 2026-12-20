@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dil/dil.dart';
 import '../providers/devam_teklifi_provider.dart';
-import '../services/odullu_reklam.dart';
+import '../providers/reklam_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 

@@ -183,6 +183,7 @@ class Top10Notifier extends Notifier<Top10State> {
       }
       final oyunId = paket.oyunId!;
       if (paket.yeni) _olaylar.basladi();
+      if (paket.odulAlindi) _devam.odulluIzlendi = true;
 
       final tahminler = await _depo.top10Tahminleri(oyunId);
       if (!ref.mounted) return;

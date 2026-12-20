@@ -56,6 +56,8 @@ dependencies:
   in_app_update: ^5.0.0
   # Paylaşım kartının PNG'si geçici klasöre yazılır (services/kart_paylasimi.dart)
   path_provider: ^2.1.5
+  # Reklam (AdMob) ve Avrupa onay formu (UMP); sadece services/admob.dart kullanır
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:
