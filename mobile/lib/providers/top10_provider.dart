@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dil/dil.dart';
+import '../models/devam_teklifi.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
 import '../models/top10.dart';
 import '../services/gunluk_oyun.dart';
 import '../services/analitik.dart';
 import '../services/hata_kaydi.dart';
+import 'devam_teklifi_provider.dart';
 import 'puan_provider.dart';
 import '../services/oyun_sonu.dart';
 import '../services/oyun_deposu.dart';
@@ -39,6 +43,7 @@ class Top10State {
   final Top10TahminSonucu? sonTahmin; // Arama kutusunun altında gösterilen son tahminin sonucu
   final Map<int, Top10Oyuncusu> cevaplar; // Oyun bitince bütün liste (bulunamayanlar dahil)
   final bool cansiz; // Cansız (puansız) oyun: yanlış tahmin can götürmez, oyun canla bitmez (045)
+  final bool ekCan; // Reklamla bir can daha alındı (070)
 
   const Top10State({
     this.durum = Top10Durumu.yukleniyor,
@@ -52,13 +57,16 @@ class Top10State {
     this.sonTahmin,
     this.cevaplar = const {},
     this.cansiz = false,
+    this.ekCan = false,
   });
 
   // Her dolan satır 1 puan (055: son 10'da bir doğru tahmin birden fazla satırı doldurabilir)
   int get skor => bulunanlar.length;
 
+  int get toplamCan => top10Can + (ekCan ? 1 : 0);
+
   // Cansız oyunda kullanılmaz
-  int get kalanCan => (top10Can - yanlisSayisi).clamp(0, top10Can);
+  int get kalanCan => (toplamCan - yanlisSayisi).clamp(0, top10Can);
 
   bool get canBitti => !cansiz && kalanCan == 0;
 
@@ -74,6 +82,7 @@ class Top10State {
     Top10TahminSonucu? sonTahmin,
     Map<int, Top10Oyuncusu>? cevaplar,
     bool? cansiz,
+    bool? ekCan,
   }) {
     return Top10State(
       durum: durum ?? this.durum,
@@ -87,6 +96,7 @@ class Top10State {
       sonTahmin: sonTahmin ?? this.sonTahmin,
       cevaplar: cevaplar ?? this.cevaplar,
       cansiz: cansiz ?? this.cansiz,
+      ekCan: ekCan ?? this.ekCan,
     );
   }
 }
@@ -95,6 +105,7 @@ class Top10State {
 // Süre yoktur. 3 can vardır: listede olmayan oyuncuyu tahmin etmek bir can götürür.
 // Oyun 10 oyuncu bulununca, canlar bitince ya da pes edilince biter. Canlar sunucuda, yanlış tahminlerden hesaplanır.
 // Cansız oyunda (045) can yoktur ve puan yazılmaz: oyun 10 oyuncu bulununca ya da pes edilince biter.
+// Canlar bitince, ödüllü reklam hazırsa oyun bitmeden önce bir kez ek can teklif edilir (070).
 class Top10Notifier extends Notifier<Top10State> {
   final Top10Acilis acilis;
 
@@ -103,6 +114,9 @@ class Top10Notifier extends Notifier<Top10State> {
   String get oyunTipi => acilis.oyunTipi;
 
   late OyunDeposu _depo;
+
+  // Ödüllü reklamla devam (070)
+  DevamTeklifiNotifier get _devam => ref.read(devamTeklifiProvider(acilis.oyunTipi).notifier);
 
   // Açılışta ya da hamlede gelen beklenmeyen hata Crashlytics'e gider (services/hata_kaydi.dart); kullanıcıya
   // gösterilen mesaj değişmez. build'de alınır: hata geldiğinde ekran kapanmış olabilir.
@@ -121,6 +135,7 @@ class Top10Notifier extends Notifier<Top10State> {
     // Puan bitiş ekranıyla paylaşılır; ekran açık kaldıkça canlı tutulur
     final puan = oyunPuaniProvider(_olaylar.gunlukOyunTipi);
     ref.listen(puan, (_, _) {});
+    ref.listen(devamTeklifiProvider(acilis.oyunTipi), (_, _) {});
     listenSelf((onceki, simdiki) {
       _oynaniyor = simdiki.durum == Top10Durumu.oynaniyor;
       // Oynanırken bitti (bitmiş oyunu açmak sayılmaz)
@@ -177,7 +192,9 @@ class Top10Notifier extends Notifier<Top10State> {
       // Dolan satırlar (ve oyun bittiyse bütün liste) sunucudan gelir. Son 10'da bir tahmin birden çok satırı doldurur:
       // hangi satırların dolduğunu top10_cevaplar'ın bulundu alanı söyler. Alanı göndermeyen eski sunucuda tahminlerin
       // sırası kullanılır (orada bir tahmin tek satır doldurur).
-      final canBitti = !paket.cansiz && yanlisSayisi >= top10Can;
+      // Ek can teklifi sürüyorsa oyun açıktır (070)
+      final canBitti =
+          !paket.cansiz && paket.teklif == null && yanlisSayisi >= top10Can + (paket.odulAlindi ? 1 : 0);
       final cevaplar = tahminler.any((t) => t.sira != null) || paket.bitti || canBitti
           ? await _depo.top10Cevaplar(oyunId)
           : <int, Top10Oyuncusu>{};
@@ -199,7 +216,15 @@ class Top10Notifier extends Notifier<Top10State> {
         yanlisSayisi: yanlisSayisi,
         cevaplar: bitti ? cevaplar : const {},
         cansiz: paket.cansiz,
+        ekCan: paket.odulAlindi,
+        gonderiliyor: !bitti && paket.teklif != null,
       );
+      if (bitti) return;
+      if (paket.teklif case final teklif?) {
+        unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
+      } else if (!paket.cansiz && !paket.odulAlindi) {
+        unawaited(_devam.hazirla());
+      }
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.acilis);
       if (!ref.mounted) return;
@@ -222,6 +247,7 @@ class Top10Notifier extends Notifier<Top10State> {
         oyunId: state.oyunId!,
         cevapTipi: state.soru?.cevapTipi ?? Top10CevapTipi.oyuncu,
         cevapId: oyuncu.id,
+        reklamHazir: _devam.reklamHazir,
       );
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.hamle);
@@ -246,7 +272,7 @@ class Top10Notifier extends Notifier<Top10State> {
 
     // Kalan can sunucudan gelir; göndermeyen eski sunucuda ve cansız oyunda yanlış tahmin burada sayılır
     final yanlisSayisi = sonuc.kalanCan != null
-        ? top10Can - sonuc.kalanCan!
+        ? state.toplamCan - sonuc.kalanCan!
         : state.yanlisSayisi + (!sonuc.dogru && !sonuc.tekrar ? 1 : 0);
 
     state = state.copyWith(
@@ -255,11 +281,31 @@ class Top10Notifier extends Notifier<Top10State> {
       denenenler: {...state.denenenler, sonuc.oyuncuIsim},
       yanlisSayisi: yanlisSayisi,
       sonTahmin: sonuc,
-      gonderiliyor: false,
+      gonderiliyor: sonuc.teklif != null,
     );
 
+    if (sonuc.teklif case final teklif?) unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
     if (sonuc.bitti) await _cevaplariYukle();
     return null;
+  }
+
+  // Ek can geldiyse (070) oyun sürer, gelmediyse canlar bittiği için biter
+  Future<void> _teklifSonrasi(Odul? odul) async {
+    if (!ref.mounted) return;
+    if (odul != null) {
+      state = state.copyWith(ekCan: true, gonderiliyor: false);
+      return;
+    }
+
+    try {
+      await _depo.top10PesEt(state.oyunId!);
+    } catch (_) {
+      // Bağlantı yoksa oyun yine kapalı gösterilir; teklif kapanınca sunucu kaydı kendisi bitirir
+    }
+    if (!ref.mounted) return;
+
+    state = state.copyWith(durum: Top10Durumu.bitti, gonderiliyor: false);
+    await _cevaplariYukle();
   }
 
   // Oyunu o anki skorla bitirir

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:mobile/models/bingo.dart';
 import 'package:mobile/models/bonservis_sorusu.dart';
+import 'package:mobile/models/devam_teklifi.dart';
 import 'package:mobile/models/gunluk_kiyas.dart';
 import 'package:mobile/models/kesisim.dart';
 import 'package:mobile/models/nadirlik.dart';
@@ -140,6 +141,20 @@ class SahteOyunDeposu implements OyunDeposu {
   // Kayıt cansız açıldı (045): yanlış tahmin can götürmez, kalan can null döner. oyunAc yeni kayıtta yazar.
   bool top10Cansiz = false;
 
+  // Ödüllü reklam (070). acikTeklif: oyunAc'ın döndürdüğü süren teklif. odulAlindi: bu oyunda ödül alınmış.
+  // hamleTeklifi: ceza süreyi ya da yanlış tahmin canları bitirince, reklam hazırsa oyunu bitirmek yerine dönen teklif.
+  DevamTeklifi? acikTeklif;
+  bool odulAlindi = false;
+  DevamTeklifi? hamleTeklifi;
+  final List<bool> reklamHazirIstekleri = []; // Izgara, Bingo ve Top 10 hamleleriyle gelen reklamHazir
+
+  DevamTeklifi? _teklifAc(bool reklamHazir) {
+    if (!reklamHazir || odulAlindi) return null;
+    final teklif = hamleTeklifi;
+    hamleTeklifi = null; // Oyun başına bir kez
+    return teklif;
+  }
+
   // Çağrı kayıtları
   final List<({String oyunTipi, int? sure, bool cansiz})> acilisIstekleri = []; // oyunAc çağrıları
   int kayitAcSayisi = 0; // oyunAc'ın açtığı yeni kayıtlar
@@ -221,6 +236,8 @@ class SahteOyunDeposu implements OyunDeposu {
       siradaki: siradaki,
       soruVerisi: veri,
       cansiz: top10Cansiz,
+      teklif: acik ? acikTeklif : null,
+      odulAlindi: odulAlindi,
       ipucu: acik && oyunTipi.startsWith('kariyer') ? _kariyerIpucuVerisi(ilerleme.length) : null,
     );
   }
@@ -429,7 +446,9 @@ class SahteOyunDeposu implements OyunDeposu {
   Future<List<IzgaraTahmini>> izgaraTahminleri(String oyunId) async => izgaraTahminListesi;
 
   @override
-  Future<IzgaraTahminSonucu> izgaraTahmin({required String oyunId, required String oyuncuId, int? hucre}) async {
+  Future<IzgaraTahminSonucu> izgaraTahmin(
+      {required String oyunId, required String oyuncuId, int? hucre, bool reklamHazir = false}) async {
+    reklamHazirIstekleri.add(reklamHazir);
     if (izgaraTahminHataVerir) throw Exception('bağlantı yok');
     izgaraGonderilenler.add((oyuncuId, hucre));
     final isim = oneriler.firstWhere((o) => o.id == oyuncuId).isim;
@@ -469,13 +488,24 @@ class SahteOyunDeposu implements OyunDeposu {
     // Tahmin hakkı sınırı yoktur: oyun dokuz kutu dolunca ya da ceza süreyi bitirince biter
     var bitti = skor == 9;
     var cezaBitirdi = false;
+    DevamTeklifi? teklif;
     if (!bos && _izgaraKalan != null) {
       izgaraSureKalan = (_izgaraKalan! - 2).clamp(0, izgaraSureToplam!);
-      if (izgaraSureKalan == 0) bitti = cezaBitirdi = true;
+      if (izgaraSureKalan == 0) {
+        teklif = _teklifAc(reklamHazir);
+        if (teklif == null) bitti = cezaBitirdi = true;
+      }
     }
     kayit = {'skor': skor, 'durum': bitti ? 'tamamlandi' : 'basladi'};
     return IzgaraTahminSonucu(
-        dogru: bos, hucre: yer, oyuncuIsim: isim, skor: skor, bitti: bitti, sureDoldu: cezaBitirdi, kalan: _izgaraKalan);
+        dogru: bos,
+        hucre: yer,
+        oyuncuIsim: isim,
+        skor: skor,
+        bitti: bitti,
+        sureDoldu: cezaBitirdi,
+        kalan: _izgaraKalan,
+        teklif: teklif);
   }
 
   @override
@@ -576,7 +606,9 @@ class SahteOyunDeposu implements OyunDeposu {
   // 023_bingo_sinirsiz_pas.sql'deki bingo_hamle fonksiyonunun basit bir kopyası: destede sıra döner, yanlış kutu
   // kaydedilmez. Kalan oyuncuların hiçbiri boş kutulara uymuyorsa oyun biter.
   @override
-  Future<BingoHamleSonucu> bingoHamle({required String oyunId, required int sira, int? hucre}) async {
+  Future<BingoHamleSonucu> bingoHamle(
+      {required String oyunId, required int sira, int? hucre, bool reklamHazir = false}) async {
+    reklamHazirIstekleri.add(reklamHazir);
     bingoHamleIstekleri.add((sira: sira, hucre: hucre));
     if (bingoHamleHataVerir) throw Exception('bağlantı yok');
     if (bingoSuresiDoldu) {
@@ -593,6 +625,17 @@ class SahteOyunDeposu implements OyunDeposu {
         kalan = ((oyunSureKalan ?? oyunSureToplam!) - 2).clamp(0, 1 << 30);
         oyunSureKalan = kalan;
         if (kalan == 0) {
+          if (_teklifAc(reklamHazir) case final teklif?) {
+            return BingoHamleSonucu(
+                dogru: false,
+                hucre: hucre,
+                skor: _bingoSkoru,
+                bitti: false,
+                siradaki: oyuncu,
+                siradakiOyuncu: _bingoOyuncusu(oyuncu),
+                kalan: 0,
+                teklif: teklif);
+          }
           kayit = {...?kayit, 'skor': _bingoSkoru, 'durum': 'tamamlandi'};
           return BingoHamleSonucu(dogru: false, hucre: hucre, skor: _bingoSkoru, bitti: true, sureDoldu: true, kalan: 0);
         }
@@ -656,7 +699,8 @@ class SahteOyunDeposu implements OyunDeposu {
     };
   }
 
-  int get _top10KalanCan => top10Can - top10TahminListesi.where((t) => t.sira == null).length;
+  int get _top10KalanCan =>
+      top10Can + (odulAlindi ? 1 : 0) - top10TahminListesi.where((t) => t.sira == null).length;
   int? get _top10KalanCanCevabi => top10Cansiz ? null : _top10KalanCan;
 
   // 055_top10_son10_cevap_tipleri.sql'deki top10_tahmin_cevap fonksiyonunun basit bir kopyası: oyuncuda isim, hoca ve
@@ -667,7 +711,9 @@ class SahteOyunDeposu implements OyunDeposu {
     required String oyunId,
     required Top10CevapTipi cevapTipi,
     required String cevapId,
+    bool reklamHazir = false,
   }) async {
+    reklamHazirIstekleri.add(reklamHazir);
     if (top10TahminHataVerir) throw Exception('bağlantı yok');
     top10TahminIstekleri.add((cevapTipi, cevapId));
     final adaylar = switch (cevapTipi) {
@@ -689,7 +735,9 @@ class SahteOyunDeposu implements OyunDeposu {
     ]..sort();
     top10TahminListesi.add(Top10Tahmini(oyuncuIsim: isim, sira: siralar.firstOrNull));
     top10EkSiralar.addAll(siralar.skip(1));
-    final bitti = _top10Skoru == top10Boyu || (!top10Cansiz && _top10KalanCan <= 0);
+    final canBitti = !top10Cansiz && _top10KalanCan <= 0;
+    final teklif = canBitti && _top10Skoru < top10Boyu ? _teklifAc(reklamHazir) : null;
+    final bitti = teklif == null && (_top10Skoru == top10Boyu || canBitti);
     kayit = {...?kayit, 'skor': _top10Skoru, 'durum': bitti ? 'tamamlandi' : 'basladi'};
     return Top10TahminSonucu(
       dogru: siralar.isNotEmpty,
@@ -700,6 +748,7 @@ class SahteOyunDeposu implements OyunDeposu {
       skor: _top10Skoru,
       kalanCan: _top10KalanCanCevabi,
       bitti: bitti,
+      teklif: teklif,
     );
   }
 

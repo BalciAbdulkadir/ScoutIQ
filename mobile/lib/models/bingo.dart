@@ -1,5 +1,6 @@
 import '../dil/dil.dart';
 import '../dil/sunucu_metni.dart';
+import 'devam_teklifi.dart';
 
 // Bingo oyununun verileri. Kart ve deste oyun_ac'ın soru verisinden okunur (biçim: 020_bingo.sql, 040_oyun_ac.sql).
 // Hangi oyuncunun hangi kutuya uyduğu soru verisinde yoktur; hamleler sunucuda kontrol edilir.
@@ -132,6 +133,7 @@ class BingoHamleSonucu {
   final BingoOyuncusu? siradakiOyuncu; // Sıradaki oyuncunun kendisi (040_oyun_ac.sql)
   // Süreli oyunda yanlış kutudan sonra kalan süre (saniye): 2 saniye ceza düşülmüştür (043). Diğer hamlelerde null.
   final int? kalan;
+  final DevamTeklifi? teklif; // Ceza süreyi bitirdi ama oyun bitmedi: ek süre teklifi açıldı (070)
 
   const BingoHamleSonucu({
     required this.dogru,
@@ -142,6 +144,7 @@ class BingoHamleSonucu {
     this.siradaki,
     this.siradakiOyuncu,
     this.kalan,
+    this.teklif,
   });
 
   factory BingoHamleSonucu.fromJson(Map<String, dynamic> json) {
@@ -156,6 +159,7 @@ class BingoHamleSonucu {
           ? BingoOyuncusu.fromJson(json['siradaki_oyuncu'] as Map<String, dynamic>)
           : null,
       kalan: (json['kalan'] as num?)?.toInt(),
+      teklif: DevamTeklifi.oku(json['teklif']),
     );
   }
 }

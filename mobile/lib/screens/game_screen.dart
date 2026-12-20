@@ -14,6 +14,7 @@ import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
+import '../widgets/devam_kapisi.dart';
 import '../widgets/oyun_mesaj_karti.dart';
 import '../widgets/oyun_ortak.dart';
 import '../widgets/oyuncu_arama.dart';
@@ -46,7 +47,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(Yazi.buyuk(oyunAdiMetni('kesisim'))), actions: const [KurallarDugmesi(oyun: 'kesisim'), SizedBox(width: 4)]),
-      body: TahtaZemini(child: SafeArea(child: _govde(state))),
+      body: TahtaZemini(
+        child: SafeArea(child: DevamKapisi(oyunTipi: widget.oyunTipi, child: _govde(state))),
+      ),
     );
   }
 

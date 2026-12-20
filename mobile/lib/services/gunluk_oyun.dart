@@ -1,4 +1,5 @@
 import '../dil/dil.dart';
+import '../models/devam_teklifi.dart';
 import '../models/oyun_paketi.dart';
 import '../providers/hub_provider.dart';
 import 'oyun_deposu.dart';
@@ -29,6 +30,8 @@ class Oynanabilir extends OyunAcilisi {
   final bool yeni; // Kayıt şimdi açıldı: oyun yeni başladı (yarım kalan oyun değil)
   final bool sureDoldu; // Oyun kapalıyken süre dolmuş, kayıt kapatıldı
   final Object? ipucu; // Kariyer: sıradaki soruda açılmış ipuçları (067)
+  final DevamTeklifi? teklif; // Oyun ödüllü reklam teklifinin cevabını bekliyor (070)
+  final bool odulAlindi; // Ek süre bu oyunda alınmış: yeni teklif çıkmaz (070)
 
   Oynanabilir(this.oyunId, this.sorular, this.tarih,
       {int? soruSayisi,
@@ -37,8 +40,16 @@ class Oynanabilir extends OyunAcilisi {
       this.kalanSaniye,
       this.yeni = false,
       this.sureDoldu = false,
-      this.ipucu})
+      this.ipucu,
+      this.teklif,
+      this.odulAlindi = false})
       : soruSayisi = soruSayisi ?? sorular.length;
+
+  // Süreli oyunda sürenin dolacağı an; süresizse null. Teklif sürerken sayaç 0'da durur.
+  DateTime? get bitisZamani =>
+      kalanSaniye == null ? null : DateTime.now().add(Duration(seconds: teklif == null ? kalanSaniye! : 0));
+
+  bool get sureDolmus => teklif == null && kalanSaniye != null && kalanSaniye! <= 0;
 }
 
 // Bugün bitirilmiş
@@ -84,6 +95,8 @@ Future<OyunAcilisi> gunlukOyunuAc(OyunDeposu depo, String oyunTipi, {int? sure})
     yeni: paket.yeni,
     sureDoldu: paket.sureDoldu,
     ipucu: paket.ipucu,
+    teklif: paket.teklif,
+    odulAlindi: paket.odulAlindi,
   );
 }
 

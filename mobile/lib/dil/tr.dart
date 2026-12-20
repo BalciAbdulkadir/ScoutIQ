@@ -335,6 +335,21 @@ const trMetinleri = <String, String>{
   'points.none': 'Bu oyundan puan alamadın.',
   'points.streak_saved': 'Dün oynamadın ama seri koruman serini kurtardı 🛡️',
 
+  // Ödüllü reklam (070)
+  'ad.time_up_title': 'Süre doldu! Devam etmek ister misin?',
+  'ad.extra_time_button': 'Reklam izle, +{seconds} sn',
+  'ad.out_of_lives_title': 'Canların bitti! Bir can daha?',
+  'ad.extra_life_button': 'Reklam izle, +1 can',
+  'ad.decline': 'Bitir',
+  'ad.offer_expires': '{seconds} sn içinde kapanır',
+  'ad.verifying': 'Ödül kontrol ediliyor…',
+  'ad.reward_failed': 'Ödül alınamadı.',
+  'ad.extended_note': 'Ek süreyle oynadın, puanın toplam süreye göre hesaplandı. Hız bonusu yok.',
+  'ad.extra_life_note': 'Reklamla gelen can, kalan can bonusuna girmez.',
+  'ad.freeze_button': 'Reklam izle, seri korumayı hemen doldur',
+  'ad.freeze_done': 'Seri koruma hazır 🛡️',
+  'ad.freeze_used_week': 'Bu hafta reklamla doldurdun. Sonraki hak {date}.',
+
   // Ekran: Bitiş ekranı, kusursuz bitiş cümlesi
   'perfect.crossover': 'Beş kesişimin beşini de buldun. Kusursuz!',
   'perfect.transfer_fee': 'Bütün bonservisleri doğru bildin. Kusursuz!',

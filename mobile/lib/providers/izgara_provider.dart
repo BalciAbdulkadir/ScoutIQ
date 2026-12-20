@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dil/dil.dart';
+import '../models/devam_teklifi.dart';
 import '../models/izgara.dart';
 import '../models/oyun_paketi.dart';
 import '../models/oyuncu_oneri.dart';
 import '../services/gunluk_oyun.dart';
 import '../services/analitik.dart';
 import '../services/hata_kaydi.dart';
+import 'devam_teklifi_provider.dart';
 import 'puan_provider.dart';
 import '../services/oyun_sonu.dart';
 import '../services/oyun_deposu.dart';
@@ -97,6 +101,9 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
 
   late OyunDeposu _depo;
 
+  // Ödüllü reklamla devam (070)
+  DevamTeklifiNotifier get _devam => ref.read(devamTeklifiProvider(acilis.zorluk.oyunTipi).notifier);
+
   // Açılışta ya da hamlede gelen beklenmeyen hata Crashlytics'e gider (services/hata_kaydi.dart); kullanıcıya
   // gösterilen mesaj değişmez. build'de alınır: hata geldiğinde ekran kapanmış olabilir.
   late HataKaydi _hatalar;
@@ -114,6 +121,7 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
     // Puan bitiş ekranıyla paylaşılır; ekran açık kaldıkça canlı tutulur
     final puan = oyunPuaniProvider(_olaylar.gunlukOyunTipi);
     ref.listen(puan, (_, _) {});
+    ref.listen(devamTeklifiProvider(acilis.zorluk.oyunTipi), (_, _) {});
     listenSelf((onceki, simdiki) {
       _oynaniyor = simdiki.durum == IzgaraDurumu.oynaniyor;
       // Oynanırken bitti (bitmiş oyunu açmak sayılmaz)
@@ -178,7 +186,11 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       state = state.copyWith(
         durum: bitti ? IzgaraDurumu.bitti : IzgaraDurumu.oynaniyor,
         sureSaniye: paket.sure,
-        bitisZamani: bitti || kalan == null ? null : DateTime.now().add(Duration(seconds: kalan)),
+        // Ödüllü reklam teklifi sürerken (070) sayaç 0'da durur, hamle alınmaz
+        bitisZamani: bitti || kalan == null
+            ? null
+            : DateTime.now().add(Duration(seconds: paket.teklif == null ? kalan : 0)),
+        gonderiliyor: !bitti && paket.teklif != null,
         // Uygulama kapalıyken süre dolmuş: sunucu tahtayı o anki skorla kapattı
         sureDoldu: paket.sureDoldu,
         tahta: tahta,
@@ -189,7 +201,13 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
         },
         tahminSayisi: tahminler.length,
       );
-      if (bitti) await _ornekCevaplariYukle();
+      if (bitti) {
+        await _ornekCevaplariYukle();
+      } else if (paket.teklif case final teklif?) {
+        unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
+      } else if (kalan != null && !paket.odulAlindi) {
+        unawaited(_devam.hazirla());
+      }
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.acilis);
       if (!ref.mounted) return;
@@ -208,7 +226,8 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
 
     IzgaraTahminSonucu sonuc;
     try {
-      sonuc = await _depo.izgaraTahmin(oyunId: state.oyunId!, oyuncuId: oyuncu.id, hucre: hucre);
+      sonuc = await _depo.izgaraTahmin(
+          oyunId: state.oyunId!, oyuncuId: oyuncu.id, hucre: hucre, reklamHazir: _devam.reklamHazir);
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.hamle);
       if (!ref.mounted) return null;
@@ -242,13 +261,14 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       hucreler: hucreler,
       tahminSayisi: sonuc.tekrar || sonuc.sureDoldu ? state.tahminSayisi : state.tahminSayisi + 1,
       sonTahmin: sonuc,
-      gonderiliyor: false,
+      gonderiliyor: sonuc.teklif != null,
       sureDoldu: sonuc.sureDoldu,
       kutuSecimi: () => null,
       bitisZamani: bitisZamani,
       cezaSayisi: cezaGeldi ? state.cezaSayisi + 1 : null,
     );
 
+    if (sonuc.teklif case final teklif?) unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
     if (sonuc.bitti) await _ornekCevaplariYukle();
     return null;
   }
@@ -287,11 +307,21 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
     return null;
   }
 
-  // Ekrandaki sayaç sıfıra inince çağrılır: tahta o anki skorla kapatılır.
+  // Ekrandaki sayaç sıfıra inince çağrılır: ek süre alınmazsa tahta o anki skorla kapatılır.
   // Sunucu da süreyi kontrol ettiği için bu çağrı gelmese bile süre dolduktan sonra tahmin kabul edilmez.
   Future<void> sureDoldu() async {
     if (state.durum != IzgaraDurumu.oynaniyor || state.gonderiliyor) return;
     state = state.copyWith(gonderiliyor: true);
+    await _teklifSonrasi(await _devam.sureDolunca(state.oyunId!));
+  }
+
+  // Ek süre geldiyse (070) oyun kaldığı yerden sürer, gelmediyse o anki skorla biter
+  Future<void> _teklifSonrasi(Odul? odul) async {
+    if (!ref.mounted) return;
+    if (odul != null) {
+      state = state.copyWith(gonderiliyor: false, bitisZamani: DateTime.now().add(Duration(seconds: odul.kalan ?? 0)));
+      return;
+    }
 
     try {
       await _depo.izgaraPesEt(state.oyunId!);

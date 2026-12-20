@@ -14,6 +14,7 @@ import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/bonservis_oyuncu_karti.dart';
+import '../widgets/devam_kapisi.dart';
 import '../widgets/oyun_mesaj_karti.dart';
 import '../widgets/oyun_ortak.dart';
 import '../widgets/tebesir.dart';
@@ -80,7 +81,9 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(Yazi.buyuk(oyunAdiMetni('bonservis'))), actions: const [KurallarDugmesi(oyun: 'bonservis'), SizedBox(width: 4)]),
-      body: TahtaZemini(child: SafeArea(child: _govde(durum))),
+      body: TahtaZemini(
+        child: SafeArea(child: DevamKapisi(oyunTipi: widget.oyunTipi, child: _govde(durum))),
+      ),
     );
   }
 

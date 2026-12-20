@@ -7,6 +7,7 @@ import '../providers/hub_provider.dart' show bugunProvider, gunAyYil;
 import '../providers/istatistik_provider.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import '../widgets/seri_koruma_reklami.dart';
 import '../widgets/skor_cubuklari.dart';
 import '../widgets/tebesir.dart';
 
@@ -182,6 +183,7 @@ class _OyunKarti extends StatelessWidget {
             kalan == 0 ? ceviri('stats.freeze_ready') : ceviri('stats.freeze_ready_in', {'count': kalan}),
             style: const TextStyle(color: Renkler.metinIkincil, fontSize: 13),
           ),
+          if (kalan > 0) const SeriKorumaReklami(),
           if (dagilim.isNotEmpty && enYuksek > 0) ...[
             const SizedBox(height: 14),
             SkorCubuklari(dagilim: dagilim, enYuksek: enYuksek, vurgu: enSik == null ? null : enSik ~/ bolen),

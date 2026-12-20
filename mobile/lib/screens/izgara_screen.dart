@@ -16,6 +16,7 @@ import '../widgets/gunluk_kiyas.dart';
 import '../widgets/seri_koruma_notu.dart';
 import '../widgets/puan_karti.dart';
 import '../widgets/kulup_logosu.dart';
+import '../widgets/devam_kapisi.dart';
 import '../widgets/oyun_mesaj_karti.dart';
 import '../widgets/oyun_ortak.dart';
 import '../widgets/oyuncu_arama.dart';
@@ -78,7 +79,9 @@ class IzgaraScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: TahtaZemini(child: SafeArea(child: _govde(context, ref, state))),
+      body: TahtaZemini(
+        child: SafeArea(child: DevamKapisi(oyunTipi: zorluk.oyunTipi, child: _govde(context, ref, state))),
+      ),
     );
   }
 

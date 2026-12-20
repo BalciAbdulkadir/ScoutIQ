@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/bonservis_sorusu.dart';
+import '../models/devam_teklifi.dart';
 import '../services/gunluk_oyun.dart';
 import '../services/analitik.dart';
 import '../services/hata_kaydi.dart';
+import 'devam_teklifi_provider.dart';
 import 'puan_provider.dart';
 import '../services/oyun_sonu.dart';
 import '../services/oyun_deposu.dart';
@@ -96,6 +100,9 @@ class BonservisNotifier extends Notifier<BonservisState> {
 
   late OyunDeposu _depo;
 
+  // Ödüllü reklamla devam (070)
+  DevamTeklifiNotifier get _devam => ref.read(devamTeklifiProvider(secim.oyunTipi).notifier);
+
   // Açılışta ya da hamlede gelen beklenmeyen hata Crashlytics'e gider (services/hata_kaydi.dart); kullanıcıya
   // gösterilen mesaj değişmez. build'de alınır: hata geldiğinde ekran kapanmış olabilir.
   late HataKaydi _hatalar;
@@ -112,6 +119,7 @@ class BonservisNotifier extends Notifier<BonservisState> {
     // Puan bitiş ekranıyla paylaşılır; ekran açık kaldıkça canlı tutulur
     final puan = oyunPuaniProvider(_olaylar.gunlukOyunTipi);
     ref.listen(puan, (_, _) {});
+    ref.listen(devamTeklifiProvider(secim.oyunTipi), (_, _) {});
     listenSelf((onceki, simdiki) {
       _oynaniyor = simdiki.durum == BonservisDurumu.oynaniyor;
       // Oynanırken bitti (bitmiş oyunu açmak sayılmaz)
@@ -151,8 +159,7 @@ class BonservisNotifier extends Notifier<BonservisState> {
       if (!ref.mounted) return;
 
       state = switch (acilis) {
-        Oynanabilir(:final sorular, :final soruSayisi, :final tarih, :final skor, :final ilerleme, :final kalanSaniye) =>
-          _devamDurumu(bonservisSorulariniOku(sorular), soruSayisi, tarih, skor, ilerleme, kalanSaniye),
+        Oynanabilir() => _devamDurumu(acilis),
         ZatenOynandi(:final skor, :final ilerleme) => state.copyWith(
             durum: BonservisDurumu.zatenOynandi, skor: skor, sonuclar: [for (final c in ilerleme) c['dogru'] == true]),
         OyunYok() => state.copyWith(durum: BonservisDurumu.oyunYok),
@@ -163,13 +170,18 @@ class BonservisNotifier extends Notifier<BonservisState> {
         _oyunId = acilis.oyunId;
         if (acilis.yeni) _olaylar.basladi(sure: sure);
         // Oyun kapalıyken süre dolmuşsa ya da bütün sorular cevaplanmış ama kayıt kapanmamışsa oyun bitirilir
-        final sureDoldu = acilis.kalanSaniye != null && acilis.kalanSaniye! <= 0;
+        final sureDoldu = acilis.sureDolmus;
         if (sureDoldu || state.sonuclar.length >= state.soruSayisi) {
           await _kapat(sureDoldu: sureDoldu);
-        } else if (state.sonuclar.isNotEmpty) {
-          // Yarım kalan oyunda cevaplanmış soruların bedelleri bitiş özeti için
-          await _bedelleriYukle();
+          return;
         }
+        if (acilis.teklif case final teklif?) {
+          unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
+        } else if (state.bitisZamani != null && !acilis.odulAlindi) {
+          unawaited(_devam.hazirla());
+        }
+        // Yarım kalan oyunda cevaplanmış soruların bedelleri bitiş özeti için
+        if (state.sonuclar.isNotEmpty) await _bedelleriYukle();
       }
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.acilis);
@@ -179,23 +191,18 @@ class BonservisNotifier extends Notifier<BonservisState> {
   }
 
   // Oyun açılınca kurulan durum. Yarım kalan oyun kaldığı sorudan devam eder.
-  BonservisState _devamDurumu(
-    List<BonservisSorusu> sorular,
-    int soruSayisi,
-    String tarih,
-    int skor,
-    List<Map<String, dynamic>> ilerleme,
-    int? kalanSaniye,
-  ) {
+  BonservisState _devamDurumu(Oynanabilir acilis) {
+    final sorular = bonservisSorulariniOku(acilis.sorular);
     return state.copyWith(
       durum: BonservisDurumu.oynaniyor,
       sorular: sorular,
-      soruSayisi: soruSayisi,
-      tarih: tarih,
-      soruIndex: sorular.isEmpty ? 0 : ilerleme.length.clamp(0, sorular.length - 1),
-      skor: skor,
-      sonuclar: [for (final c in ilerleme) c['dogru'] == true],
-      bitisZamani: kalanSaniye == null ? null : DateTime.now().add(Duration(seconds: kalanSaniye)),
+      soruSayisi: acilis.soruSayisi,
+      tarih: acilis.tarih,
+      soruIndex: sorular.isEmpty ? 0 : acilis.ilerleme.length.clamp(0, sorular.length - 1),
+      skor: acilis.skor,
+      sonuclar: [for (final c in acilis.ilerleme) c['dogru'] == true],
+      bitisZamani: acilis.bitisZamani,
+      gonderiliyor: acilis.teklif != null,
     );
   }
 
@@ -260,11 +267,19 @@ class BonservisNotifier extends Notifier<BonservisState> {
     state = state.copyWith(soruIndex: state.soruIndex + 1, sonCevapDogru: null);
   }
 
-  // Ekrandaki sayaç sıfıra inince çağrılır: oyun o anki skorla biter, cevaplanmayan sorular boş kalır.
-  // Tahmin gönderilirken çağrılırsa yok sayılır; sayaç sıfırda kaldıkça tekrar çağırır.
+  // Ekrandaki sayaç sıfıra inince çağrılır: ek süre alınmazsa (070) oyun o anki skorla biter, cevaplanmayan sorular
+  // boş kalır. Tahmin gönderilirken çağrılırsa yok sayılır; sayaç sıfırda kaldıkça tekrar çağırır.
   Future<void> sureDoldu() async {
     if (state.durum != BonservisDurumu.oynaniyor || state.gonderiliyor) return;
-    await _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: true);
+    await _teklifSonrasi(await _devam.sureDolunca(_oyunId!));
+  }
+
+  // Ek süre geldiyse oyun kaldığı yerden sürer, gelmediyse biter
+  Future<void> _teklifSonrasi(Odul? odul) async {
+    if (!ref.mounted || state.durum != BonservisDurumu.oynaniyor) return;
+    if (odul == null) return _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: false, bitisZamani: DateTime.now().add(Duration(seconds: odul.kalan ?? 0)));
   }
 
   // Kaydı o anki skorla kapatır (skor sunucuda kalır) ve bitiş ekranını açar
