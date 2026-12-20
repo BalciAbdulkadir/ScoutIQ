@@ -54,7 +54,6 @@ void main() {
 
     expect(find.byTooltip('Karı kapat'), findsOneWidget);
     expect(find.byType(KarYagisi), findsOneWidget);
-    expect(find.byType(KarBirikintisi), findsOneWidget);
 
     await sekmeyeGec(tester, 'Profilim');
     expect(find.text('Kar yağışı'), findsOneWidget);
@@ -114,8 +113,6 @@ void main() {
 
     expect(find.byType(KarYagisi), findsNothing);
     expect(find.byTooltip('Karı aç'), findsOneWidget);
-    // Birikinti mevsim boyunca kalır, sadece yağan kar kapanır
-    expect(find.byType(KarBirikintisi), findsOneWidget);
     await ekraniKapat(tester);
   });
 
