@@ -168,65 +168,58 @@ class _AltMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // KIŞ TEMASI: geçici, kış bitince silinecek
-        const KarBirikintisi(),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: Renkler.yuzey,
-            border: Border(top: BorderSide(color: Renkler.kenar, width: 1)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: _yukseklik,
-              child: Stack(
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Renkler.yuzey,
+        border: Border(top: BorderSide(color: Renkler.kenar, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: _yukseklik,
+          child: Stack(
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      _MenuDugmesi(
-                        etiket: ceviri('nav.home'),
-                        secili: secili == AnaSekme.anaSayfa,
-                        onTap: () => onSec(AnaSekme.anaSayfa),
-                        ikon: (renk) => Icon(Icons.home_rounded, color: renk, size: 26),
-                      ),
-                      _MenuDugmesi(
-                        etiket: ceviri('nav.leaderboard'),
-                        secili: secili == AnaSekme.siralama,
-                        onTap: () => onSec(AnaSekme.siralama),
-                        ikon: (renk) => Icon(
-                          secili == AnaSekme.siralama ? Icons.emoji_events : Icons.emoji_events_outlined,
-                          color: renk,
-                          size: 26,
-                        ),
-                      ),
-                      _MenuDugmesi(
-                        etiket: ceviri('nav.profile'),
-                        secili: secili == AnaSekme.profil,
-                        onTap: () => onSec(AnaSekme.profil),
-                        ikon: (_) => Container(
-                          padding: const EdgeInsets.all(1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: secili == AnaSekme.profil ? Renkler.vurgu : Colors.transparent,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: KullaniciAvatari(kullanici: kullanici, yaricap: 12),
-                        ),
-                      ),
-                    ],
+                  _MenuDugmesi(
+                    etiket: ceviri('nav.home'),
+                    secili: secili == AnaSekme.anaSayfa,
+                    onTap: () => onSec(AnaSekme.anaSayfa),
+                    ikon: (renk) => Icon(Icons.home_rounded, color: renk, size: 26),
                   ),
-                  Positioned.fill(child: IgnorePointer(child: _Gosterge(sayfalar: sayfalar, secili: secili))),
+                  _MenuDugmesi(
+                    etiket: ceviri('nav.leaderboard'),
+                    secili: secili == AnaSekme.siralama,
+                    onTap: () => onSec(AnaSekme.siralama),
+                    ikon: (renk) => Icon(
+                      secili == AnaSekme.siralama ? Icons.emoji_events : Icons.emoji_events_outlined,
+                      color: renk,
+                      size: 26,
+                    ),
+                  ),
+                  _MenuDugmesi(
+                    etiket: ceviri('nav.profile'),
+                    secili: secili == AnaSekme.profil,
+                    onTap: () => onSec(AnaSekme.profil),
+                    ikon: (_) => Container(
+                      padding: const EdgeInsets.all(1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: secili == AnaSekme.profil ? Renkler.vurgu : Colors.transparent,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: KullaniciAvatari(kullanici: kullanici, yaricap: 12),
+                    ),
+                  ),
                 ],
               ),
-            ),
+              Positioned.fill(child: IgnorePointer(child: _Gosterge(sayfalar: sayfalar, secili: secili))),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }
