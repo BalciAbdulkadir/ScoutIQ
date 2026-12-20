@@ -15,6 +15,7 @@ import '../widgets/cevap_bildirimi.dart';
 import '../widgets/gunluk_kiyas.dart';
 import '../widgets/kariyer_yolu.dart';
 import '../widgets/oyun_kurallari.dart';
+import '../widgets/devam_kapisi.dart';
 import '../widgets/oyun_mesaj_karti.dart';
 import '../widgets/oyun_ortak.dart';
 import '../widgets/oyuncu_arama.dart';
@@ -60,7 +61,9 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
         title: Text(Yazi.buyuk(oyunAdiMetni('kariyer'))),
         actions: const [KurallarDugmesi(oyun: 'kariyer'), SizedBox(width: 4)],
       ),
-      body: TahtaZemini(child: SafeArea(child: _govde(state))),
+      body: TahtaZemini(
+        child: SafeArea(child: DevamKapisi(oyunTipi: widget.oyunTipi, child: _govde(state))),
+      ),
     );
   }
 

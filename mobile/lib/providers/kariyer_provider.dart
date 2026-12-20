@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dil/dil.dart';
+import '../models/devam_teklifi.dart';
 import '../models/kariyer.dart';
 import '../models/oyuncu_oneri.dart';
 import '../services/analitik.dart';
@@ -9,6 +10,7 @@ import '../services/gunluk_oyun.dart';
 import '../services/hata_kaydi.dart';
 import '../services/oyun_deposu.dart';
 import '../services/oyun_sonu.dart';
+import 'devam_teklifi_provider.dart';
 import 'puan_provider.dart';
 
 class KariyerState {
@@ -99,6 +101,9 @@ class KariyerNotifier extends Notifier<KariyerState> {
   int? get sure => secim.sure;
 
   late OyunDeposu _depo;
+
+  // Ödüllü reklamla devam (070)
+  DevamTeklifiNotifier get _devam => ref.read(devamTeklifiProvider(secim.oyunTipi).notifier);
   late HataKaydi _hatalar;
   late OyunOlaylari _olaylar;
   bool _oynaniyor = false;
@@ -110,6 +115,7 @@ class KariyerNotifier extends Notifier<KariyerState> {
     _olaylar = OyunOlaylari(ref.read(analitikProvider), secim.oyunTipi);
     final puan = oyunPuaniProvider(_olaylar.gunlukOyunTipi);
     ref.listen(puan, (_, _) {});
+    ref.listen(devamTeklifiProvider(secim.oyunTipi), (_, _) {});
     listenSelf((onceki, simdiki) {
       _oynaniyor = simdiki.status == 'playing';
       if (onceki != null && onceki.status == 'playing' && simdiki.status == 'completed') {
@@ -152,7 +158,8 @@ class KariyerNotifier extends Notifier<KariyerState> {
           :final tarih,
           :final skor,
           :final ilerleme,
-          :final kalanSaniye,
+          :final bitisZamani,
+          :final teklif,
           :final ipucu,
         ) =>
           state.copyWith(
@@ -166,7 +173,8 @@ class KariyerNotifier extends Notifier<KariyerState> {
             sonuclar: _sonuclar(ilerleme),
             // Oyundan çıkıp dönünce açılmış ipuçları yerinde kalır
             ipucu: KariyerIpucu.fromJson(ipucu),
-            bitisZamani: kalanSaniye == null ? null : DateTime.now().add(Duration(seconds: kalanSaniye)),
+            bitisZamani: bitisZamani,
+            gonderiliyor: teklif != null,
           ),
         ZatenOynandi(:final skor, :final ilerleme) =>
           state.copyWith(status: 'already_played', skor: skor, sonuclar: _sonuclar(ilerleme)),
@@ -176,8 +184,16 @@ class KariyerNotifier extends Notifier<KariyerState> {
       };
       if (acilis is Oynanabilir) {
         if (acilis.yeni) _olaylar.basladi(sure: sure);
-        final sureDoldu = acilis.kalanSaniye != null && acilis.kalanSaniye! <= 0;
-        if (sureDoldu || state.sonuclar.length >= state.soruSayisi) await _kapat(sureDoldu: sureDoldu);
+        final sureDoldu = acilis.sureDolmus;
+        if (sureDoldu || state.sonuclar.length >= state.soruSayisi) {
+          await _kapat(sureDoldu: sureDoldu);
+          return;
+        }
+        if (acilis.teklif case final teklif?) {
+          unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
+        } else if (state.bitisZamani != null && !acilis.odulAlindi) {
+          unawaited(_devam.hazirla());
+        }
       }
     } catch (e, iz) {
       _hataKaydet(e, iz, OyunIslemi.acilis);
@@ -281,11 +297,19 @@ class KariyerNotifier extends Notifier<KariyerState> {
     }
   }
 
-  // Ekrandaki sayaç sıfıra inince çağrılır. Cevap gönderilirken ya da sonuç gösterilirken yok sayılır; sayaç sıfırda
-  // kaldıkça tekrar çağırır.
+  // Ekrandaki sayaç sıfıra inince çağrılır: ek süre alınmazsa (070) oyun biter. Cevap gönderilirken ya da sonuç
+  // gösterilirken yok sayılır; sayaç sıfırda kaldıkça tekrar çağırır.
   Future<void> sureDoldu() async {
     if (state.status != 'playing' || state.gonderiliyor) return;
-    await _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: true);
+    await _teklifSonrasi(await _devam.sureDolunca(state.oyunId!));
+  }
+
+  // Ek süre geldiyse oyun kaldığı yerden sürer, gelmediyse biter
+  Future<void> _teklifSonrasi(Odul? odul) async {
+    if (!ref.mounted) return;
+    if (odul == null) return _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: false, bitisZamani: DateTime.now().add(Duration(seconds: odul.kalan ?? 0)));
   }
 
   Future<void> _kapat({required bool sureDoldu}) async {

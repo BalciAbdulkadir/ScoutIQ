@@ -1,5 +1,6 @@
 import '../dil/dil.dart';
 import '../dil/sunucu_metni.dart';
+import 'devam_teklifi.dart';
 
 // Top 10 oyununun verileri. Soru oyun_ac'ın soru verisinden okunur (biçim: 029_top10.sql, 040_oyun_ac.sql).
 // Cevaplar soru verisinde yoktur; tahminler sunucuda kontrol edilir, liste oyun bitince açılır.
@@ -137,6 +138,7 @@ class Top10TahminSonucu {
   final int skor;
   final int? kalanCan; // 031'den önceki sunucu göndermez: o zaman uygulama kendisi hesaplar
   final bool bitti;
+  final DevamTeklifi? teklif; // Son can gitti ama oyun bitmedi: ek can teklifi açıldı (070)
 
   const Top10TahminSonucu({
     required this.dogru,
@@ -148,6 +150,7 @@ class Top10TahminSonucu {
     required this.skor,
     this.kalanCan,
     required this.bitti,
+    this.teklif,
   });
 
   // Doldurulan ilk satır (yanlışta ve tekrarda null)
@@ -178,6 +181,7 @@ class Top10TahminSonucu {
       skor: (json['skor'] as num).toInt(),
       kalanCan: (json['kalan_can'] as num?)?.toInt(),
       bitti: json['bitti'] == true,
+      teklif: DevamTeklifi.oku(json['teklif']),
     );
   }
 }

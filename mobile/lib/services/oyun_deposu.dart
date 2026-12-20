@@ -90,7 +90,9 @@ abstract class OyunDeposu {
 
   // Oyuncuyu uygun boş hücreye yerleştirmeyi dener
   // hucre: kullanıcının seçtiği kutu. Boşsa ve oyuncu birden fazla boş kutuya uyuyorsa sunucu kutuyu sorar (secim, 046).
-  Future<IzgaraTahminSonucu> izgaraTahmin({required String oyunId, required String oyuncuId, int? hucre});
+  // reklamHazir: ceza süreyi bitirirse oyun bitmesin, ek süre teklifi açılsın (070). Bingo ve Top 10'da da aynı.
+  Future<IzgaraTahminSonucu> izgaraTahmin(
+      {required String oyunId, required String oyuncuId, int? hucre, bool reklamHazir = false});
 
   // Oyunu o anki skorla bitirir, skoru döndürür
   Future<int> izgaraPesEt(String oyunId);
@@ -120,7 +122,8 @@ abstract class OyunDeposu {
   Future<List<BingoHamlesi>> bingoHamleleri(String oyunId);
 
   // Kullanıcının sira. hamlesi: sıradaki oyuncuyu hucre kutusuna koyar; hucre null ise pas geçer
-  Future<BingoHamleSonucu> bingoHamle({required String oyunId, required int sira, int? hucre});
+  Future<BingoHamleSonucu> bingoHamle(
+      {required String oyunId, required int sira, int? hucre, bool reklamHazir = false});
 
   // Oyunu o anki skorla bitirir, skoru döndürür
   Future<int> bingoPesEt(String oyunId);
@@ -141,6 +144,7 @@ abstract class OyunDeposu {
     required String oyunId,
     required Top10CevapTipi cevapTipi,
     required String cevapId,
+    bool reklamHazir = false,
   });
 
   // Oyunu o anki skorla bitirir, skoru döndürür
@@ -312,12 +316,15 @@ class SupabaseOyunDeposu implements OyunDeposu {
   }
 
   @override
-  Future<IzgaraTahminSonucu> izgaraTahmin({required String oyunId, required String oyuncuId, int? hucre}) async {
+  Future<IzgaraTahminSonucu> izgaraTahmin(
+      {required String oyunId, required String oyuncuId, int? hucre, bool reklamHazir = false}) async {
     final sonuc = await _supabase.rpc('izgara_tahmin', params: {
       'p_oyun_id': oyunId,
       'p_oyuncu_id': oyuncuId,
       'p_hucre': hucre,
       'p_kutu_sor': true,
+      // Sadece reklam hazırken gönderilir: 070'ten önceki sunucuda da çalışır
+      if (reklamHazir) 'p_reklam_hazir': true,
     });
     return IzgaraTahminSonucu.fromJson(sonuc as Map<String, dynamic>);
   }
@@ -402,8 +409,14 @@ class SupabaseOyunDeposu implements OyunDeposu {
   }
 
   @override
-  Future<BingoHamleSonucu> bingoHamle({required String oyunId, required int sira, int? hucre}) async {
-    final sonuc = await _supabase.rpc('bingo_hamle', params: {'p_oyun_id': oyunId, 'p_sira': sira, 'p_hucre': hucre});
+  Future<BingoHamleSonucu> bingoHamle(
+      {required String oyunId, required int sira, int? hucre, bool reklamHazir = false}) async {
+    final sonuc = await _supabase.rpc('bingo_hamle', params: {
+      'p_oyun_id': oyunId,
+      'p_sira': sira,
+      'p_hucre': hucre,
+      if (reklamHazir) 'p_reklam_hazir': true,
+    });
     return BingoHamleSonucu.fromJson(sonuc as Map<String, dynamic>);
   }
 
@@ -454,9 +467,14 @@ class SupabaseOyunDeposu implements OyunDeposu {
     required String oyunId,
     required Top10CevapTipi cevapTipi,
     required String cevapId,
+    bool reklamHazir = false,
   }) async {
-    final sonuc = await _supabase.rpc('top10_tahmin_cevap',
-        params: {'p_oyun_id': oyunId, 'p_cevap_tipi': cevapTipi.sunucuAdi, 'p_cevap_id': cevapId});
+    final sonuc = await _supabase.rpc('top10_tahmin_cevap', params: {
+      'p_oyun_id': oyunId,
+      'p_cevap_tipi': cevapTipi.sunucuAdi,
+      'p_cevap_id': cevapId,
+      if (reklamHazir) 'p_reklam_hazir': true,
+    });
     return Top10TahminSonucu.fromJson(sonuc as Map<String, dynamic>);
   }
 

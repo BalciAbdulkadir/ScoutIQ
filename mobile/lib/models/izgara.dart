@@ -1,6 +1,7 @@
 import '../dil/dil.dart';
 import '../dil/sunucu_metni.dart';
 import 'oyuncu_oneri.dart';
+import 'devam_teklifi.dart';
 
 // 3x3 Izgara oyununun verileri. Tahta oyun_ac'ın soru verisinden okunur (biçim: 011_izgara.sql, 040_oyun_ac.sql).
 
@@ -145,6 +146,7 @@ class IzgaraTahminSonucu {
   // Süreli tahtada kalan süre (saniye). Yanlış tahminde 2 saniye ceza düşülmüştür (060). Süresiz tahtada ve 060'tan
   // önceki sunucuda null.
   final int? kalan;
+  final DevamTeklifi? teklif; // Ceza süreyi bitirdi ama oyun bitmedi: ek süre teklifi açıldı (070)
 
   const IzgaraTahminSonucu({
     required this.dogru,
@@ -158,6 +160,7 @@ class IzgaraTahminSonucu {
     required this.skor,
     required this.bitti,
     this.kalan,
+    this.teklif,
   });
 
   factory IzgaraTahminSonucu.fromJson(Map<String, dynamic> json) {
@@ -173,6 +176,7 @@ class IzgaraTahminSonucu {
       skor: (json['skor'] as num).toInt(),
       bitti: json['bitti'] == true,
       kalan: (json['kalan'] as num?)?.toInt(),
+      teklif: DevamTeklifi.oku(json['teklif']),
     );
   }
 }

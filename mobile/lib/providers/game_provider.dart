@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/devam_teklifi.dart';
 import '../models/oyuncu_oneri.dart';
 import '../services/gunluk_oyun.dart';
 import '../services/analitik.dart';
 import '../services/hata_kaydi.dart';
+import 'devam_teklifi_provider.dart';
 import 'puan_provider.dart';
 import '../services/oyun_sonu.dart';
 import '../services/oyun_deposu.dart';
@@ -95,6 +99,9 @@ class GameNotifier extends Notifier<GameState> {
 
   late OyunDeposu _depo;
 
+  // Ödüllü reklamla devam (070)
+  DevamTeklifiNotifier get _devam => ref.read(devamTeklifiProvider(secim.oyunTipi).notifier);
+
   // Açılışta ya da hamlede gelen beklenmeyen hata Crashlytics'e gider (services/hata_kaydi.dart); kullanıcıya
   // gösterilen mesaj değişmez. build'de alınır: hata geldiğinde ekran kapanmış olabilir.
   late HataKaydi _hatalar;
@@ -111,6 +118,7 @@ class GameNotifier extends Notifier<GameState> {
     // Puan bitiş ekranıyla paylaşılır; ekran açık kaldıkça canlı tutulur
     final puan = oyunPuaniProvider(_olaylar.gunlukOyunTipi);
     ref.listen(puan, (_, _) {});
+    ref.listen(devamTeklifiProvider(secim.oyunTipi), (_, _) {});
     listenSelf((onceki, simdiki) {
       _oynaniyor = simdiki.status == 'playing';
       // Oynanırken bitti (bitmiş oyunu açmak sayılmaz)
@@ -155,7 +163,8 @@ class GameNotifier extends Notifier<GameState> {
           :final tarih,
           :final skor,
           :final ilerleme,
-          :final kalanSaniye
+          :final bitisZamani,
+          :final teklif
         ) =>
           state.copyWith(
             status: 'playing',
@@ -168,7 +177,8 @@ class GameNotifier extends Notifier<GameState> {
             score: skor,
             sonuclar: [for (final c in ilerleme) c['dogru'] == true],
             cevaplar: [for (final c in ilerleme) c['cevap'] as String? ?? '—'],
-            bitisZamani: kalanSaniye == null ? null : DateTime.now().add(Duration(seconds: kalanSaniye)),
+            bitisZamani: bitisZamani,
+            gonderiliyor: teklif != null,
           ),
         ZatenOynandi(:final skor, :final ilerleme) => state.copyWith(
             status: 'already_played', score: skor, sonuclar: [for (final c in ilerleme) c['dogru'] == true]),
@@ -179,10 +189,15 @@ class GameNotifier extends Notifier<GameState> {
       if (acilis is Oynanabilir) {
         if (acilis.yeni) _olaylar.basladi(sure: sure);
         // Oyun kapalıyken süre dolmuşsa ya da bütün sorular cevaplanmış ama kayıt kapanmamışsa oyun bitirilir
-        final sureDoldu = acilis.kalanSaniye != null && acilis.kalanSaniye! <= 0;
+        final sureDoldu = acilis.sureDolmus;
         if (sureDoldu || state.sonuclar.length >= state.soruSayisi) {
           await _kapat(sureDoldu: sureDoldu);
           return;
+        }
+        if (acilis.teklif case final teklif?) {
+          unawaited(_devam.bekle(teklif).then(_teklifSonrasi));
+        } else if (state.bitisZamani != null && !acilis.odulAlindi) {
+          unawaited(_devam.hazirla());
         }
         await _eksikLogolariTamamla();
       }
@@ -276,11 +291,19 @@ class GameNotifier extends Notifier<GameState> {
     return null;
   }
 
-  // Ekrandaki sayaç sıfıra inince çağrılır: oyun o anki skorla biter, cevaplanmayan sorular boş kalır.
-  // Cevap gönderilirken çağrılırsa yok sayılır; sayaç sıfırda kaldıkça tekrar çağırır.
+  // Ekrandaki sayaç sıfıra inince çağrılır: ek süre alınmazsa (070) oyun o anki skorla biter, cevaplanmayan sorular
+  // boş kalır. Cevap gönderilirken çağrılırsa yok sayılır; sayaç sıfırda kaldıkça tekrar çağırır.
   Future<void> sureDoldu() async {
     if (state.status != 'playing' || state.gonderiliyor) return;
-    await _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: true);
+    await _teklifSonrasi(await _devam.sureDolunca(state.gameId!));
+  }
+
+  // Ek süre geldiyse oyun kaldığı yerden sürer, gelmediyse biter
+  Future<void> _teklifSonrasi(Odul? odul) async {
+    if (!ref.mounted) return;
+    if (odul == null) return _kapat(sureDoldu: true);
+    state = state.copyWith(gonderiliyor: false, bitisZamani: DateTime.now().add(Duration(seconds: odul.kalan ?? 0)));
   }
 
   // Kaydı o anki skorla kapatır (skor sunucuda kalır) ve bitiş ekranını açar

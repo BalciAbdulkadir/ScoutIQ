@@ -272,6 +272,21 @@ const enMetinleri = <String, String>{
   'points.none': 'No points from this one.',
   'points.streak_saved': 'You missed yesterday, but your streak freeze saved your streak 🛡️',
 
+  // Ödüllü reklam (070)
+  'ad.time_up_title': "Time's up! Want to keep going?",
+  'ad.extra_time_button': 'Watch an ad, +{seconds}s',
+  'ad.out_of_lives_title': 'Out of lives! One more?',
+  'ad.extra_life_button': 'Watch an ad, +1 life',
+  'ad.decline': 'End game',
+  'ad.offer_expires': 'Closes in {seconds}s',
+  'ad.verifying': 'Checking your reward…',
+  'ad.reward_failed': "Couldn't get the reward.",
+  'ad.extended_note': 'You played with extra time, so your score uses your total time. No speed bonus.',
+  'ad.extra_life_note': "The life from the ad doesn't count towards the lives bonus.",
+  'ad.freeze_button': 'Watch an ad to recharge your streak freeze now',
+  'ad.freeze_done': 'Streak freeze ready 🛡️',
+  'ad.freeze_used_week': "You've already used this week's ad recharge. Next one on {date}.",
+
   // Ekran: Bitiş ekranı, kusursuz bitiş cümlesi
   'perfect.crossover': 'Five pairs, five hits. Flawless!',
   'perfect.transfer_fee': 'Every fee called right. Flawless!',

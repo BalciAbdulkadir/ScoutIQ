@@ -90,6 +90,8 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
               Text(ceviri('points.unit', {'count': puan.puan!}), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
           ),
+          if (puan.ekSaniye != null) _Not(ceviri('ad.extended_note')),
+          if (puan.ekCan) _Not(ceviri('ad.extra_life_note')),
           // Oyun ekranı kapanır, ana kabuk Sıralama sekmesine "Bugün" dönemiyle kayar (iki sıralama üst üste binmez)
           TextButton(
             onPressed: () {
@@ -104,6 +106,23 @@ class _PuanKartiState extends ConsumerState<PuanKarti> {
       ),
     );
   }
+}
+
+// Reklamla alınan ek süre ya da canın puana etkisi (070)
+class _Not extends StatelessWidget {
+  final String metin;
+
+  const _Not(this.metin);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 2),
+        child: Text(
+          metin,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
+        ),
+      );
 }
 
 // Puansız bitişin açıklaması: süresiz oyun ya da cansız Top 10 (045)

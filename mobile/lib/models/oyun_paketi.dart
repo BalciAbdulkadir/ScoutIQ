@@ -1,3 +1,5 @@
+import 'devam_teklifi.dart';
+
 // oyun_ac fonksiyonunun cevabı (040_oyun_ac.sql). Soru, kayıt ve süre tek adımda sunucuda açılır: kayıt yoksa açılır
 // ve seçilen süre aynı anda başlar; kayıt varsa yeni süre yok sayılır, oyun kaldığı yerden döner.
 // Açık oyunda henüz sırası gelmemiş soru gelmez: Kesişim ve Bonservis'te cevaplanmış sorular + sıradaki soru,
@@ -19,6 +21,8 @@ class OyunPaketi {
   final Object? soruVerisi;
   final bool cansiz; // Top 10 cansız (puansız) açıldı (045); 045'ten önceki sunucu göndermez
   final Object? ipucu; // Kariyer'de sıradaki soru için açılmış ipuçları (067); açılmadıysa null
+  final DevamTeklifi? teklif; // Oyun "devam bekliyor": süren ödüllü reklam teklifi (070)
+  final bool odulAlindi; // Bu oyunda ek süre ya da ek can alındı; ikinci teklif çıkmaz (070)
 
   const OyunPaketi({
     required this.durum,
@@ -35,6 +39,8 @@ class OyunPaketi {
     this.soruVerisi,
     this.cansiz = false,
     this.ipucu,
+    this.teklif,
+    this.odulAlindi = false,
   });
 
   bool get bitti => durum == OyunPaketiDurumu.bitti;
@@ -59,6 +65,8 @@ class OyunPaketi {
       soruVerisi: json['soru_verisi'],
       cansiz: json['cansiz'] == true,
       ipucu: json['ipucu'],
+      teklif: DevamTeklifi.oku(json['teklif']),
+      odulAlindi: json['odul'] != null,
     );
   }
 }

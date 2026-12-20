@@ -17,6 +17,8 @@ class PuanDetayi {
   final int? sure; // saniye; Top 10'da null
   final int? kalanSaniye;
   final int hizBonusu;
+  final int? ekSaniye; // Reklamla alınan ek süre (070): süre çarpanı toplam süreye göredir, hız bonusu yoktur
+  final bool ekCan; // Reklamla can alındı (070): o can kalan can bonusuna girmez
 
   const PuanDetayi({
     this.puan,
@@ -29,6 +31,8 @@ class PuanDetayi {
     this.sure,
     this.kalanSaniye,
     this.hizBonusu = 0,
+    this.ekSaniye,
+    this.ekCan = false,
   });
 
   factory PuanDetayi.fromJson(Map<String, dynamic> json) => PuanDetayi(
@@ -42,6 +46,8 @@ class PuanDetayi {
         sure: (json['sure'] as num?)?.toInt(),
         kalanSaniye: (json['kalan_saniye'] as num?)?.toInt(),
         hizBonusu: (json['hiz_bonusu'] as num?)?.toInt() ?? 0,
+        ekSaniye: (json['ek_saniye'] as num?)?.toInt(),
+        ekCan: json['ek_can'] == true,
       );
 
   bool get puansiz => puan == null;

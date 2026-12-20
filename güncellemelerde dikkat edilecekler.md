@@ -91,8 +91,9 @@ Bazı SQL dosyaları, telefonlardaki eski sürümün yaptığı bir şeyi yasakl
 
 **Süre seçeneği değişirken (044):**
 - Şu dört yer **birlikte** değişir:
-  1. `oyun_ac`'taki süre kontrolü (son hâli 043'te)
-  2. `puan_hesapla`'daki süre çarpanı (son hâli 043'te)
+  1. `oyun_ac`'taki süre kontrolü (son hâli 070'te)
+  2. `puan_hesapla`'daki süre çarpanı (son hâli 070'te; reklamla uzayan süreler doğrusal ara değerdir)
+     - Ek süre tablosu `devam_teklifi_olustur`'dadır (070). Yeni sürenin ek süresi yazılmazsa o sürede reklam teklifi çıkmaz.
   3. `kullanici_oyun_gecmisi_sure_saniye_check` kısıtı (son hâli 044'te)
   4. `izgara_sureleri_sure_saniye_check` kısıtı (son hâli 044'te)
 - Eski seçenek listeden çıkarılmaz: eski kayıtlar ve eski uygulama sürümü onu kullanır (30 saniye bu yüzden duruyor).
@@ -107,6 +108,10 @@ Bazı SQL dosyaları, telefonlardaki eski sürümün yaptığı bir şeyi yasakl
 **Kıyas ve nadirlik (065):**
 - `gunluk_kiyas` ve `izgara_nadirlik`'in son hâli 065'tedir (062 ve 063'teki değil).
 - **Izgara'nın süresi `kullanici_oyun_gecmisi.sure_saniye`'de değil, `izgara_sureleri` tablosundadır.** "Süreli mi" diye bakan her sorguda Izgara ayrıca ele alınır. Unutulursa bütün Izgara oyunları süresiz sayılır; hata çıkmaz, kıyas sadece hiç görünmez.
+- **Ödüllü reklam (070):** `acik_kaydi_al`, `bingo_hamle`, `izgara_tahmin`, `top10_tahmin_cevap`, `puan_hesapla`, `puan_yaz`, `suresi_dolan_oyunlari_kapat`, `oyun_ac`, `seri_hesapla`, `seri_oyunlar`, `seri_getir`, `seri_ayrintilari` ve `istatistiklerim`'in son hâli 070'tedir.
+  - Oyun "devam bekliyor"ken sürenin başlangıcı, süre teklifin bitişinde dolacak şekilde kaydırılır. Süreye bakan yeni kod ayrıca bir şey bilmek zorunda değildir.
+  - Yeni bir hamle fonksiyonu `acik_kaydi_al` kullanmıyorsa `devam_beklemiyor_olmali`'yı kendisi çağırır. Çağırmazsa beklerken hamle yapılabilir.
+  - Yeni süreli oyunun ekranı `DevamKapisi` ile sarılır, provider'ı süre dolunca oyunu kapatmadan önce `devamTeklifiProvider`'a sorar.
 - Kıyas sadece puanlı oyunları sayar: süreli oyunlar ve canlı Top 10. Yeni oyun tipi ya da puanlı / puansız ayrımı eklenirse (ör. Top 10'a süre) `gunluk_kiyas`'taki iki koşul (çağıran ve diğerleri) birlikte değişir.
 - Kıyas yoksa nedeni `sebep` alanındadır (`suresiz`, `cansiz`, `az_kisi`). Izgara'da kutunun az doldurulduğu kutudaki `yeterli` alanındadır. Uygulama boş gelen sayıdan neden çıkarmaz.
 - Yeni oyun eklenirse uygulamada kusursuz bitiş cümlesi de yazılır (`mobile/lib/models/gunluk_kiyas.dart`, `kusursuzCumleleri`; cümlede sayı olmaz).
