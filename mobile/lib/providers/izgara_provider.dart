@@ -176,6 +176,7 @@ class IzgaraNotifier extends Notifier<IzgaraState> {
       }
       final oyunId = paket.oyunId!;
       if (paket.yeni) _olaylar.basladi(sure: acilis.sure);
+      if (paket.odulAlindi) _devam.odulluIzlendi = true;
 
       final tahminler = await _depo.izgaraTahminleri(oyunId);
       if (!ref.mounted) return;

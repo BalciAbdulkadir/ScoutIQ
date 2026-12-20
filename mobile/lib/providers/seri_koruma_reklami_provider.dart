@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/devam_teklifi.dart';
 import '../services/odul_deposu.dart';
-import '../services/odullu_reklam.dart';
 import '../services/oyun_deposu.dart';
 import 'hub_provider.dart' show seriAyrintilariProvider;
 import 'istatistik_provider.dart';
+import 'reklam_provider.dart';
 
 // Seri korumayı reklamla doldurma hakkı (070). null: ödüllü reklam kapalı ya da okunamadı. Hak varsa reklam yüklenir.
 final seriKorumaOduluProvider = FutureProvider.autoDispose<SeriKorumaOdulu?>((ref) async {

@@ -13,8 +13,9 @@ namespace ScoutIQ.API.Models
         [PrimaryKey("id", true)]
         public string Id { get; set; } = string.Empty;
 
+        // Bildiren hesabını sildiyse boştur (071)
         [Column("kullanici_id")]
-        public string KullaniciId { get; set; } = string.Empty;
+        public string? KullaniciId { get; set; }
 
         [Column("oyun_id")]
         public string OyunId { get; set; } = string.Empty;

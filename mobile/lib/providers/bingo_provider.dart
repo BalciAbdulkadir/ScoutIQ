@@ -200,6 +200,7 @@ class BingoNotifier extends Notifier<BingoState> {
       }
       final oyunId = paket.oyunId!;
       if (paket.yeni) _olaylar.basladi(sure: secim.sure);
+      if (paket.odulAlindi) _devam.odulluIzlendi = true;
 
       final hamleler = await _depo.bingoHamleleri(oyunId);
       if (!ref.mounted) return;

@@ -6,6 +6,7 @@ import '../models/devam_teklifi.dart';
 import '../services/odul_deposu.dart';
 import '../services/odullu_reklam.dart';
 import '../services/oyun_deposu.dart';
+import 'reklam_provider.dart';
 
 enum DevamAsamasi {
   yok,
@@ -38,6 +39,9 @@ class DevamTeklifiNotifier extends Notifier<DevamDurumu> {
 
   bool _acik = false; // Sunucudaki anahtarlar
   bool _teklifCikti = false;
+
+  // Bu oyunda ödüllü reklam açıldı: bitişten dönüşte geçiş reklamı gösterilmez
+  bool odulluIzlendi = false;
   Completer<Odul?>? _sonuc;
   Timer? _sayac;
 
@@ -81,6 +85,7 @@ class DevamTeklifiNotifier extends Notifier<DevamDurumu> {
     _teklifCikti = true;
     final sonuc = _sonuc = Completer<Odul?>();
     if (teklif.izlendi) {
+      odulluIzlendi = true;
       state = DevamDurumu(asama: DevamAsamasi.kontrol, teklif: teklif);
       unawaited(_kontrolEt(teklif));
     } else {
@@ -117,6 +122,7 @@ class DevamTeklifiNotifier extends Notifier<DevamDurumu> {
     if (state.asama != DevamAsamasi.teklif || teklif == null || kullaniciId == null || !_reklam.hazir.value) return;
     _sayac?.cancel();
     state = DevamDurumu(asama: DevamAsamasi.izleniyor, teklif: teklif);
+    odulluIzlendi = true;
 
     var izlendi = false;
     try {

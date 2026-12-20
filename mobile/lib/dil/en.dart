@@ -286,6 +286,9 @@ const enMetinleri = <String, String>{
   'ad.freeze_button': 'Watch an ad to recharge your streak freeze now',
   'ad.freeze_done': 'Streak freeze ready 🛡️',
   'ad.freeze_used_week': "You've already used this week's ad recharge. Next one on {date}.",
+  'ad.preferences': 'Ad preferences',
+  'ad.preferences_body': 'Change your personalised ads choice',
+  'ad.preferences_failed': "Couldn't open ad preferences. Try again.",
 
   // Ekran: Bitiş ekranı, kusursuz bitiş cümlesi
   'perfect.crossover': 'Five pairs, five hits. Flawless!',

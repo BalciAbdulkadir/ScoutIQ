@@ -180,10 +180,10 @@ begin
     perform pg_temp.esit(has_function_privilege('authenticated', 'public.cevap_bildirimleri_raporu()', 'execute'), false,
                          'rapor uygulamaya kapalı');
 
-    -- 8) Hesap silme: bildirimler de silinir
+    -- 8) Hesap silme: kullanıcıya bağlı bildirim kalmaz (071'den beri satır silinmez, kullanici_id'si boşalır)
     perform public.hesabimi_sil();
     select count(*) into v_sayi from public.cevap_bildirimleri where kullanici_id = a;
-    perform pg_temp.esit(v_sayi, 0, 'hesap silinince bildirimler silinir');
+    perform pg_temp.esit(v_sayi, 0, 'hesap silinince kullanıcıya bağlı bildirim kalmaz');
 
     raise notice '056 TEST: hepsi geçti';
 end;

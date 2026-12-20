@@ -14,10 +14,13 @@ import 'providers/auth_provider.dart';
 import 'screens/guncelleme_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/ana_kabuk.dart';
+import 'services/admob.dart';
 import 'services/analitik.dart';
 import 'services/hata_kaydi.dart';
 import 'services/hatirlatma.dart';
 import 'services/puanlama.dart';
+import 'services/reklam_deposu.dart';
+import 'services/reklam_kaynagi.dart';
 import 'theme/tema.dart';
 
 // Supabase proje kimlik bilgileri
@@ -56,6 +59,8 @@ void main() async {
       hataKaydiProvider.overrideWithValue(hataKaydi),
       if (hatirlatma != null) hatirlatmaProvider.overrideWithValue(hatirlatma),
       puanlamaProvider.overrideWithValue(PuanlamaIstegi(YerelPuanlamaDeposu(), const PlayPuanlamaPenceresi())),
+      gecisDeposuProvider.overrideWithValue(YerelGecisDeposu()),
+      if (defaultTargetPlatform == TargetPlatform.android) reklamKaynagiProvider.overrideWithValue(AdmobKaynagi()),
     ],
     child: const FootyLoreApp(),
   ));

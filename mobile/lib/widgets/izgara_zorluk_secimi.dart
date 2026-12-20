@@ -5,6 +5,7 @@ import '../models/izgara.dart';
 import '../models/oyun_modu.dart';
 import '../models/puan.dart';
 import '../providers/hub_provider.dart';
+import '../providers/reklam_provider.dart';
 import '../screens/izgara_screen.dart';
 import '../screens/top10_screen.dart';
 import '../theme/renkler.dart';
@@ -62,6 +63,7 @@ Future<void> zorlukluOyunuAc(
   final oyunTipi = altTipler[zorluk];
   await Navigator.push(context, MaterialPageRoute(builder: (context) => ekran(oyunTipi, sure.saniye)));
   if (!context.mounted) return;
+  ref.read(gecisYoneticisiProvider).ekranKapandi();
   ref.invalidate(bugunOynananlarProvider);
   ref.invalidate(bugunkuModProvider(oyun));
 }
@@ -107,6 +109,7 @@ Future<void> tekModluOyunuAc(
 
   await Navigator.push(context, MaterialPageRoute(builder: (context) => ekran(oyunTipi, sure.saniye)));
   if (!context.mounted) return;
+  ref.read(gecisYoneticisiProvider).ekranKapandi();
   ref.invalidate(bugunOynananlarProvider);
   ref.invalidate(bugunkuModProvider(oyunTipi));
 }
@@ -149,6 +152,7 @@ Future<void> top10Ac(BuildContext context, WidgetRef ref, OyunModu mod) async {
 
   await Navigator.push(context, MaterialPageRoute(builder: (context) => Top10Screen(oyunTipi: oyunTipi, cansiz: cansiz)));
   if (!context.mounted) return;
+  ref.read(gecisYoneticisiProvider).ekranKapandi();
   ref.invalidate(bugunOynananlarProvider);
   ref.invalidate(bugunkuModProvider(oyunTipi));
 }
@@ -191,6 +195,7 @@ Future<void> izgaraAc(BuildContext context, WidgetRef ref) async {
   final zorluk = acilacak;
   await Navigator.push(context, MaterialPageRoute(builder: (context) => IzgaraScreen(zorluk: zorluk, sure: sure.saniye)));
   if (!context.mounted) return;
+  ref.read(gecisYoneticisiProvider).ekranKapandi();
   ref.invalidate(bugunOynananlarProvider);
   ref.invalidate(bugunkuModProvider('izgara'));
   ref.invalidate(bugunkuIzgaraProvider);

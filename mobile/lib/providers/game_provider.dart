@@ -188,6 +188,7 @@ class GameNotifier extends Notifier<GameState> {
       };
       if (acilis is Oynanabilir) {
         if (acilis.yeni) _olaylar.basladi(sure: sure);
+        if (acilis.odulAlindi) _devam.odulluIzlendi = true;
         // Oyun kapalıyken süre dolmuşsa ya da bütün sorular cevaplanmış ama kayıt kapanmamışsa oyun bitirilir
         final sureDoldu = acilis.sureDolmus;
         if (sureDoldu || state.sonuclar.length >= state.soruSayisi) {
