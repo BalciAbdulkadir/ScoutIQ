@@ -72,7 +72,7 @@ returns jsonb language sql as $$
                            'baslangic', 2001, 'bitis', 2004, 'kiralik', false),
         jsonb_build_object('kulup_id', null, 'kulup_tm_id', 900100 + i, 'isim', 'Diger' || i || ' Test067', 'logo_url', null,
                            'baslangic', 2004, 'bitis', null, 'kiralik', true))) order by i)
-    from generate_series(0, 4) i;
+    from generate_series(0, 4) as s(i);
 $$;
 
 -- ---------------- Test verisi ----------------
@@ -120,6 +120,7 @@ insert into public.kullanici_oyun_gecmisi (kullanici_id, oyun_id, oyun_tipi, tar
 
 -- ---------------- Testler ----------------
 do $$
+#variable_conflict use_column
 declare
     a constant uuid := '06700000-0000-0000-0000-0000000000a1';
     b constant uuid := '06700000-0000-0000-0000-0000000000b1';
@@ -275,7 +276,7 @@ begin
         values ('06700000-0000-0000-0004-000000000009', 'kariyer_kolay', public.bugunun_tarihi(), pg_temp.sorular())
         returning id into v_bugun_id;
         insert into public.kariyer_yolu_cevaplari (oyun_id, soru_index, oyuncu_id, kabul_edilen, uyruk, bayrak_url, dogum_yili, bas_harfler)
-        select v_bugun_id, i, cevap, array[cevap], 'Spain', 'https://flagcdn.com/w160/es.png', 1992, 'C. T.' from generate_series(0, 4) i;
+        select v_bugun_id, s.i, cevap, array[cevap], 'Spain', 'https://flagcdn.com/w160/es.png', 1992, 'C. T.' from generate_series(0, 4) as s(i);
 
         perform pg_temp.kullanici(e);
         v := public.oyun_ac('kariyer_kolay', 40);
