@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
 
-// AdMob kimlikleri. Gerçek kimlikler geldiğinde SADECE bu dosya ve AndroidManifest.xml'deki APPLICATION_ID değişir
+// AdMob kimlikleri. Kimlik değişirse SADECE bu dosya ve AndroidManifest.xml'deki APPLICATION_ID değişir
 // (Android uygulama kimliğini manifest'ten okur; ikisinin aynı olduğunu android_yapilandirma_test.dart denetler).
 //
 // Reklam birimleri: gerçekleri sadece release derlemede kullanılır. Debug derlemede ve gerçek kimlik boşken Google'ın
 // test birimleri gelir. Test biriminde ödül verilmez: sunucu sadece kendi ödüllü birimimizin doğrulamasını kabul eder.
 
-const admobUygulamaKimligi = 'ca-app-pub-3940256099942544~3347511713'; // Google'ın test uygulaması
+const admobUygulamaKimligi = 'ca-app-pub-5058221699730578~6860777883';
 
-const _gercekGecisBirimi = '';
-const _gercekOdulluBirimi = '';
+const _gercekGecisBirimi = 'ca-app-pub-5058221699730578/6494976643';
+const _gercekOdulluBirimi = 'ca-app-pub-5058221699730578/8552137659';
 
 const testGecisBirimi = 'ca-app-pub-3940256099942544/1033173712';
 const testOdulluBirimi = 'ca-app-pub-3940256099942544/5224354917';
