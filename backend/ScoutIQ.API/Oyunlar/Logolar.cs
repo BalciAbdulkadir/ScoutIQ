@@ -12,7 +12,7 @@ namespace ScoutIQ.API.Oyunlar
         // Lig kodu (TR1, GB1 ...) -> logo
         public static string? Lig(string kod) => Transfermarkt(kod.ToLowerInvariant());
 
-        // Bingo'nun başarı anahtarı -> logo. Lig şampiyonlukları ligin logosunu kullanır. Ballon d'Or'un logosu yok.
+        // Bingo'nun başarı anahtarı -> logo. Lig şampiyonlukları ligin logosunu kullanır. Ballon d'Or uygulamadaki dosyayı kullanır.
         public static string? Basari(string anahtar) => anahtar switch
         {
             "sampiyonlar_ligi" => Transfermarkt("cl"),
@@ -20,6 +20,9 @@ namespace ScoutIQ.API.Oyunlar
             "dunya_kupasi" => Transfermarkt("fiwc"),
             "avrupa_sampiyonasi" => Transfermarkt("em24"),
             "copa_america" => Transfermarkt("copa"),
+            // Transfermarkt'ta Ballon d'Or logosu yok: uygulamanın içindeki kendi çizimimiz (mobile/assets/oduller).
+            // Dosyası olmayan eski sürüm resmi bulamaz, kupa simgesi gösterir.
+            "ballon_dor" => "asset:assets/oduller/ballon_dor.png",
             "super_lig_sampiyonu" => Lig("TR1"),
             "premier_lig_sampiyonu" => Lig("GB1"),
             "la_liga_sampiyonu" => Lig("ES1"),
