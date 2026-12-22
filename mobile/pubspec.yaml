@@ -101,7 +101,7 @@ flutter:
     # Artık olmayan ülkelerin bayrakları (flagcdn'de yok). Wikimedia Commons'tan; kamu malı.
     - assets/bayraklar/
 
-  # Taktik tahtası teması: başlıklar Big Shoulders Display, tebeşir yazısı Kalam, gövde Instrument Sans.
+  # Taktik tahtası teması: başlıklar Big Shoulders Display, tebeşir yazısı Barlow Semi Condensed, gövde Instrument Sans.
   # Hepsi SIL Open Font License ile dağıtılır (assets/fonts/OFL.txt).
   fonts:
     - family: BigShoulders
@@ -114,11 +114,13 @@ flutter:
           weight: 800
         - asset: assets/fonts/BigShouldersDisplay-Black.ttf
           weight: 900
-    - family: Kalam
+    - family: Barlow
       fonts:
-        - asset: assets/fonts/Kalam-Regular.ttf
+        - asset: assets/fonts/BarlowSemiCondensed-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Kalam-Bold.ttf
+        - asset: assets/fonts/BarlowSemiCondensed-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BarlowSemiCondensed-Bold.ttf
           weight: 700
     - family: InstrumentSans
       fonts:
