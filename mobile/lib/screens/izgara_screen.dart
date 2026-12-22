@@ -572,12 +572,13 @@ class _Baslik extends StatelessWidget {
             style: Yazi.baslik(12, kalinlik: FontWeight.w700, renk: Renkler.metinIkincil).copyWith(height: 1.1),
           ),
           if (aciklama != null)
-            Text(
-              aciklama,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Yazi.etiket(boyut: 9.5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                aciklama,
+                maxLines: 1,
+                style: Yazi.etiket(boyut: 9.5).copyWith(letterSpacing: 0.3),
+              ),
             ),
         ],
       ),

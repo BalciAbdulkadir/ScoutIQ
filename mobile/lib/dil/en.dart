@@ -25,6 +25,7 @@ const enMetinleri = <String, String>{
   'format.percent': '{value}%',
   'format.percent_under_one': '<1%',
   'format.million_euro': '€{amount}M',
+  'format.unknown_fee': '€?',
   'format.date_weekday': 'EEEE, d MMMM',
   'format.date_full': 'd MMMM y',
   'format.date_day_month': 'd MMMM',

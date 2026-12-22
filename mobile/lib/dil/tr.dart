@@ -25,6 +25,7 @@ const trMetinleri = <String, String>{
   'format.percent_under_one': '<%1',
   // Not: milyon avro, ör. "77,4 M€"
   'format.million_euro': '{amount} M€',
+  'format.unknown_fee': '? M€',
   // Not: tarih deseni, çevrilecek metin değil: 25 Ekim, Cumartesi
   'format.date_weekday': 'd MMMM, EEEE',
   // Not: tarih deseni, çevrilecek metin değil: 16 Aralık 2026
@@ -104,7 +105,7 @@ const trMetinleri = <String, String>{
   // Ekran: Ana menü, oyun kutucuğu
   'card.crossover': 'İki kulübün ortak oyuncusunu bul.',
   'card.transfer_fee': 'Toplam bonservis daha mı az, daha mı fazla?',
-  'card.grid': 'Satır ve sütundaki takımlara uyan oyuncuları bul.',
+  'card.grid': 'Satır ve sütuna uyan oyuncuları bul.',
   'card.bingo': 'Gelen oyuncuyu uyduğu kutuya koy, kartı doldur.',
   'card.top10': 'Listedeki 10 oyuncuyu bul.',
   'card.career': 'Kulüplerinden futbolcuyu bul.',
@@ -458,7 +459,7 @@ const trMetinleri = <String, String>{
   // Not: üstte kulüp adı yazar
   'category.club': 'kulübünde oynadı',
   // Not: üstte ülke adı yazar
-  'category.national_team': 'milli takımında oynadı',
+  'category.national_team': 'milli takımda oynadı',
   // Not: üstte lig adı yazar
   'category.league': 'liginde oynadı',
   // Not: üstte başarının adı yazar, ör. "Dünya Kupası"

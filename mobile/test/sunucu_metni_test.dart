@@ -118,7 +118,7 @@ void main() {
     test('Izgara ve Bingo kutuları seçili dilde; açıklama türden yazılır', () {
       final ulke = {'tip': 'milli', 'isim': 'Ghana', 'isim_metni': {'anahtar': 'country.gh'}, 'aciklama': 'milli takımında oynadı'};
       expect(IzgaraBasligi.fromJson(ulke).isim, 'Gana');
-      expect(IzgaraBasligi.fromJson(ulke).aciklama, 'milli takımında oynadı');
+      expect(IzgaraBasligi.fromJson(ulke).aciklama, 'milli takımda oynadı');
       seciliDil = 'en';
       expect(IzgaraBasligi.fromJson(ulke).isim, 'Ghana');
       expect(IzgaraBasligi.fromJson(ulke).aciklama, 'nat. team');
