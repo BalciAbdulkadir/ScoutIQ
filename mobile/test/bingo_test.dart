@@ -506,6 +506,76 @@ void main() {
       expect(find.text('1/12 kutu'), findsOneWidget);
     });
 
+    group('kutular aynı boyuttadır', () {
+      // Kısa ve uzun adlar karışık: eskiden çerçeve yazı kadar daralıyordu
+      const isimler = [
+        'Mexico', 'England', 'European Championship',
+        'UEFA Europa League', 'Manchester United', 'Germany',
+        'Real Madrid', 'Italy', 'Premier League',
+        'Bundesliga', 'Champions League', 'World Cup',
+      ];
+      final kart = BingoKarti.oku({
+        'hucreler': [
+          for (var i = 0; i < 12; i++) {'tip': 'kulup', 'anahtar': 'k$i', 'isim': isimler[i], 'id': 'kulup-$i', 'logo': null},
+        ],
+        'oyuncular': [
+          {'id': 'o-1', 'isim': 'Pierre-Emerick Aubameyang', 'foto': null},
+        ],
+      })!;
+      final state = BingoState(
+        durum: BingoDurumu.oynaniyor,
+        kart: kart,
+        hucreler: {2: kart.deste[0]!},
+      );
+
+      // Test fontunda her harf yazı boyu kadar geniştir: telefon genişliğinde açıklama satırı kutuyu zaten
+      // doldurur ve daralma görünmez. Geniş ekranda yazılar kutudan dar kalır, daralma hatası yakalanır.
+      Future<void> karti(WidgetTester tester, {Map<int, int>? oranlar, double genislik = 1000, double olcek = 1.0}) async {
+        tester.view.physicalSize = Size(genislik * 2, 1600);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = olcek;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(child: BingoKartiGorunumu(state: state, oranlar: oranlar, onKutu: (_) {})),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final kutular = find.descendant(of: find.byType(BingoKartiGorunumu), matching: find.byType(AnimatedContainer));
+        expect(kutular, findsNWidgets(12));
+
+        final boyutlar = [for (var i = 0; i < 12; i++) tester.getSize(kutular.at(i))];
+        for (final b in boyutlar) {
+          expect(b.width, moreOrLessEquals(boyutlar.first.width));
+          expect(b.height, moreOrLessEquals(boyutlar.first.height));
+        }
+        // Aynı sütundaki kutuların sol kenarı aynıdır
+        for (var i = 3; i < 12; i++) {
+          expect(tester.getTopLeft(kutular.at(i)).dx, moreOrLessEquals(tester.getTopLeft(kutular.at(i % 3)).dx));
+        }
+      }
+
+      testWidgets('oyun ekranında (oransız)', (tester) async {
+        await karti(tester);
+      });
+
+      testWidgets('bitiş ekranında (oranlı)', (tester) async {
+        await karti(tester, oranlar: {for (var i = 0; i < 12; i++) i: 10 + i});
+      });
+
+      testWidgets('dar ekran ve büyük yazıda taşmaz', (tester) async {
+        await karti(tester, genislik: 320, olcek: 1.3);
+        await karti(tester, genislik: 320, olcek: 1.3, oranlar: {for (var i = 0; i < 12; i++) i: 10 + i});
+      });
+    });
+
     testWidgets('pes et onay sorar, onaylanınca sonuç ekranı açılır', (tester) async {
       await ekraniAc(tester);
 

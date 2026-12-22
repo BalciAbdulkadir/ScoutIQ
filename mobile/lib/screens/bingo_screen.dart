@@ -394,7 +394,9 @@ class BingoKartiGorunumu extends StatelessWidget {
                     SizedBox(
                       width: kenar,
                       height: yukseklik + (oranlar == null ? 0 : _oranYuksekligi),
+                      // stretch: kutu hücrenin tam genişliğini alır; yoksa çerçeve yazı kadar daralır
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
                             child: _Kutu(
@@ -458,13 +460,19 @@ class _Kutu extends StatelessWidget {
             border: Border.all(color: dolu ? Renkler.basari : (yanlis ? Renkler.hata : Renkler.kenar), width: 1.5),
           ),
           padding: const EdgeInsets.all(4),
-          child: LayoutBuilder(
-            builder: (context, kisitlar) {
-              final kenar = kisitlar.maxWidth;
-              if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar);
-              if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kategori: kategori, kenar: kenar, ornek: true);
-              return _KategoriIcerigi(kategori: kategori, kenar: kenar);
-            },
+          // İçerik hiçbir durumda çerçevenin dışına çıkmaz
+          clipBehavior: Clip.antiAlias,
+          // Telefonun yazı büyütmesi kutunun içinde sınırlanır, uzun adlar kutuya sığsın
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.15,
+            child: LayoutBuilder(
+              builder: (context, kisitlar) {
+                final kenar = kisitlar.maxWidth;
+                if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar);
+                if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kategori: kategori, kenar: kenar, ornek: true);
+                return _KategoriIcerigi(kategori: kategori, kenar: kenar);
+              },
+            ),
           ),
         ),
       ),
