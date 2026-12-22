@@ -25,6 +25,7 @@ const trMetinleri = <String, String>{
   'format.percent_under_one': '<%1',
   // Not: milyon avro, ör. "77,4 M€"
   'format.million_euro': '{amount} M€',
+  'format.unknown_fee': '? M€',
   // Not: tarih deseni, çevrilecek metin değil: 25 Ekim, Cumartesi
   'format.date_weekday': 'd MMMM, EEEE',
   // Not: tarih deseni, çevrilecek metin değil: 16 Aralık 2026

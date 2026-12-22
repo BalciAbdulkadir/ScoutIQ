@@ -89,7 +89,7 @@ class BonservisTahminSonucu {
 
 // 79000000 -> "79 M€", 77400000 -> "77,4 M€". Bedel bilinmiyorsa "? M€".
 String bonservisMetni(int? euro) {
-  if (euro == null) return ceviri('format.million_euro', {'amount': '?'});
+  if (euro == null) return ceviri('format.unknown_fee');
   final milyon = euro / 1000000;
   return ceviri('format.million_euro', {'amount': ondalik(milyon, milyon == milyon.roundToDouble() ? 0 : 1)});
 }
