@@ -104,7 +104,7 @@ const trMetinleri = <String, String>{
   // Ekran: Ana menü, oyun kutucuğu
   'card.crossover': 'İki kulübün ortak oyuncusunu bul.',
   'card.transfer_fee': 'Toplam bonservis daha mı az, daha mı fazla?',
-  'card.grid': 'Satır ve sütundaki takımlara uyan oyuncuları bul.',
+  'card.grid': 'Satır ve sütuna uyan oyuncuları bul.',
   'card.bingo': 'Gelen oyuncuyu uyduğu kutuya koy, kartı doldur.',
   'card.top10': 'Listedeki 10 oyuncuyu bul.',
   'card.career': 'Kulüplerinden futbolcuyu bul.',
