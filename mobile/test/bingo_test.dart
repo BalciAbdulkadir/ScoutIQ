@@ -114,7 +114,7 @@ void main() {
       expect(oku({'tip': 'transfer'}).aciklama, 'bedelle transfer oldu');
       expect(oku({'tip': 'lig', 'aciklama': '  '}).aciklama, 'liginde oynadı');
       // Bilinen türde açıklama seçili dilde yazılır, sunucunun Türkçesi okunmaz; tanınmayan türde sunucununki görünür
-      expect(oku({'tip': 'milli', 'aciklama': 'formasını giydi'}).aciklama, 'milli takımında oynadı');
+      expect(oku({'tip': 'milli', 'aciklama': 'formasını giydi'}).aciklama, 'milli takımda oynadı');
       final yeniTur = oku({'tip': 'forma_no', 'aciklama': 'numarasını giydi'});
       expect(yeniTur.tip, BingoKategoriTipi.basari);
       expect(yeniTur.aciklama, 'numarasını giydi');

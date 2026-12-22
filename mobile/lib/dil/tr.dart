@@ -458,7 +458,7 @@ const trMetinleri = <String, String>{
   // Not: üstte kulüp adı yazar
   'category.club': 'kulübünde oynadı',
   // Not: üstte ülke adı yazar
-  'category.national_team': 'milli takımında oynadı',
+  'category.national_team': 'milli takımda oynadı',
   // Not: üstte lig adı yazar
   'category.league': 'liginde oynadı',
   // Not: üstte başarının adı yazar, ör. "Dünya Kupası"
