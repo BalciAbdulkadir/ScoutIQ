@@ -698,7 +698,8 @@ public class IzgaraSoruSeciciTests
         Assert.Equal("Premier Lig", lig.Baslik.Isim);
         Assert.NotNull(lig.Baslik.LogoUrl);
         Assert.Equal(new HashSet<string> { "a" }, lig.Oynayanlar);
-        Assert.All(ek.Where(e => e.Baslik.Tip != BaslikTipi.Lig), e => Assert.Null(e.Baslik.LogoUrl));
+        Assert.NotNull(ek.Single(e => e.Baslik.Tip == BaslikTipi.Basari).Baslik.LogoUrl);
+        Assert.All(ek.Where(e => e.Baslik.Tip is BaslikTipi.Kita or BaslikTipi.Transfer), e => Assert.Null(e.Baslik.LogoUrl));
         Assert.Equal(new HashSet<string> { "a" }, ek.Single(e => e.Baslik.TmId == "Afrika").Oyuncular);
     }
 

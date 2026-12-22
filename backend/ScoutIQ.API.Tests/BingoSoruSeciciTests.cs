@@ -758,4 +758,29 @@ public class BingoSoruSeciciTests
         Assert.True(suzgecsizYasakli, "Kontrol: süzgeç olmadan yasaklı oyuncu destede hiç çıkmadı");
         Assert.True(israilliGeldi, "İsrail uyruklu oyuncu desteden çıkarılmamalı");
     }
+
+    [Theory]
+    [InlineData("sampiyonlar_ligi")]
+    [InlineData("avrupa_ligi")]
+    [InlineData("dunya_kupasi")]
+    [InlineData("avrupa_sampiyonasi")]
+    [InlineData("copa_america")]
+    [InlineData("ballon_dor")]
+    [InlineData("super_lig_sampiyonu")]
+    [InlineData("premier_lig_sampiyonu")]
+    [InlineData("la_liga_sampiyonu")]
+    [InlineData("serie_a_sampiyonu")]
+    [InlineData("bundesliga_sampiyonu")]
+    [InlineData("ligue_1_sampiyonu")]
+    public void Logolar_HerBasarininLogosuVar(string anahtar)
+    {
+        Assert.NotNull(Logolar.Basari(anahtar));
+    }
+
+    [Fact]
+    public void Logolar_BallonDorUygulamadakiDosya()
+    {
+        // Transfermarkt'ta Ballon d'Or logosu yok: resim uygulamanın içinde durur
+        Assert.StartsWith("asset:assets/oduller/", Logolar.Basari("ballon_dor"));
+    }
 }

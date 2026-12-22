@@ -171,7 +171,7 @@ namespace ScoutIQ.API.Oyunlar
             foreach (var anahtar in Basarilar)
             {
                 if (basarilar.TryGetValue(anahtar, out var b) && b.Oyuncular.Count > 0)
-                    sonuc.Add(new(new Baslik(BaslikTipi.Basari, null, anahtar, b.Isim), b.Oyuncular, b.Oyuncular));
+                    sonuc.Add(new(new Baslik(BaslikTipi.Basari, null, anahtar, b.Isim, Logolar.Basari(anahtar)), b.Oyuncular, b.Oyuncular));
             }
 
             if (transferler.Count > 0)
