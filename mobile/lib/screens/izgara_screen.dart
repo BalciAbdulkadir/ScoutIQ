@@ -577,7 +577,7 @@ class _Baslik extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Yazi.etiket(boyut: 9.5),
+              style: const TextStyle(color: Renkler.metinSoluk, fontSize: 9.5, height: 1.1),
             ),
         ],
       ),
