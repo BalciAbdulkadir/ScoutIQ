@@ -36,7 +36,7 @@ class SahtePaylasici implements Paylasici {
 Future<void> _yaziTipleriniYukle() async {
   final aileler = <String, Iterable<String>>{
     'BigShoulders': ['Medium', 'Bold', 'ExtraBold', 'Black'].map((k) => 'BigShouldersDisplay-$k.ttf'),
-    'Kalam': ['Kalam-Regular.ttf', 'Kalam-Bold.ttf'],
+    'Barlow': [for (final k in ['Regular', 'SemiBold', 'Bold']) 'BarlowSemiCondensed-$k.ttf'],
     'InstrumentSans': ['Regular', 'Medium', 'SemiBold', 'Bold'].map((k) => 'InstrumentSans-$k.ttf'),
   };
   for (final MapEntry(key: aile, value: dosyalar) in aileler.entries) {

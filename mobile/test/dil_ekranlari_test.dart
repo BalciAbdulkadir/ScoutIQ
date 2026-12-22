@@ -49,7 +49,7 @@ final _klasor = Platform.environment['EKRAN_KLASORU'];
 Future<void> _yaziTipleriniYukle() async {
   final aileler = <String, List<String>>{
     'BigShoulders': [for (final k in ['Medium', 'Bold', 'ExtraBold', 'Black']) 'BigShouldersDisplay-$k.ttf'],
-    'Kalam': ['Kalam-Regular.ttf', 'Kalam-Bold.ttf'],
+    'Barlow': [for (final k in ['Regular', 'SemiBold', 'Bold']) 'BarlowSemiCondensed-$k.ttf'],
     'InstrumentSans': [for (final k in ['Regular', 'Medium', 'SemiBold', 'Bold']) 'InstrumentSans-$k.ttf'],
   };
   for (final MapEntry(key: aile, value: dosyalar) in aileler.entries) {

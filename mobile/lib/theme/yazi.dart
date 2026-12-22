@@ -5,7 +5,7 @@ import 'renkler.dart';
 // Yazı tipleri. Gövde metni temadan (Instrument Sans) gelir; başlıklar ve tebeşir yazısı buradan.
 class Yazi {
   static const String baslikAilesi = 'BigShoulders';
-  static const String tebesirAilesi = 'Kalam';
+  static const String tebesirAilesi = 'Barlow';
   static const String govdeAilesi = 'InstrumentSans';
 
   // Sıkışık, stadyum tabelası gibi başlık. Büyük harfle yazılması beklenir.
@@ -29,8 +29,8 @@ class Yazi {
         height: 1.1,
       );
 
-  // Tahtaya elle yazılmış gibi: oyuncu isimleri, "Oyna", skor damgası
-  static TextStyle tebesir(double boyut, {Color renk = Renkler.metin, FontWeight kalinlik = FontWeight.w700}) =>
+  // Oyuncu isimleri, Pas, Oyna, skor damgası: Barlow Semi Condensed
+  static TextStyle tebesir(double boyut, {Color renk = Renkler.metin, FontWeight kalinlik = FontWeight.w600}) =>
       TextStyle(fontFamily: tebesirAilesi, fontSize: boyut, fontWeight: kalinlik, color: renk, height: 1.1);
 
   // Seçili dilin büyük harfi. Türkçede "Kesişim" -> "KESİŞİM" (Dart'ın toUpperCase'i i'yi I yapar)
