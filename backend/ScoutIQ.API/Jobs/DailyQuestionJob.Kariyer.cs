@@ -31,12 +31,12 @@ namespace ScoutIQ.API.Jobs
         private record KariyerSorusu(KariyerYoluSoruSecici.Soru Secim, IReadOnlyList<KariyerYoluSoruSecici.Durak> Duraklar,
             KariyerOyuncusu Oyuncu);
 
-        private async Task UretKariyerOyunlari(DateTime tarih, Dictionary<string, Kademe> kademeler)
+        private async Task UretKariyerOyunlari(DateTime tarih)
         {
             var eksikler = await EksikModlar(KariyerYoluSoruSecici.Oyun, tarih);
             if (eksikler.Count == 0) return;
 
-            var veri = await KariyerVerisiniOku(tarih, kademeler);
+            var veri = await KariyerVerisiniOku(tarih);
             KariyerHavuzunuYaz(veri);
             var haric = new HashSet<string>(veri.HedefGunuKullanilanlar);
 
@@ -144,17 +144,28 @@ namespace ScoutIQ.API.Jobs
             return sonuc;
         }
 
-        // Adaylar (uygun, kademeli, yasaklı değil), imza grupları ve Kariyer geçmişi
-        private async Task<KariyerVerisi> KariyerVerisiniOku(DateTime tarih, Dictionary<string, Kademe> kademeler)
+        // Adaylar (uygun, Kariyer bandı olan, yasaklı değil), imza grupları ve Kariyer geçmişi
+        private async Task<KariyerVerisi> KariyerVerisiniOku(DateTime tarih)
         {
             // Yasaklı oyuncuların satırları burada atılır: aday ve kabul edilen olmazlar
             var ozetler = await HepsiniOku<KariyerYoluOzet>("oyuncu_id, imza, uygun", o => o.OyuncuId, anahtarKolon: "oyuncu_id");
             var imzali = ozetler.Where(o => !string.IsNullOrEmpty(o.Imza)).ToList();
 
-            var adaylar = imzali
-                .Where(o => o.Uygun && kademeler.ContainsKey(o.OyuncuId))
-                .Select(o => new KariyerYoluSoruSecici.Aday(o.OyuncuId, kademeler[o.OyuncuId], o.Imza!))
-                .ToList();
+            // Genel kademe değil, Kariyer'e özel bilinirlik bandı kullanılır (KariyerKademesi)
+            var siralar = await BilinirlikSiralariniOku();
+            var overridelar = (await HepsiniOku<Oyuncu>("id, kademe_override", o => o.Id,
+                    s => s.Filter("kademe_override", Operator.In, new List<object> { "unlu", "bilinen", "diger", "cevap" })))
+                .ToDictionary(o => o.Id, o => o.KademeOverride);
+
+            var adaylar = new List<KariyerYoluSoruSecici.Aday>();
+            foreach (var o in imzali.Where(o => o.Uygun))
+            {
+                int? sira = siralar.TryGetValue(o.OyuncuId, out var n) ? n : null;
+                var kademe = KariyerYoluSoruSecici.KariyerKademesi(sira, overridelar.GetValueOrDefault(o.OyuncuId));
+                if (kademe != null) adaylar.Add(new KariyerYoluSoruSecici.Aday(o.OyuncuId, kademe.Value, o.Imza!));
+            }
+
+            // Kabul edilenler banda bakmaz: aynı yolu olan herkes doğru cevaptır
             var gruplar = imzali.GroupBy(o => o.Imza!, StringComparer.Ordinal)
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(o => o.OyuncuId).ToList(), StringComparer.Ordinal);
 
@@ -185,11 +196,11 @@ namespace ScoutIQ.API.Jobs
                 .ToList();
         }
 
-        // 20.00 çalışması: her kademede uygun ve Kariyer'de hiç sorulmamış oyuncu sayısı
+        // 20.00 çalışması: her Kariyer bandında uygun ve Kariyer'de hiç sorulmamış oyuncu sayısı
         public async Task<IReadOnlyDictionary<Kademe, int>> KariyerKullanilmamisAdaySayilari(DateTime hedefTarih)
         {
             await Yasakli();
-            var veri = await KariyerVerisiniOku(hedefTarih, await KademeleriOku());
+            var veri = await KariyerVerisiniOku(hedefTarih);
             return KariyerYoluSoruSecici.KullanilmamisSayilari(veri.Adaylar, veri.SonKullanim, await Yasakli());
         }
 
@@ -197,11 +208,10 @@ namespace ScoutIQ.API.Jobs
         // dotnet run -- --kariyer-onizleme [--tarih yyyy-MM-dd]
         public async Task KariyerOnizleme(DateTime tarih)
         {
-            var kademeler = await KademeleriOku();
             KariyerVerisi veri;
             try
             {
-                veri = await KariyerVerisiniOku(tarih, kademeler);
+                veri = await KariyerVerisiniOku(tarih);
             }
             catch (Exception ex)
             {
@@ -230,7 +240,7 @@ namespace ScoutIQ.API.Jobs
             var sayilar = KariyerYoluSoruSecici.KullanilmamisSayilari(veri.Adaylar, veri.SonKullanim);
             var toplam = veri.Adaylar.GroupBy(a => a.Kademe).ToDictionary(g => g.Key, g => g.Count());
             Console.WriteLine("Kariyer havuzu (uygun / hiç sorulmamış): " + string.Join(", ", Enum.GetValues<Kademe>()
-                .Select(k => $"{ZorlukDagilimi.Metin(k)} {toplam.GetValueOrDefault(k)} / {sayilar[k]}")) +
+                .Select(k => $"{ZorlukDagilimi.Metin(k)} ({KariyerYoluSoruSecici.BantAraligi(k)}) {toplam.GetValueOrDefault(k)} / {sayilar[k]}")) +
                 $"; hedef günde zaten kullanılan {veri.HedefGunuKullanilanlar.Count} oyuncu.");
         }
 

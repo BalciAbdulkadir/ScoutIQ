@@ -9,9 +9,11 @@ namespace ScoutIQ.API.Oyunlar
     // FL Kariyer (Mod 6) bir modunun 5 sorusunu seçer. Her soru bir futbolcunun kulüp yoludur (066_kariyer_yollari.sql,
     // data_miner/kariyer_yollari.py). Veritabanına dokunmaz: adayları, imza gruplarını ve kullanım geçmişini parametre
     // olarak alır, kurallar gerçek veri olmadan test edilir (CLAUDE.md madde 7, Mod 6).
-    //   - Aday: kariyer_yolu_ozet.uygun, imzası dolu, kademesi var (unlu, bilinen, diger), yasaklı değil. Çağıran taraf
+    //   - Aday: kariyer_yolu_ozet.uygun, imzası dolu, Kariyer bandı var (KariyerKademesi), yasaklı değil. Çağıran taraf
     //     yasaklıları zaten atar (HepsiniOku); seçici yasaklıyı yine de aday ve kabul edilen saymaz.
     //   - Dağılım ZorlukDagilimi'nden: kolay 5 ünlü, orta 3 ünlü + 2 bilinen, zor 2 ünlü + 2 bilinen + 1 diğer.
+    //     Kademeler genel kademe değil, Kariyer'e özel bilinirlik bantlarıdır (24 Aralık 2026 kararı): ünlü sıra 1–500,
+    //     bilinen 501–1000, diğer 1001–1500; sonrası soru olmaz. kademe_override doluysa bandı o belirler.
     //   - Tekrar (hedef tarihe göre): önce Kariyer'de hiç sorulmamış oyuncular, rastgele; kalmayınca en uzun süredir
     //     sorulmamış olandan başlanır. Bir soruda kabul edilen (aynı yolu olan) bütün oyuncular o gün sorulmuş sayılır:
     //     aynı yol başka bir isimle hemen tekrar gelmesin.
@@ -28,13 +30,42 @@ namespace ScoutIQ.API.Oyunlar
         // 20.00 çalışmasında bir kademede uygun ve hiç sorulmamış oyuncu bu sayının altındaysa uyarı e-postası
         public const int UyariSiniri = 20;
 
+        // Kariyer'e özel bilinirlik bantları (24 Aralık 2026 kararı): Kariyer'de cevap tek kişidir, Kesişim kademeleri çok zor
+        // kalıyordu. Bant sınırları bilinirlik sırasıdır (1 en bilinen). Sınırın dışındaki oyuncu Kariyer'de soru olmaz.
+        public const int BantASonu = 500;   // Unlu
+        public const int BantBSonu = 1000;  // Bilinen
+        public const int BantCSonu = 1500;  // Diger
+
+        // sira: bilinirlik sırası (yoksa null). kademeOverride: oyuncular.kademe_override (doluysa sıraya bakılmaz).
+        // Dönen kademe seçicide kullanılır; null: Kariyer'de soru olmaz.
+        public static Kademe? KariyerKademesi(int? sira, string? kademeOverride)
+        {
+            if (kademeOverride != null) return ZorlukDagilimi.Coz(null, kademeOverride);
+            return sira switch
+            {
+                null => null,
+                <= BantASonu => Kademe.Unlu,
+                <= BantBSonu => Kademe.Bilinen,
+                <= BantCSonu => Kademe.Diger,
+                _ => null
+            };
+        }
+
+        // Bandın sıra aralığı, önizleme ve log için: "1–500"
+        public static string BantAraligi(Kademe kademe) => kademe switch
+        {
+            Kademe.Unlu => $"1–{BantASonu}",
+            Kademe.Bilinen => $"{BantASonu + 1}–{BantBSonu}",
+            _ => $"{BantBSonu + 1}–{BantCSonu}"
+        };
+
         // Cloud Run ortam değişkeni / appsettings KariyerYoluAcik ("true" ya da "1"); varsayılan kapalı. Açılınca gece işi
         // Kariyer'in üç modunu üretir ve eksik sayar. 067 çalıştırılmadan açılmaz.
         public static bool Acik(string? ayar) => IzgaraSoruSecici.YeniBasliklarAcik(ayar);
 
         public record Aday(string OyuncuId, Kademe Kademe, string Imza);
 
-        // KabulEdilen: aynı imzalı bütün oyuncular (asıl cevap dahil, yasaklılar hariç). Kademe: asıl cevabın kademesi.
+        // KabulEdilen: aynı imzalı bütün oyuncular (asıl cevap dahil, yasaklılar hariç). Kademe: asıl cevabın Kariyer bandı.
         public record Soru(string OyuncuId, Kademe Kademe, string Imza, IReadOnlyList<string> KabulEdilen);
 
         public record Sonuc(List<Soru>? Sorular, List<string> Uyarilar);

@@ -108,7 +108,7 @@ namespace ScoutIQ.API.Jobs
             {
                 try
                 {
-                    await UretKariyerOyunlari(tarih, kademeler);
+                    await UretKariyerOyunlari(tarih);
                 }
                 catch (Exception ex)
                 {
