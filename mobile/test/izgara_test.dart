@@ -526,6 +526,20 @@ void main() {
       });
     }
 
+    testWidgets('uzun ekranda kutular dikine uzar, 360x640 ekranda kare kalır', (tester) async {
+      Size kutu() => tester.getSize(find
+          .descendant(of: find.byType(IzgaraTahtasiGorunumu), matching: find.byType(AnimatedContainer))
+          .first);
+
+      await ekraniAc(tester);
+      expect(kutu().height / kutu().width, moreOrLessEquals(1.3, epsilon: 0.01));
+
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3;
+      await tester.pumpAndSettle();
+      expect(kutu().height, moreOrLessEquals(kutu().width));
+    });
+
     testWidgets('listeden seçilen doğru oyuncu tahtaya yerleşir', (tester) async {
       await ekraniAc(tester);
 

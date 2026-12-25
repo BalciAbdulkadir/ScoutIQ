@@ -168,7 +168,12 @@ class IzgaraScreen extends ConsumerWidget {
                   ),
           ),
           const SizedBox(height: 16),
-          IzgaraTahtasiGorunumu(state: state, kutuSec: (hucre) => _kutuSec(context, ref, hucre)),
+          IzgaraTahtasiGorunumu(
+            state: state,
+            kutuSec: (hucre) => _kutuSec(context, ref, hucre),
+            // 330: ilerleme satırı, yazma alanı ve son tahmin satırının yaklaşık yüksekliği. Klavyeye göre değişmez.
+            bosYukseklik: MediaQuery.of(context).size.height - MediaQuery.of(context).padding.vertical - kToolbarHeight - 330,
+          ),
           // Yazma alanı tahtanın altında; odaklanınca alan ekranın üstüne kayar, öneriler klavyenin üstünde kalır
           const SizedBox(height: 20),
           OyuncuArama(
@@ -451,8 +456,17 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
   final ValueChanged<int>? kutuSec;
   final IzgaraNadirlik? nadirlik;
   final ValueChanged<int>? kutuyaDokun;
+  // Ekranın boş kalan yüksekliğine göre kutular uzar (1 = kare, en fazla 1.3); kutu genişliği ve fotoğraf boyu değişmez
+  final double? bosYukseklik;
 
-  const IzgaraTahtasiGorunumu({super.key, required this.state, this.kutuSec, this.nadirlik, this.kutuyaDokun});
+  const IzgaraTahtasiGorunumu({
+    super.key,
+    required this.state,
+    this.kutuSec,
+    this.nadirlik,
+    this.kutuyaDokun,
+    this.bosYukseklik,
+  });
 
   // Bitiş ekranında kutu: yüzde hapı ve dokunma (nadirlik yoksa kutu aynen döner)
   Widget _bitisKutusu(Widget kutu, int h) {
@@ -480,9 +494,12 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, kisitlar) {
-        // Başlık sütunu hücrelerden biraz dar; hücreler kare
+        // Başlık sütunu hücrelerden biraz dar; hücreler kare, uzun ekranda oynarken dikine uzar
         final hucre = (kisitlar.maxWidth - 3 * _bosluk) / 3.8;
         final baslikGenisligi = kisitlar.maxWidth - 3 * hucre - 3 * _bosluk;
+        final oran = bosYukseklik == null
+            ? 1.0
+            : ((bosYukseklik! - hucre * 0.95 - 3 * _bosluk) / (3 * hucre)).clamp(1.0, 1.3);
 
         Widget satir(Widget bas, List<Widget> hucreler, double yukseklik) => SizedBox(
               height: yukseklik,
@@ -521,7 +538,7 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
                       s * izgaraBoyutu + t,
                     ),
                 ],
-                hucre,
+                hucre * oran,
               ),
             ],
           ],
@@ -665,7 +682,7 @@ class _OyuncuIcerigi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Fotoğraf kutunun üst üçte ikisinde, kırpılmadan; altta iki satır isme yer kalır
+    // Fotoğraf kırpılmadan, altında iki satır isme yer kalır; uzun kutuda ikisi birlikte ortalanır
     final fotoGenisligi = kenar * 0.62 * OyuncuFotografi.enBoyOrani;
 
     return TweenAnimationBuilder<double>(
@@ -677,11 +694,13 @@ class _OyuncuIcerigi extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Küçük ekranda iki satır isme yer kalmazsa fotoğraf biraz küçülür
-            Expanded(
+            Flexible(
               child: Align(
                 alignment: Alignment.topCenter,
+                heightFactor: 1,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Opacity(
