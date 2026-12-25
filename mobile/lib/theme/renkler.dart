@@ -12,7 +12,7 @@ class Renkler {
 
   static const Color metin = Color(0xFFEEF0E6); // Tebeşir beyazı
   static const Color metinIkincil = Color(0xFFACB8AD);
-  static const Color metinSoluk = Color(0xFF758A7D);
+  static const Color metinSoluk = Color(0xFF93A89A);
 
   static const Color vurgu = Color(0xFFF3D36B); // Tebeşir sarısı: "Oyna", seçimler, yeni yazılan isim
 
