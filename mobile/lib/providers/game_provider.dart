@@ -23,7 +23,7 @@ class GameState {
   final bool gonderiliyor; // Cevap sunucuda kontrol edilirken ikinci gönderimi engeller
   final String? hataMesaji; // status 'error' iken gösterilir
   final List<bool> sonuclar; // Cevaplanan soruların doğru/yanlış sonucu (ilerleme çubuğu ve özet için)
-  final List<String> cevaplar; // Cevaplanan sorularda seçilen oyuncular (özet için)
+  final List<String?> cevaplar; // Cevaplanan sorularda seçilen oyuncular (özet için); null: soru boş geçildi
   final Map<int, String> ornekCevaplar; // Oyun bitince sunucudan gelen örnek doğru cevaplar: soru index'i -> oyuncu
   final DateTime? bitisZamani; // Süreli oyunda sürenin dolacağı an; süresizse null
   final bool sureDoldu; // Oyun süre dolduğu için bitti
@@ -58,7 +58,7 @@ class GameState {
     bool? gonderiliyor,
     String? hataMesaji,
     List<bool>? sonuclar,
-    List<String>? cevaplar,
+    List<String?>? cevaplar,
     Map<int, String>? ornekCevaplar,
     DateTime? bitisZamani,
     bool? sureDoldu,
@@ -176,7 +176,7 @@ class GameNotifier extends Notifier<GameState> {
             currentIndex: ilerleme.length.clamp(0, sorular.length - 1),
             score: skor,
             sonuclar: [for (final c in ilerleme) c['dogru'] == true],
-            cevaplar: [for (final c in ilerleme) c['cevap'] as String? ?? '—'],
+            cevaplar: [for (final c in ilerleme) c['gecildi'] == true ? null : c['cevap'] as String? ?? '—'],
             bitisZamani: bitisZamani,
             gonderiliyor: teklif != null,
           ),
@@ -242,7 +242,18 @@ class GameNotifier extends Notifier<GameState> {
 
   // Seçilen oyuncuyu sunucuya gönderir; sunucu cevabı kontrol edip skoru yazar.
   // Hata olursa mesajını döndürür, başarılıysa null.
-  Future<String?> makeGuess(OyuncuOneri oyuncu) async {
+  Future<String?> makeGuess(OyuncuOneri oyuncu) => _cevapla(oyuncu);
+
+  // "Bilmiyorum": soruyu boş geçer (yanlış sayılır, başka ceza yok) ve sıradaki soruyu getirir (072).
+  // Süre dolduysa çalışmaz, oyunu sayaç bitirir. Hata olursa mesajını döndürür, başarılıysa null.
+  Future<String?> gec() async {
+    final bitis = state.bitisZamani;
+    if (bitis != null && !DateTime.now().isBefore(bitis)) return null;
+    return _cevapla(null);
+  }
+
+  // Cevabı ya da boş geçişi (oyuncu null) sunucuya gönderir ve dönen sonucu işler
+  Future<String?> _cevapla(OyuncuOneri? oyuncu) async {
     if (state.status != 'playing' || state.questions.isEmpty || state.gonderiliyor) return null;
     if (_depo.kullaniciId == null) return oturumYokMesaji;
 
@@ -252,7 +263,7 @@ class GameNotifier extends Notifier<GameState> {
       final sonuc = await _depo.kesisimCevap(
         oyunId: state.gameId!,
         soruIndex: state.currentIndex,
-        oyuncuId: oyuncu.id,
+        oyuncuId: oyuncu?.id,
       );
       if (!ref.mounted) return null;
 
@@ -270,7 +281,7 @@ class GameNotifier extends Notifier<GameState> {
           score: sonuc.skor,
           lastGuessStatus: sonuc.dogru ? 'correct' : 'wrong',
           sonuclar: [...state.sonuclar, sonuc.dogru],
-          cevaplar: [...state.cevaplar, oyuncu.isim],
+          cevaplar: [...state.cevaplar, oyuncu?.isim],
           // Oyun bittiyse kilit açılmıyor: son soruda ikinci gönderim mümkün olmasın
           gonderiliyor: bitti,
         );

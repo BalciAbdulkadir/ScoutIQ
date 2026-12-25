@@ -62,7 +62,8 @@ abstract class OyunDeposu {
   // Kayıt açık değilse OyunAcikDegil fırlatır.
 
   // Seçilen oyuncuyu soru index'indeki sorunun cevabı olarak gönderir. Son soruda kayıt kapanır.
-  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, required String oyuncuId});
+  // oyuncuId null: "Bilmiyorum", soru boş geçilir ve yanlış sayılır (072)
+  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, String? oyuncuId});
 
   // Bonservis tahmini: sağdaki oyuncunun bedeli soldakinden daha fazla mı. Bedel tahminden sonra döner.
   Future<BonservisTahminSonucu> bonservisTahmin({required String oyunId, required int soruIndex, required bool dahaFazla});
@@ -245,7 +246,7 @@ class SupabaseOyunDeposu implements OyunDeposu {
   }
 
   @override
-  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, required String oyuncuId}) async {
+  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, String? oyuncuId}) async {
     final sonuc = await _oyunRpc('kesisim_cevap', {
       'p_oyun_id': oyunId,
       'p_soru_index': soruIndex,

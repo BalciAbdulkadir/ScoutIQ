@@ -364,10 +364,14 @@ class SahteOyunDeposu implements OyunDeposu {
 
   int get _soruSayisi => ((oyun?['soru_verisi'] as List?) ?? const []).length;
 
-  // 034_skor_sunucuda.sql'deki kesisim_cevap fonksiyonunun basit bir kopyası
+  // Kesişim'e gönderilen cevaplar, sırayla; null: "Bilmiyorum"
+  final List<String?> kesisimCevapIstekleri = [];
+
+  // 072_kesisim_gec.sql'deki kesisim_cevap fonksiyonunun basit bir kopyası. oyuncuId null: "Bilmiyorum".
   @override
-  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, required String oyuncuId}) async {
+  Future<KesisimCevapSonucu> kesisimCevap({required String oyunId, required int soruIndex, String? oyuncuId}) async {
     cevapKontrolSayisi++;
+    kesisimCevapIstekleri.add(oyuncuId);
     if (cevapKontrolBekletici != null) await cevapKontrolBekletici!.future;
     if (cevapKontrolHataVerir) throw Exception('bağlantı yok');
     if (skorYazBekletici != null) await skorYazBekletici!.future;
@@ -376,10 +380,18 @@ class SahteOyunDeposu implements OyunDeposu {
     if (_sureDolduysaKapat()) return KesisimCevapSonucu(dogru: false, skor: _kayitSkoru, bitti: true, sureDoldu: true);
     if (soruIndex != ilerleme.length) throw Exception('Sıra hatalı');
 
-    final dogru = dogruCevaplar.contains(oyuncuId);
-    final isim = oneriler.firstWhere((o) => o.id == oyuncuId, orElse: () => OyuncuOneri(id: oyuncuId, isim: oyuncuId)).isim;
+    final dogru = oyuncuId != null && dogruCevaplar.contains(oyuncuId);
     final skor = _kayitSkoru + (dogru ? 2 : 0);
-    ilerleme = [...ilerleme, {'dogru': dogru, 'cevap': isim}];
+    ilerleme = [
+      ...ilerleme,
+      if (oyuncuId == null)
+        {'dogru': false, 'cevap': null, 'gecildi': true}
+      else
+        {
+          'dogru': dogru,
+          'cevap': oneriler.firstWhere((o) => o.id == oyuncuId, orElse: () => OyuncuOneri(id: oyuncuId, isim: oyuncuId)).isim,
+        },
+    ];
     final bitti = ilerleme.length >= _soruSayisi;
     _skoruYaz(skor, bitti);
     return KesisimCevapSonucu(dogru: dogru, skor: skor, bitti: bitti, siradakiSoru: _siradakiSoru(bitti));

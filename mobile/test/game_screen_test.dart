@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +33,7 @@ Future<void> yaz(WidgetTester tester, String metin) async {
 }
 
 final gonderButonu = find.widgetWithText(FilledButton, 'GÖNDER');
+final bilmiyorum = find.byKey(const ValueKey('bilmiyorum'));
 
 // Seçili oyuncuyu gönderir ve alanın kısa geri bildirimi (yeşil / üstü çizili isim) bitene kadar bekler
 Future<void> gonder(WidgetTester tester) async {
@@ -251,6 +254,89 @@ void main() {
     expect(find.text('Doğru cevap: Doğru Oyuncu 1'), findsOneWidget);
     // Doğru bilinen sorularda doğru cevap tekrar yazılmaz
     expect(find.textContaining('Doğru cevap:'), findsOneWidget);
+  });
+
+  testWidgets('Bilmiyorum onay sormadan sıradaki soruyu getirir, yazılmış metni temizler', (tester) async {
+    final depo = await ekraniAc(tester);
+    await yaz(tester, 'ar');
+    expect(find.text('Arda Güler'), findsOneWidget);
+
+    await tester.ensureVisible(bilmiyorum);
+    await tester.pumpAndSettle();
+    await tester.tap(bilmiyorum);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(depo.kesisimCevapIstekleri, [null]);
+    expect(find.text('Soru 2/5'), findsOneWidget);
+    expect(find.text('Kulüp A1'), findsOneWidget);
+    expect(find.text('Kulüp A0'), findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(find.text('Arda Güler'), findsNothing);
+    expect(find.text('Boş geçildi'), findsOneWidget);
+    expect(find.text('Yanlış'), findsNothing);
+    expect(find.byIcon(Icons.cancel_rounded), findsNothing);
+  });
+
+  testWidgets('Bilmiyorum seçilmiş oyuncuyu da kaldırır', (tester) async {
+    await ekraniAc(tester);
+    await yaz(tester, 'ar');
+    await tester.tap(find.text('Arda Güler'));
+    await tester.pump();
+
+    await tester.ensureVisible(bilmiyorum);
+    await tester.tap(bilmiyorum);
+    await tester.pumpAndSettle();
+
+    expect(gonderButonu, findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('cevap gönderilirken Bilmiyorum pasiftir', (tester) async {
+    final depo = await ekraniAc(tester, (d) => d.cevapKontrolBekletici = Completer<void>());
+    TextButton dugme() => tester.widget(find.descendant(of: bilmiyorum, matching: find.byType(TextButton)));
+    expect(dugme().onPressed, isNotNull);
+
+    await tester.ensureVisible(bilmiyorum);
+    await tester.tap(bilmiyorum);
+    await tester.pump();
+    expect(dugme().onPressed, isNull);
+
+    depo.cevapKontrolBekletici!.complete();
+    await tester.pumpAndSettle();
+    expect(dugme().onPressed, isNotNull);
+  });
+
+  testWidgets('Bilmiyorum gönderilemezse mesaj çıkar, seçim kalır', (tester) async {
+    await ekraniAc(tester, (d) => d.cevapKontrolHataVerir = true);
+    await yaz(tester, 'ar');
+    await tester.tap(find.text('Arda Güler'));
+    await tester.pump();
+
+    await tester.ensureVisible(bilmiyorum);
+    await tester.tap(bilmiyorum);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Cevap gönderilemedi'), findsOneWidget);
+    expect(find.text('Soru 1/5'), findsOneWidget);
+    expect(gonderButonu, findsOneWidget);
+  });
+
+  testWidgets('bitiş özetinde geçilen soruda "Boş geçildi" ve doğru cevap yazar', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    await ekraniAc(tester);
+
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(bilmiyorum);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('ÖZET'), findsOneWidget);
+    expect(find.text('Boş geçildi', skipOffstage: false), findsNWidgets(5));
+    expect(find.textContaining('Cevabın:', skipOffstage: false), findsNothing);
+    expect(find.text('Doğru cevap: Doğru Oyuncu 0', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('bugün oynanmış oyun açılmaz', (tester) async {

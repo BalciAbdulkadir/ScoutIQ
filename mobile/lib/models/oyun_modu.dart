@@ -102,6 +102,7 @@ List<OyunModu> get oyunModlari => [
         ceviri('rules.crossover.1'),
         ceviri('rules.crossover.2'),
         ceviri('rules.crossover.3'),
+        ceviri('crossover.rules_skip'),
         ceviri('rules.crossover.4'),
       ],
       puanlama: ceviri('rules.crossover.scoring'),

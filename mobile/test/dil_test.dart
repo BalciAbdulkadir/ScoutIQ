@@ -33,8 +33,10 @@ void main() {
     }
     // Sunucunun gönderdiği anahtarlar kodda geçmez (backend Metinler.cs, SunucuMetinleriTests)
     final sunucudan = RegExp(r'^(top10\.(title|note|value)|league|tournament|cup|award|achievement|continent|category|club|country|nationality)\.');
+    // Yerlerini game.dont_know ve game.skipped aldı (25 Aralık 2026); eski anahtarlar bilerek dosyalarda bırakıldı
+    const birakilan = {'career.dont_know', 'career.skipped'};
     expect(
-      trMetinleri.keys.where((a) => !kullanilan.contains(a) && !sunucudan.hasMatch(a)),
+      trMetinleri.keys.where((a) => !kullanilan.contains(a) && !sunucudan.hasMatch(a) && !birakilan.contains(a)),
       isEmpty,
     );
   });

@@ -241,6 +241,8 @@ const enMetinleri = <String, String>{
   'game.boxes_progress': '{filled}/{total} boxes',
   'game.correct': 'Spot on.',
   'game.wrong': 'Wrong',
+  'game.dont_know': "Don't know",
+  'game.skipped': 'Skipped',
   'game.time_penalty': '−2s',
   'game.give_up': 'Give up',
   'game.give_up_title': 'Want to give up?',
@@ -320,6 +322,7 @@ const enMetinleri = <String, String>{
 
   // Ekran: Kesişim oyunu
   'crossover.question': 'Name a player who played for both clubs.',
+  'crossover.rules_skip': 'Stuck? Tap "Don\'t know" to get the next two clubs. A skipped question scores no points.',
 
   'career.question': 'Whose club path is this?',
   'career.search_placeholder': 'type a player…',

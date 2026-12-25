@@ -352,6 +352,87 @@ void main() {
     });
   });
 
+  group('Bilmiyorum', () {
+    test('soru boş geçilir: skor artmaz, sıradaki soru gelir', () async {
+      final (c, depo) = await oyunuBaslat();
+      await notifier(c).makeGuess(dogruOyuncu);
+
+      final hata = await notifier(c).gec();
+
+      expect(hata, isNull);
+      expect(depo.kesisimCevapIstekleri, ['o-1', null]);
+      expect(durum(c).score, 2);
+      expect(durum(c).sonuclar, [true, false]);
+      expect(durum(c).cevaplar, ['Arda Güler', null]);
+      expect(durum(c).currentIndex, 2);
+      expect(durum(c).questions[2]['kulup_a'], 'Kulüp A2');
+      expect(durum(c).gonderiliyor, isFalse);
+    });
+
+    test('sınır yok: bütün sorular geçilebilir, son soruda oyun biter ve örnek cevaplar gelir', () async {
+      final (c, depo) = await oyunuBaslat();
+
+      for (var i = 0; i < 5; i++) {
+        await notifier(c).gec();
+      }
+
+      expect(durum(c).status, 'completed');
+      expect(durum(c).score, 0);
+      expect(depo.kayit, {'skor': 0, 'durum': 'tamamlandi'});
+      expect(durum(c).ornekCevaplar, hasLength(5));
+
+      await notifier(c).gec();
+      expect(depo.cevapKontrolSayisi, 5);
+    });
+
+    test('cevap gönderilirken çalışmaz', () async {
+      final (c, depo) = await oyunuBaslat((d) => d.cevapKontrolBekletici = Completer<void>());
+
+      final cevap = notifier(c).makeGuess(dogruOyuncu);
+      await notifier(c).gec();
+      depo.cevapKontrolBekletici!.complete();
+      await cevap;
+
+      expect(depo.kesisimCevapIstekleri, ['o-1']);
+      expect(durum(c).currentIndex, 1);
+    });
+
+    test('süre dolmuşsa sunucuya gitmez', () async {
+      final (c, depo) = await oyunuBaslat(null, 1);
+      await Future<void>.delayed(durum(c).bitisZamani!.difference(DateTime.now()) + const Duration(milliseconds: 20));
+
+      expect(await notifier(c).gec(), isNull);
+
+      expect(depo.cevapKontrolSayisi, 0);
+      expect(durum(c).sonuclar, isEmpty);
+    });
+
+    test('gönderilemezse mesaj döner, soru yerinde kalır ve tekrar denenebilir', () async {
+      final (c, depo) = await oyunuBaslat((d) => d.cevapKontrolHataVerir = true);
+
+      expect(await notifier(c).gec(), contains('İnternet'));
+      expect(durum(c).currentIndex, 0);
+      expect(durum(c).cevaplar, isEmpty);
+
+      depo.cevapKontrolHataVerir = false;
+      expect(await notifier(c).gec(), isNull);
+      expect(durum(c).currentIndex, 1);
+    });
+
+    test('yarım kalan oyun açılınca geçilen soru tanınır, ismi olmayan eski cevap "—" kalır', () async {
+      final (c, _) = await oyunuBaslat((d) {
+        d.kayit = {'skor': 0, 'durum': 'basladi'};
+        d.ilerleme = [
+          {'dogru': false, 'cevap': null, 'gecildi': true},
+          {'dogru': false, 'cevap': null},
+        ];
+      });
+
+      expect(durum(c).cevaplar, [null, '—']);
+      expect(durum(c).currentIndex, 2);
+    });
+  });
+
   group('Çift gönderim', () {
     test('cevap kontrol edilirken ikinci gönderim yok sayılır', () async {
       final (c, depo) = await oyunuBaslat((d) => d.cevapKontrolBekletici = Completer<void>());
