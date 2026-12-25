@@ -42,6 +42,22 @@ public class KariyerYoluSoruSeciciTests
         new KariyerYoluSoruSecici(new Random(tohum)).Sec(zorluk, h.Adaylar, h.Gruplar, son ?? new(), haric ?? Bos, yasakli);
 
     [Theory]
+    [InlineData(1, null, Kademe.Unlu)]
+    [InlineData(500, null, Kademe.Unlu)]
+    [InlineData(501, null, Kademe.Bilinen)]
+    [InlineData(1000, null, Kademe.Bilinen)]
+    [InlineData(1001, null, Kademe.Diger)]
+    [InlineData(1500, null, Kademe.Diger)]
+    [InlineData(1501, null, null)]
+    [InlineData(null, null, null)]
+    [InlineData(3000, "unlu", Kademe.Unlu)]
+    [InlineData(10, "diger", Kademe.Diger)]
+    [InlineData(10, "cevap", null)]
+    [InlineData(null, "bilinen", Kademe.Bilinen)]
+    public void KariyerKademesi_BantVeOverride(int? sira, string? kademeOverride, Kademe? beklenen) =>
+        Assert.Equal(beklenen, KariyerKademesi(sira, kademeOverride));
+
+    [Theory]
     [InlineData(Zorluk.Kolay, 5, 0, 0)]
     [InlineData(Zorluk.Orta, 3, 2, 0)]
     [InlineData(Zorluk.Zor, 2, 2, 1)]
