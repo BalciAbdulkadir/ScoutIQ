@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/models/bingo.dart';
 import 'package:mobile/providers/bingo_provider.dart';
 import 'package:mobile/screens/bingo_screen.dart';
+import 'package:mobile/services/bingo_aciklamasi.dart';
 import 'package:mobile/services/gunluk_oyun.dart';
 import 'package:mobile/services/oyun_deposu.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'yardimcilar/sahte_oyun_deposu.dart';
 
@@ -574,6 +576,28 @@ void main() {
         await karti(tester, genislik: 320, olcek: 1.3);
         await karti(tester, genislik: 320, olcek: 1.3, oranlar: {for (var i = 0; i < 12; i++) i: 10 + i});
       });
+    });
+
+    testWidgets('açıklama ilk oyun bitene kadar görünür, oyun bitince bayrak yazılır', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await ekraniAc(tester);
+      expect(find.textContaining('Gelen oyuncuyu uyduğu kategorinin'), findsOneWidget);
+
+      await tester.tap(find.text('Pes et'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Pes et').last);
+      await tester.pumpAndSettle();
+      expect((await SharedPreferences.getInstance()).getBool(bingoAciklamaAnahtari), isTrue);
+    });
+
+    testWidgets('daha önce Bingo bitirmiş oyuncuya açıklama gösterilmez, hamle sonucu görünür', (tester) async {
+      SharedPreferences.setMockInitialValues({bingoAciklamaAnahtari: true});
+      await ekraniAc(tester);
+      expect(find.textContaining('Gelen oyuncuyu uyduğu kategorinin'), findsNothing);
+
+      await tester.tap(find.text('Kulüp 3'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Yanlış', findRichText: true), findsOneWidget);
     });
 
     testWidgets('pes et onay sorar, onaylanınca sonuç ekranı açılır', (tester) async {
