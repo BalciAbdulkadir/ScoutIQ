@@ -98,6 +98,8 @@ flutter:
   # Tebeşirle çizilmiş FootyLore logosu (zemini şeffaf)
   assets:
     - assets/images/footylore_logo.png
+    # Giriş düğmesindeki resmi Google G logosu (developers.google.com/identity/branding-guidelines). Değiştirilmez.
+    - assets/icons/google_g.png
     # Artık olmayan ülkelerin bayrakları (flagcdn'de yok). Wikimedia Commons'tan; kamu malı.
     - assets/bayraklar/
     # Logosu olmayan ödüllerin ikonları (Ballon d'Or). Kendi çizimimiz, lisans gerekmez.
