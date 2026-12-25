@@ -6,6 +6,7 @@ import '../providers/hub_provider.dart' show oyunGunu;
 import '../models/bingo.dart';
 import '../providers/bingo_provider.dart';
 import '../providers/nadirlik_provider.dart';
+import '../services/bingo_aciklamasi.dart';
 import '../services/gunluk_oyun.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
@@ -26,7 +27,7 @@ import '../widgets/nadirlik.dart';
 
 // Bingo: destedeki oyuncular sırayla gelir; kullanıcı her oyuncuyu uyduğu kutuya koyar ya da pas geçer.
 // Yanlış kutuya konan oyuncu gitmez, başka kutu denenebilir; oyuncu sadece pas geçilince gider. Amaç 12 kutuyu doldurmak.
-class BingoScreen extends ConsumerWidget {
+class BingoScreen extends ConsumerStatefulWidget {
   // Günlük oyunun tipi. Bingo'nun zorluk modu yoktur: 'bingo'
   final String oyunTipi;
   // Ana menüde seçilen süre (saniye; null: süresiz). Sadece yeni başlanan oyunda kullanılır.
@@ -34,10 +35,26 @@ class BingoScreen extends ConsumerWidget {
 
   const BingoScreen({super.key, this.oyunTipi = 'bingo', this.sure});
 
+  @override
+  ConsumerState<BingoScreen> createState() => _BingoScreenState();
+}
+
+class _BingoScreenState extends ConsumerState<BingoScreen> {
+  String get oyunTipi => widget.oyunTipi;
+  int? get sure => widget.sure;
   GunlukOyunSecimi get _secim => (oyunTipi: oyunTipi, sure: sure);
 
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    ref.listen(bingoProvider(_secim), (onceki, simdiki) {
+      if (simdiki.durum != BingoDurumu.bitti || onceki?.durum == BingoDurumu.bitti) return;
+      if (onceki?.durum == BingoDurumu.oynaniyor) _kutla = true;
+      // Süresi uygulama kapalıyken dolan oyun da biten oyundur: açıklama artık gösterilmez
+      bingoAciklamasiGoruldu();
+    });
     final state = ref.watch(bingoProvider(_secim));
     final oynaniyor = state.durum == BingoDurumu.oynaniyor;
 
@@ -163,7 +180,12 @@ class BingoScreen extends ConsumerWidget {
               onPas: () => hamle(notifier.pasGec()),
             ),
           const SizedBox(height: 10),
-          _SonHamle(hamle: state.sonHamle, kart: state.kart!),
+          _SonHamle(
+            hamle: state.sonHamle,
+            kart: state.kart!,
+            // Bayrak okunana kadar gösterilmez ki ekran zıplamasın
+            aciklamaGoster: ref.watch(bingoAciklamaGorulduProvider).value == false,
+          ),
           const SizedBox(height: 14),
           BingoKartiGorunumu(
             state: state,
@@ -199,7 +221,11 @@ class BingoScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('${state.skor}/$kutuSayisi', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            TebesirKutlamasi(
+              kutla: _kutla,
+              toz: _kutla && TebesirKutlamasi.iyiSonuc(state.skor, kutuSayisi),
+              child: Text('${state.skor}/$kutuSayisi', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            ),
             const SizedBox(width: 8),
             Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
@@ -308,13 +334,15 @@ class _SiradakiOyuncu extends StatelessWidget {
 class _SonHamle extends StatelessWidget {
   final SonBingoHamlesi? hamle;
   final BingoKarti kart;
+  final bool aciklamaGoster; // Henüz hamle yokken: ilk Bingo oyunu bitene kadar açıklama
 
-  const _SonHamle({required this.hamle, required this.kart});
+  const _SonHamle({required this.hamle, required this.kart, required this.aciklamaGoster});
 
   @override
   Widget build(BuildContext context) {
     final h = hamle;
     if (h == null) {
+      if (!aciklamaGoster) return const SizedBox.shrink();
       return Text(
         ceviri('bingo.hint'),
         style: const TextStyle(color: Renkler.metinSoluk, fontSize: 13, height: 1.4),
@@ -404,6 +432,9 @@ class BingoKartiGorunumu extends StatelessWidget {
                               oyuncu: state.hucreler[s * sutun + t],
                               ornekCevap: state.ornekCevaplar[s * sutun + t],
                               yanlis: state.yanlisKutu == s * sutun + t,
+                              yeni: state.durum == BingoDurumu.oynaniyor &&
+                                  state.sonHamle?.dogru == true &&
+                                  state.sonHamle?.hucre == s * sutun + t,
                               onTap: onKutu == null || state.hucreler.containsKey(s * sutun + t)
                                   ? null
                                   : () => onKutu!(s * sutun + t),
@@ -437,9 +468,10 @@ class _Kutu extends StatelessWidget {
   final BingoOyuncusu? oyuncu;
   final BingoOyuncusu? ornekCevap;
   final bool yanlis; // Sıradaki oyuncu az önce bu kutuya yanlış kondu
+  final bool yeni; // Son doğru hamleyle dolan kutu: köşesinde kısa bir an tebeşir tiki
   final VoidCallback? onTap;
 
-  const _Kutu({required this.kategori, this.oyuncu, this.ornekCevap, this.yanlis = false, this.onTap});
+  const _Kutu({required this.kategori, this.oyuncu, this.ornekCevap, this.yanlis = false, this.yeni = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +500,15 @@ class _Kutu extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, kisitlar) {
                 final kenar = kisitlar.maxWidth;
-                if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar);
+                if (oyuncu != null) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar),
+                      if (yeni) const Positioned(top: 0, right: 0, child: TebesirTiki(boyut: 22)),
+                    ],
+                  );
+                }
                 if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kategori: kategori, kenar: kenar, ornek: true);
                 return _KategoriIcerigi(kategori: kategori, kenar: kenar);
               },

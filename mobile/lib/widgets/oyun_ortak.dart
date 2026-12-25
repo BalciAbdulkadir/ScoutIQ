@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../dil/dil.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
+import 'tebesir.dart';
 
 // Oyun ekranlarının ortak parçaları: ilerleme çubuğu ve bitiş ekranı.
 // Kesişim ve Bonservis aynı parçaları kullanır ki iki oyun aynı uygulamanın parçası gibi görünsün.
@@ -140,6 +141,8 @@ class OyunBitisEkrani extends StatelessWidget {
   final List<Widget> ozetSatirlari;
   final Widget? paylas; // "Sonucu paylaş" düğmesi; ana menü düğmesinin üstünde durur
   final Widget? puan; // Liderlik puanı kartı (PuanKarti); ÖZET'in üstünde durur
+  final bool kutla; // Oyun bu oturumda bitti: skorun ovali çizilerek gelir
+  final bool toz; // İyi sonuç: skordan tebeşir tozu saçılır
 
   const OyunBitisEkrani({
     super.key,
@@ -150,6 +153,8 @@ class OyunBitisEkrani extends StatelessWidget {
     required this.ozetSatirlari,
     this.paylas,
     this.puan,
+    this.kutla = false,
+    this.toz = false,
   });
 
   @override
@@ -170,7 +175,7 @@ class OyunBitisEkrani extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           children: [
             // Skor tahtaya elle yazılır
-            Text(skor, style: Yazi.tebesir(60, renk: renk)),
+            TebesirKutlamasi(kutla: kutla, toz: toz, child: Text(skor, style: Yazi.tebesir(60, renk: renk))),
             const SizedBox(width: 8),
             Text(skorAciklamasi, style: Yazi.tebesir(20, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],

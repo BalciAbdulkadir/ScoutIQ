@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,15 +32,13 @@ import '../widgets/nadirlik.dart';
 
 // Izgara: satır ve sütun başlığının ikisine de uyan oyuncularla 3x3 tahtayı doldurma oyunu.
 // Kullanıcı hücre seçmez; yazdığı oyuncu uyduğu boş hücreye sunucu tarafından yerleştirilir.
-class IzgaraScreen extends ConsumerWidget {
+class IzgaraScreen extends ConsumerStatefulWidget {
   final IzgaraZorlugu zorluk;
   // Ana menüde zorluktan sonra seçilen süre (saniye; null: süresiz). Sadece yeni başlanan tahtada kullanılır:
   // başlangıç zamanı sunucuda tutulur, yarım kalan tahta kalan süresiyle açılır, süre dolunca tahta o anki skorla biter.
   final int? sure;
 
   const IzgaraScreen({super.key, required this.zorluk, this.sure});
-
-  IzgaraAcilisi get _acilis => (zorluk: zorluk, sure: sure);
 
   static Color zorlukRengi(IzgaraZorlugu zorluk) => switch (zorluk) {
         IzgaraZorlugu.kolay => Renkler.kolay,
@@ -48,7 +47,21 @@ class IzgaraScreen extends ConsumerWidget {
       };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<IzgaraScreen> createState() => _IzgaraScreenState();
+}
+
+class _IzgaraScreenState extends ConsumerState<IzgaraScreen> {
+  IzgaraZorlugu get zorluk => widget.zorluk;
+  IzgaraAcilisi get _acilis => (zorluk: zorluk, sure: widget.sure);
+
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(izgaraProvider(_acilis), (onceki, simdiki) {
+      if (onceki?.durum == IzgaraDurumu.oynaniyor && simdiki.durum == IzgaraDurumu.bitti) _kutla = true;
+    });
     final state = ref.watch(izgaraProvider(_acilis));
     final oynaniyor = state.durum == IzgaraDurumu.oynaniyor;
 
@@ -59,7 +72,7 @@ class IzgaraScreen extends ConsumerWidget {
             // Dar ekranlarda "Pes et" butonuna yer kalsın diye isim kısalabilir
             Flexible(child: Text(Yazi.buyuk(oyunAdiMetni('izgara')), overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 10),
-            OyunEtiketi(metin: zorluk.ad, renk: zorlukRengi(zorluk)),
+            OyunEtiketi(metin: zorluk.ad, renk: IzgaraScreen.zorlukRengi(zorluk)),
           ],
         ),
         actions: [
@@ -168,7 +181,12 @@ class IzgaraScreen extends ConsumerWidget {
                   ),
           ),
           const SizedBox(height: 16),
-          IzgaraTahtasiGorunumu(state: state, kutuSec: (hucre) => _kutuSec(context, ref, hucre)),
+          IzgaraTahtasiGorunumu(
+            state: state,
+            kutuSec: (hucre) => _kutuSec(context, ref, hucre),
+            // 330: ilerleme satırı, yazma alanı ve son tahmin satırının yaklaşık yüksekliği. Klavyeye göre değişmez.
+            bosYukseklik: MediaQuery.of(context).size.height - MediaQuery.of(context).viewPadding.vertical - kToolbarHeight - 330,
+          ),
           // Yazma alanı tahtanın altında; odaklanınca alan ekranın üstüne kayar, öneriler klavyenin üstünde kalır
           const SizedBox(height: 20),
           OyuncuArama(
@@ -237,7 +255,11 @@ class IzgaraScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('${state.skor}/9', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            TebesirKutlamasi(
+              kutla: _kutla,
+              toz: _kutla && TebesirKutlamasi.iyiSonuc(state.skor, izgaraBoyutu * izgaraBoyutu),
+              child: Text('${state.skor}/9', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            ),
             const SizedBox(width: 8),
             Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
@@ -451,8 +473,17 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
   final ValueChanged<int>? kutuSec;
   final IzgaraNadirlik? nadirlik;
   final ValueChanged<int>? kutuyaDokun;
+  // Ekranın boş kalan yüksekliğine göre kutular uzar (1 = kare, en fazla 1.3); kutu genişliği ve fotoğraf boyu değişmez
+  final double? bosYukseklik;
 
-  const IzgaraTahtasiGorunumu({super.key, required this.state, this.kutuSec, this.nadirlik, this.kutuyaDokun});
+  const IzgaraTahtasiGorunumu({
+    super.key,
+    required this.state,
+    this.kutuSec,
+    this.nadirlik,
+    this.kutuyaDokun,
+    this.bosYukseklik,
+  });
 
   // Bitiş ekranında kutu: yüzde hapı ve dokunma (nadirlik yoksa kutu aynen döner)
   Widget _bitisKutusu(Widget kutu, int h) {
@@ -480,9 +511,12 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, kisitlar) {
-        // Başlık sütunu hücrelerden biraz dar; hücreler kare
+        // Başlık sütunu hücrelerden biraz dar; hücreler kare, uzun ekranda oynarken dikine uzar
         final hucre = (kisitlar.maxWidth - 3 * _bosluk) / 3.8;
         final baslikGenisligi = kisitlar.maxWidth - 3 * hucre - 3 * _bosluk;
+        final oran = bosYukseklik == null
+            ? 1.0
+            : ((bosYukseklik! - hucre * 0.95 - 3 * _bosluk) / (3 * hucre)).clamp(1.0, 1.3);
 
         Widget satir(Widget bas, List<Widget> hucreler, double yukseklik) => SizedBox(
               height: yukseklik,
@@ -521,7 +555,7 @@ class IzgaraTahtasiGorunumu extends StatelessWidget {
                       s * izgaraBoyutu + t,
                     ),
                 ],
-                hucre,
+                hucre * oran,
               ),
             ],
           ],
@@ -646,7 +680,17 @@ class _Hucre extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, kisitlar) {
           final kenar = kisitlar.maxWidth;
-          if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kenar: kenar);
+          if (oyuncu != null) {
+            // Tik kutunun sağ üst köşesinde, fotoğrafın yanındaki boşluğa sığacak boyda: fotoğrafı örtmez
+            final yanBosluk = (kenar - _OyuncuIcerigi.fotoGenisligi(kenar)) / 2;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                _OyuncuIcerigi(oyuncu: oyuncu!, kenar: kenar),
+                if (yeni) Positioned(top: 4, right: 4, child: TebesirTiki(boyut: math.min(kenar * 0.3, yanBosluk - 4))),
+              ],
+            );
+          }
           if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kenar: kenar, ornek: true);
           return const SizedBox.expand();
         },
@@ -663,11 +707,11 @@ class _OyuncuIcerigi extends StatelessWidget {
 
   const _OyuncuIcerigi({required this.oyuncu, required this.kenar, this.ornek = false});
 
+  // Fotoğraf kırpılmadan, altında iki satır isme yer kalır; uzun kutuda ikisi birlikte ortalanır
+  static double fotoGenisligi(double kenar) => kenar * 0.62 * OyuncuFotografi.enBoyOrani;
+
   @override
   Widget build(BuildContext context) {
-    // Fotoğraf kutunun üst üçte ikisinde, kırpılmadan; altta iki satır isme yer kalır
-    final fotoGenisligi = kenar * 0.62 * OyuncuFotografi.enBoyOrani;
-
     return TweenAnimationBuilder<double>(
       key: ValueKey(oyuncu.isim),
       tween: Tween(begin: 0.6, end: 1),
@@ -677,11 +721,13 @@ class _OyuncuIcerigi extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 5, 4, 4),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Küçük ekranda iki satır isme yer kalmazsa fotoğraf biraz küçülür
-            Expanded(
+            Flexible(
               child: Align(
                 alignment: Alignment.topCenter,
+                heightFactor: 1,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Opacity(
@@ -689,7 +735,7 @@ class _OyuncuIcerigi extends StatelessWidget {
                     child: OyuncuFotografi(
                       isim: oyuncu.isim,
                       fotoUrl: oyuncu.fotoUrl,
-                      boyut: fotoGenisligi,
+                      boyut: fotoGenisligi(kenar),
                       harfRengi: ornek ? Renkler.metinSoluk : Renkler.vurgu,
                     ),
                   ),

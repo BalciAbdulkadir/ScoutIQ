@@ -282,7 +282,8 @@ void _ekranlar(String dil) {
         final kart = find.text(oyun);
         await tester.scrollUntilVisible(kart, 100, scrollable: find.byType(Scrollable).first);
         await tester.ensureVisible(kart);
-        await tester.tap(kart, warnIfMissed: false);
+        await tester.pump(); // Kaydırma ekrana yansısın, yoksa dokunuş kutucuğun eski yerine gider
+        await tester.tap(kart);
         await bekle();
         final ad = '${oyun.replaceAll(' ', '_')}_${boy.width.toInt()}';
         expect(find.byType(BottomSheet), findsOneWidget, reason: ad);

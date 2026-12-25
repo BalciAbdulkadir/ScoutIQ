@@ -20,9 +20,9 @@ class KariyerYolu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final logo = math.min(satirYuksekligi * 0.74, kucuk ? 24.0 : 40.0);
-    final sutun = math.max(logo, kucuk ? 26.0 : 44.0);
-    final yazi = kucuk ? 12.5 : (satirYuksekligi < 34 ? 14.0 : 16.0);
+    final logo = math.min(satirYuksekligi * 0.74, kucuk ? 24.0 : 52.0);
+    final sutun = math.max(logo, kucuk ? 26.0 : 56.0);
+    final yazi = kucuk ? 12.5 : (satirYuksekligi >= 64 ? 18.0 : (satirYuksekligi < 34 ? 14.0 : 16.0));
     final yilYazisi = kucuk ? 11.5 : (satirYuksekligi < 34 ? 12.5 : 14.0);
 
     return Column(
@@ -71,7 +71,7 @@ class KariyerYolu extends StatelessWidget {
 // Oyun ekranında yolun satır yüksekliği: duraklar verilen yüksekliğe kaydırmadan sığsın. En küçük satır sığmazsa
 // yol kaydırılır.
 const kariyerEnKucukSatir = 28.0;
-const kariyerEnBuyukSatir = 54.0;
+const kariyerEnBuyukSatir = 72.0;
 
 double kariyerSatirYuksekligi({required double yukseklik, required int durakSayisi}) {
   if (durakSayisi <= 0) return kariyerEnBuyukSatir;

@@ -40,13 +40,21 @@ void main() {
     expect(find.byType(TebesirDamga), findsNothing);
   });
 
-  testWidgets('bugün oynanmış oyunda "Oyna" yerine kazanılan puan yazar, skor damgası yok', (tester) async {
+  testWidgets('bugün oynanmış oyunda "Oyna" yerine skor damgası ve kazanılan puan yazar', (tester) async {
     await kartiGoster(tester, kesisim, 8, puan: 120);
 
     expect(find.text('Oyna'), findsNothing);
     expect(find.text('+120 puan'), findsOneWidget);
-    expect(find.text('8/10'), findsNothing);
-    expect(find.byType(TebesirDamga), findsNothing);
+    expect(find.byType(TebesirDamga), findsOneWidget);
+    expect(find.text('4/5'), findsOneWidget);
+  });
+
+  testWidgets('skor damgası her oyunun kendi toplamıyla yazar', (tester) async {
+    const beklenen = {'izgara': '7/9', 'bingo': '7/12', 'top10': '7/10', 'kariyer': '3/5'};
+    for (final MapEntry(key: tip, value: metin) in beklenen.entries) {
+      await kartiGoster(tester, oyunModlari.firstWhere((m) => m.tip == tip), tip == 'kariyer' ? 6 : 7);
+      expect(find.text(metin), findsOneWidget, reason: tip);
+    }
   });
 
   testWidgets('süresiz oynanmış oyunda puan yazmaz', (tester) async {
