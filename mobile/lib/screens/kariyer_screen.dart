@@ -129,7 +129,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
 
     // Yolun sığacağı yükseklik klavyeye göre değişmez: klavye açılınca yol küçülmez, sayfa kayar
     final medya = MediaQuery.of(context);
-    final govde = medya.size.height - medya.padding.vertical - kToolbarHeight;
+    final govde = medya.size.height - medya.viewPadding.vertical - kToolbarHeight;
     final ipucuSatirlari = state.ipucu.seviye * _ipucuSatiri;
     final satir = kariyerSatirYuksekligi(
       yukseklik: govde - _ustAlan - _altAlan - ipucuSatirlari,

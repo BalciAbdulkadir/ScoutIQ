@@ -540,6 +540,26 @@ void main() {
       expect(kutu().height, moreOrLessEquals(kutu().width));
     });
 
+    testWidgets('klavye açılınca kutuların boyu değişmez', (tester) async {
+      await ekraniAc(tester);
+      Future<Size> kutu({required bool klavye}) async {
+        tester.view.physicalSize = const Size(360, 840);
+        tester.view.devicePixelRatio = 1;
+        // Android'de klavye açılınca alt boşluk (padding) sıfırlanır, viewPadding kalır
+        tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+        tester.view.padding = FakeViewPadding(top: 24, bottom: klavye ? 0 : 48);
+        tester.view.viewInsets = FakeViewPadding(bottom: klavye ? 300 : 0);
+        await tester.pumpAndSettle();
+        return tester.getSize(find
+            .descendant(of: find.byType(IzgaraTahtasiGorunumu), matching: find.byType(AnimatedContainer))
+            .first);
+      }
+
+      final kapali = await kutu(klavye: false);
+      expect(kapali.height / kapali.width, inExclusiveRange(1.0, 1.3));
+      expect(await kutu(klavye: true), kapali);
+    });
+
     testWidgets('listeden seçilen doğru oyuncu tahtaya yerleşir', (tester) async {
       await ekraniAc(tester);
 

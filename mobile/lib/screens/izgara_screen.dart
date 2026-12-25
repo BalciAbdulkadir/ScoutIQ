@@ -185,7 +185,7 @@ class _IzgaraScreenState extends ConsumerState<IzgaraScreen> {
             state: state,
             kutuSec: (hucre) => _kutuSec(context, ref, hucre),
             // 330: ilerleme satırı, yazma alanı ve son tahmin satırının yaklaşık yüksekliği. Klavyeye göre değişmez.
-            bosYukseklik: MediaQuery.of(context).size.height - MediaQuery.of(context).padding.vertical - kToolbarHeight - 330,
+            bosYukseklik: MediaQuery.of(context).size.height - MediaQuery.of(context).viewPadding.vertical - kToolbarHeight - 330,
           ),
           // Yazma alanı tahtanın altında; odaklanınca alan ekranın üstüne kayar, öneriler klavyenin üstünde kalır
           const SizedBox(height: 20),
