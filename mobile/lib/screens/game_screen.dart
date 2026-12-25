@@ -41,8 +41,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   static const _soruSayisi = 5;
 
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(gameProvider(_secim), (onceki, simdiki) {
+      if (onceki?.status == 'playing' && simdiki.status == 'completed') _kutla = true;
+    });
     final state = ref.watch(gameProvider(_secim));
 
     return Scaffold(
@@ -274,6 +280,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       ]),
       baslik: state.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogruSayisi, state.soruSayisi),
       renk: Renkler.kesisim,
+      kutla: _kutla,
+      toz: _kutla && TebesirKutlamasi.iyiSonuc(dogruSayisi, state.soruSayisi),
       ozetSatirlari: [
         for (var i = 0; i < state.questions.length; i++)
           OzetSatiri(

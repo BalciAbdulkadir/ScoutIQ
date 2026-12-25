@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,15 +32,13 @@ import '../widgets/nadirlik.dart';
 
 // Izgara: satır ve sütun başlığının ikisine de uyan oyuncularla 3x3 tahtayı doldurma oyunu.
 // Kullanıcı hücre seçmez; yazdığı oyuncu uyduğu boş hücreye sunucu tarafından yerleştirilir.
-class IzgaraScreen extends ConsumerWidget {
+class IzgaraScreen extends ConsumerStatefulWidget {
   final IzgaraZorlugu zorluk;
   // Ana menüde zorluktan sonra seçilen süre (saniye; null: süresiz). Sadece yeni başlanan tahtada kullanılır:
   // başlangıç zamanı sunucuda tutulur, yarım kalan tahta kalan süresiyle açılır, süre dolunca tahta o anki skorla biter.
   final int? sure;
 
   const IzgaraScreen({super.key, required this.zorluk, this.sure});
-
-  IzgaraAcilisi get _acilis => (zorluk: zorluk, sure: sure);
 
   static Color zorlukRengi(IzgaraZorlugu zorluk) => switch (zorluk) {
         IzgaraZorlugu.kolay => Renkler.kolay,
@@ -48,7 +47,21 @@ class IzgaraScreen extends ConsumerWidget {
       };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<IzgaraScreen> createState() => _IzgaraScreenState();
+}
+
+class _IzgaraScreenState extends ConsumerState<IzgaraScreen> {
+  IzgaraZorlugu get zorluk => widget.zorluk;
+  IzgaraAcilisi get _acilis => (zorluk: zorluk, sure: widget.sure);
+
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(izgaraProvider(_acilis), (onceki, simdiki) {
+      if (onceki?.durum == IzgaraDurumu.oynaniyor && simdiki.durum == IzgaraDurumu.bitti) _kutla = true;
+    });
     final state = ref.watch(izgaraProvider(_acilis));
     final oynaniyor = state.durum == IzgaraDurumu.oynaniyor;
 
@@ -59,7 +72,7 @@ class IzgaraScreen extends ConsumerWidget {
             // Dar ekranlarda "Pes et" butonuna yer kalsın diye isim kısalabilir
             Flexible(child: Text(Yazi.buyuk(oyunAdiMetni('izgara')), overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 10),
-            OyunEtiketi(metin: zorluk.ad, renk: zorlukRengi(zorluk)),
+            OyunEtiketi(metin: zorluk.ad, renk: IzgaraScreen.zorlukRengi(zorluk)),
           ],
         ),
         actions: [
@@ -242,7 +255,11 @@ class IzgaraScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('${state.skor}/9', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            TebesirKutlamasi(
+              kutla: _kutla,
+              toz: _kutla && TebesirKutlamasi.iyiSonuc(state.skor, izgaraBoyutu * izgaraBoyutu),
+              child: Text('${state.skor}/9', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            ),
             const SizedBox(width: 8),
             Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
@@ -663,7 +680,17 @@ class _Hucre extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, kisitlar) {
           final kenar = kisitlar.maxWidth;
-          if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kenar: kenar);
+          if (oyuncu != null) {
+            // Tik kutunun sağ üst köşesinde, fotoğrafın yanındaki boşluğa sığacak boyda: fotoğrafı örtmez
+            final yanBosluk = (kenar - _OyuncuIcerigi.fotoGenisligi(kenar)) / 2;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                _OyuncuIcerigi(oyuncu: oyuncu!, kenar: kenar),
+                if (yeni) Positioned(top: 4, right: 4, child: TebesirTiki(boyut: math.min(kenar * 0.3, yanBosluk - 4))),
+              ],
+            );
+          }
           if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kenar: kenar, ornek: true);
           return const SizedBox.expand();
         },
@@ -680,11 +707,11 @@ class _OyuncuIcerigi extends StatelessWidget {
 
   const _OyuncuIcerigi({required this.oyuncu, required this.kenar, this.ornek = false});
 
+  // Fotoğraf kırpılmadan, altında iki satır isme yer kalır; uzun kutuda ikisi birlikte ortalanır
+  static double fotoGenisligi(double kenar) => kenar * 0.62 * OyuncuFotografi.enBoyOrani;
+
   @override
   Widget build(BuildContext context) {
-    // Fotoğraf kırpılmadan, altında iki satır isme yer kalır; uzun kutuda ikisi birlikte ortalanır
-    final fotoGenisligi = kenar * 0.62 * OyuncuFotografi.enBoyOrani;
-
     return TweenAnimationBuilder<double>(
       key: ValueKey(oyuncu.isim),
       tween: Tween(begin: 0.6, end: 1),
@@ -708,7 +735,7 @@ class _OyuncuIcerigi extends StatelessWidget {
                     child: OyuncuFotografi(
                       isim: oyuncu.isim,
                       fotoUrl: oyuncu.fotoUrl,
-                      boyut: fotoGenisligi,
+                      boyut: fotoGenisligi(kenar),
                       harfRengi: ornek ? Renkler.metinSoluk : Renkler.vurgu,
                     ),
                   ),

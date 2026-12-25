@@ -9,6 +9,7 @@ import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import 'kulup_logosu.dart';
 import 'oyuncu_fotografi.dart';
+import 'tebesir.dart';
 
 // Öneri listesinde ve seçim etiketinde cevabın görseli: oyuncu portresi, hocanın yuvarlak fotoğrafı (yoksa baş harfler)
 // ya da kulüp logosu (Top 10'da cevap tipi, 055)
@@ -399,12 +400,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
                     ),
                   ),
                   const SizedBox(width: 2),
-                  if (_geribildirim == _Geribildirim.dogru)
-                    const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.check_rounded, color: Renkler.basari, size: 20),
-                    )
-                  else if (_geribildirim == _Geribildirim.yanlis)
+                  if (_geribildirim != _Geribildirim.yok)
                     const SizedBox(width: 10)
                   else
                     SizedBox(
@@ -421,6 +417,7 @@ class _OyuncuAramaState extends State<OyuncuArama> with SingleTickerProviderStat
               ),
             ),
           ),
+          if (_geribildirim == _Geribildirim.dogru) ...[const SizedBox(width: 8), const TebesirTiki(boyut: 34)],
         ],
       ),
     );

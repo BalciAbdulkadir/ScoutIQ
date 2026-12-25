@@ -27,7 +27,7 @@ import '../widgets/cevap_bildirimi.dart';
 // Kullanıcı sıra seçmez; listedeki cevap kendi sırasındaki satıra sunucu tarafından yerleştirilir.
 // Liste kronolojik "son 10" olabilir (satırda sezon ya da yıl aralığı); cevap oyuncu, teknik direktör ya da kulüp
 // olabilir. Aynı cevap birden fazla satırdaysa tek doğru tahmin hepsini doldurur (055).
-class Top10Screen extends ConsumerWidget {
+class Top10Screen extends ConsumerStatefulWidget {
   // Günlük oyunun tipi. Top 10'un zorluk modu yoktur: 'top10'
   final String oyunTipi;
   // Top 10'da süre yoktur; ana menünün ortak açılışı için tutulur
@@ -37,10 +37,22 @@ class Top10Screen extends ConsumerWidget {
 
   const Top10Screen({super.key, this.oyunTipi = 'top10', this.sure, this.cansiz = false});
 
-  Top10Acilis get _acilis => Top10Acilis(oyunTipi: oyunTipi, cansiz: cansiz);
+  @override
+  ConsumerState<Top10Screen> createState() => _Top10ScreenState();
+}
+
+class _Top10ScreenState extends ConsumerState<Top10Screen> {
+  String get oyunTipi => widget.oyunTipi;
+  Top10Acilis get _acilis => Top10Acilis(oyunTipi: oyunTipi, cansiz: widget.cansiz);
+
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    ref.listen(top10Provider(_acilis), (onceki, simdiki) {
+      if (onceki?.durum == Top10Durumu.oynaniyor && simdiki.durum == Top10Durumu.bitti) _kutla = true;
+    });
     final state = ref.watch(top10Provider(_acilis));
     final oynaniyor = state.durum == Top10Durumu.oynaniyor;
 
@@ -207,7 +219,11 @@ class Top10Screen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text('${state.skor}/$top10Boyu', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+              TebesirKutlamasi(
+                kutla: _kutla,
+                toz: _kutla && TebesirKutlamasi.iyiSonuc(state.skor, top10Boyu),
+                child: Text('${state.skor}/$top10Boyu', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+              ),
               const SizedBox(width: 8),
               Text(skorEtiketi, style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
             ],
@@ -515,6 +531,7 @@ class _Satir extends StatelessWidget {
                 ),
               ),
             ),
+            if (yeni) const TebesirTiki(boyut: 24),
             if (deger != null) ...[
               const SizedBox(width: 8),
               Text(deger, style: Yazi.tebesir(15, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),

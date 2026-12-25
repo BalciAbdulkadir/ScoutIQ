@@ -44,10 +44,14 @@ class _BingoScreenState extends ConsumerState<BingoScreen> {
   int? get sure => widget.sure;
   GunlukOyunSecimi get _secim => (oyunTipi: oyunTipi, sure: sure);
 
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
   @override
   Widget build(BuildContext context) {
     ref.listen(bingoProvider(_secim), (onceki, simdiki) {
       if (simdiki.durum != BingoDurumu.bitti || onceki?.durum == BingoDurumu.bitti) return;
+      if (onceki?.durum == BingoDurumu.oynaniyor) _kutla = true;
       // Süresi uygulama kapalıyken dolan oyun da biten oyundur: açıklama artık gösterilmez
       bingoAciklamasiGoruldu();
     });
@@ -217,7 +221,11 @@ class _BingoScreenState extends ConsumerState<BingoScreen> {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text('${state.skor}/$kutuSayisi', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            TebesirKutlamasi(
+              kutla: _kutla,
+              toz: _kutla && TebesirKutlamasi.iyiSonuc(state.skor, kutuSayisi),
+              child: Text('${state.skor}/$kutuSayisi', style: Yazi.tebesir(52, renk: Renkler.vurgu)),
+            ),
             const SizedBox(width: 8),
             Text(ceviri('result.unit_boxes'), style: Yazi.tebesir(18, renk: Renkler.metinIkincil, kalinlik: FontWeight.w400)),
           ],
@@ -424,6 +432,9 @@ class BingoKartiGorunumu extends StatelessWidget {
                               oyuncu: state.hucreler[s * sutun + t],
                               ornekCevap: state.ornekCevaplar[s * sutun + t],
                               yanlis: state.yanlisKutu == s * sutun + t,
+                              yeni: state.durum == BingoDurumu.oynaniyor &&
+                                  state.sonHamle?.dogru == true &&
+                                  state.sonHamle?.hucre == s * sutun + t,
                               onTap: onKutu == null || state.hucreler.containsKey(s * sutun + t)
                                   ? null
                                   : () => onKutu!(s * sutun + t),
@@ -457,9 +468,10 @@ class _Kutu extends StatelessWidget {
   final BingoOyuncusu? oyuncu;
   final BingoOyuncusu? ornekCevap;
   final bool yanlis; // Sıradaki oyuncu az önce bu kutuya yanlış kondu
+  final bool yeni; // Son doğru hamleyle dolan kutu: köşesinde kısa bir an tebeşir tiki
   final VoidCallback? onTap;
 
-  const _Kutu({required this.kategori, this.oyuncu, this.ornekCevap, this.yanlis = false, this.onTap});
+  const _Kutu({required this.kategori, this.oyuncu, this.ornekCevap, this.yanlis = false, this.yeni = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -488,7 +500,15 @@ class _Kutu extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, kisitlar) {
                 final kenar = kisitlar.maxWidth;
-                if (oyuncu != null) return _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar);
+                if (oyuncu != null) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _OyuncuIcerigi(oyuncu: oyuncu!, kategori: kategori, kenar: kenar),
+                      if (yeni) const Positioned(top: 0, right: 0, child: TebesirTiki(boyut: 22)),
+                    ],
+                  );
+                }
                 if (ornekCevap != null) return _OyuncuIcerigi(oyuncu: ornekCevap!, kategori: kategori, kenar: kenar, ornek: true);
                 return _KategoriIcerigi(kategori: kategori, kenar: kenar);
               },

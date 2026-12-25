@@ -210,19 +210,22 @@ class TebesirDamga extends StatelessWidget {
   }
 }
 
+// 62x40'lık taslaktan ölçeklenir: bir kez dolanıp başlangıcı geçen el çizimi bir oval
+Path _ovalYolu(Size size) {
+  final sx = size.width / 62;
+  final sy = size.height / 40;
+  return Path()
+    ..moveTo(9 * sx, 23 * sy)
+    ..cubicTo(5 * sx, 9 * sy, 50 * sx, 3 * sy, 56 * sx, 17 * sy)
+    ..cubicTo(61 * sx, 31 * sy, 22 * sx, 39 * sy, 10 * sx, 29 * sy)
+    ..cubicTo(5 * sx, 25 * sy, 11 * sx, 13 * sy, 24 * sx, 10 * sy);
+}
+
 class _DamgaCizeri extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    // 62x40'lık taslaktan ölçeklenir: bir kez dolanıp başlangıcı geçen el çizimi bir oval
-    final sx = size.width / 62;
-    final sy = size.height / 40;
-    final yol = Path()
-      ..moveTo(9 * sx, 23 * sy)
-      ..cubicTo(5 * sx, 9 * sy, 50 * sx, 3 * sy, 56 * sx, 17 * sy)
-      ..cubicTo(61 * sx, 31 * sy, 22 * sx, 39 * sy, 10 * sx, 29 * sy)
-      ..cubicTo(5 * sx, 25 * sy, 11 * sx, 13 * sy, 24 * sx, 10 * sy);
     canvas.drawPath(
-      yol,
+      _ovalYolu(size),
       Paint()
         ..color = Renkler.vurgu
         ..style = PaintingStyle.stroke
@@ -233,6 +236,231 @@ class _DamgaCizeri extends CustomPainter {
 
   @override
   bool shouldRepaint(_DamgaCizeri eski) => false;
+}
+
+// Doğru cevapta bir kez çizilip kaybolan tebeşir tiki: 350 ms çizilir, 500 ms durur, 250 ms'de kaybolur.
+// Telefonda animasyonlar kapalıysa tam tik 600 ms görünür.
+class TebesirTiki extends StatefulWidget {
+  final double boyut;
+  final Color renk;
+
+  const TebesirTiki({super.key, this.boyut = 40, this.renk = Renkler.basari});
+
+  @override
+  State<TebesirTiki> createState() => _TebesirTikiState();
+}
+
+class _TebesirTikiState extends State<TebesirTiki> with SingleTickerProviderStateMixin {
+  static const _cizim = 350;
+  static const _durma = 500;
+  static const _kaybolma = 250;
+  static const _toplam = _cizim + _durma + _kaybolma;
+
+  // preserve: animasyonlar kapalıyken Flutter süreyi kısaltır, tik görünmeden kaybolurdu
+  late final _animasyon = AnimationController(vsync: this, animationBehavior: AnimationBehavior.preserve);
+  bool _basladi = false;
+  bool _animasyonsuz = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_basladi) return;
+    _basladi = true;
+    _animasyonsuz = MediaQuery.disableAnimationsOf(context);
+    _animasyon
+      ..duration = Duration(milliseconds: _animasyonsuz ? 600 : _toplam)
+      ..forward();
+  }
+
+  @override
+  void dispose() {
+    _animasyon.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          animation: _animasyon,
+          builder: (context, _) {
+            if (_animasyon.isCompleted) return const SizedBox.shrink();
+            final ms = _animasyon.value * _toplam;
+            return CustomPaint(
+              size: Size.square(widget.boyut),
+              painter: _TikCizeri(
+                renk: widget.renk,
+                oran: _animasyonsuz ? 1 : Curves.easeOut.transform((ms / _cizim).clamp(0.0, 1.0)),
+                opaklik: _animasyonsuz ? 1 : ((_toplam - ms) / _kaybolma).clamp(0.0, 1.0),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _TikCizeri extends CustomPainter {
+  final Color renk;
+  final double oran; // Yolun çizilen bölümü
+  final double opaklik;
+
+  _TikCizeri({required this.renk, required this.oran, required this.opaklik});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final o = size.width / 100;
+    final yol = Path()
+      ..moveTo(10 * o, 52 * o)
+      ..lineTo(38 * o, 80 * o)
+      ..lineTo(90 * o, 18 * o);
+    final olcu = yol.computeMetrics().first;
+    final cizilen = olcu.extractPath(0, olcu.length * oran);
+    Paint kalem(double alfa) => Paint()
+      ..color = renk.withValues(alpha: alfa * opaklik)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * 0.11
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(cizilen.shift(const Offset(0.7, 0.5)), kalem(0.28));
+    canvas.drawPath(cizilen, kalem(0.92));
+  }
+
+  @override
+  bool shouldRepaint(_TikCizeri eski) => eski.oran != oran || eski.opaklik != opaklik || eski.renk != renk;
+}
+
+// Bitiş ekranında skorun etrafına çizilen sarı oval ve iyi sonuçta bir kez saçılan tebeşir tozu.
+// kutla: oyun bu oturumda bitti, oval 500 ms'de çizilir. false ise (bitmiş oyun tekrar açıldı) oval hazır gelir, toz yoktur.
+class TebesirKutlamasi extends StatefulWidget {
+  final Widget child;
+  final bool kutla;
+  final bool toz;
+
+  const TebesirKutlamasi({super.key, required this.child, this.kutla = false, this.toz = false});
+
+  // Tozun çıktığı en düşük skor oranı ("ÇOK İYİ" ve "KUSURSUZ")
+  static bool iyiSonuc(int skor, int toplam) => toplam > 0 && skor / toplam >= 0.6;
+
+  @override
+  State<TebesirKutlamasi> createState() => _TebesirKutlamasiState();
+}
+
+// Canlı tutulur: bitiş ekranı kaydırılıp geri gelinince kutlama tekrar oynamasın
+class _TebesirKutlamasiState extends State<TebesirKutlamasi>
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  static const _ovalSuresi = 500;
+  static const _tozSuresi = 1200;
+
+  late final _animasyon =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: _tozSuresi), value: 1);
+  bool _basladi = false;
+
+  @override
+  bool get wantKeepAlive => widget.kutla;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_basladi) return;
+    _basladi = true;
+    if (widget.kutla && !MediaQuery.disableAnimationsOf(context)) _animasyon.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _animasyon.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return AnimatedBuilder(
+      animation: _animasyon,
+      builder: (context, child) {
+        final t = _animasyon.value;
+        return CustomPaint(
+          foregroundPainter: _KutlamaCizeri(
+            oval: Curves.easeInOut.transform((t * _tozSuresi / _ovalSuresi).clamp(0.0, 1.0)),
+            toz: widget.toz && t < 1 ? t : null,
+          ),
+          child: child,
+        );
+      },
+      // Yanlarda ovalin payı: yanındaki birim yazısına ("kutu", "doğru") değmez
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: widget.child),
+    );
+  }
+}
+
+class _KutlamaCizeri extends CustomPainter {
+  final double oval; // Ovalin çizilen bölümü
+  final double? toz; // Tozun ilerlemesi (0-1); null: toz yok
+
+  _KutlamaCizeri({required this.oval, required this.toz});
+
+  // Taslaktaki ovalin gerçek sınırları (62x40'lık tahtada)
+  static const _taslak = Rect.fromLTRB(8.2, 9.0, 56.4, 33.5);
+
+  // Sabit tohum: her seferinde aynı saçılma
+  static final List<({double aci, double uzaklik, double boy, Color renk, bool arti})> _parcalar = () {
+    final r = math.Random(7);
+    const renkler = [Renkler.vurgu, Renkler.metin, Renkler.basari];
+    return [
+      for (var i = 0; i < 40; i++)
+        (
+          aci: r.nextDouble() * 2 * math.pi,
+          uzaklik: 0.45 + r.nextDouble() * 0.55,
+          boy: 1.4 + r.nextDouble() * 1.6,
+          renk: renkler[i % renkler.length],
+          arti: i.isEven,
+        ),
+    ];
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Oval skorun üstüne ve altına en fazla 4 px taşar, başlığa değmez
+    final hedef = Rect.fromLTRB(2, -4, size.width - 2, size.height + 4);
+    final tuval = Size(62 * hedef.width / _taslak.width, 40 * hedef.height / _taslak.height);
+    final yol = _ovalYolu(tuval).shift(Offset(
+      hedef.left - _taslak.left * tuval.width / 62,
+      hedef.top - _taslak.top * tuval.height / 40,
+    ));
+    final kalem = Paint()
+      ..color = Renkler.vurgu
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (final olcu in yol.computeMetrics()) {
+      canvas.drawPath(olcu.extractPath(0, olcu.length * oval), kalem);
+    }
+
+    final t = toz;
+    if (t == null) return;
+    final merkez = size.center(Offset.zero);
+    final yayilma = Curves.easeOutCubic.transform(t);
+    for (final p in _parcalar) {
+      final d = p.uzaklik * yayilma;
+      final yer = merkez + Offset(math.cos(p.aci) * size.width * 1.1 * d, math.sin(p.aci) * size.height * 1.3 * d);
+      final boya = Paint()
+        ..color = p.renk.withValues(alpha: (1 - t) * 0.9)
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      if (p.arti) {
+        canvas.drawLine(yer - Offset(p.boy + 1, 0), yer + Offset(p.boy + 1, 0), boya);
+        canvas.drawLine(yer - Offset(0, p.boy + 1), yer + Offset(0, p.boy + 1), boya);
+      } else {
+        canvas.drawCircle(yer, p.boy, boya);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_KutlamaCizeri eski) => eski.oval != oval || eski.toz != toz;
 }
 
 // Yatay tebeşir kesik çizgisi (bölüm ayırıcı)

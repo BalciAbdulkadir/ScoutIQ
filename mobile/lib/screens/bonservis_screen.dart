@@ -43,6 +43,9 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
 
   static const _soruSayisi = 5;
 
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
   Timer? _devamZamanlayici;
 
   @override
@@ -77,6 +80,9 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(bonservisProvider(_secim), (onceki, simdiki) {
+      if (onceki?.durum == BonservisDurumu.oynaniyor && simdiki.durum == BonservisDurumu.bitti) _kutla = true;
+    });
     final durum = ref.watch(bonservisProvider(_secim));
 
     return Scaffold(
@@ -269,6 +275,8 @@ class _BonservisScreenState extends ConsumerState<BonservisScreen> {
       ]),
       baslik: durum.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogruSayisi, durum.soruSayisi),
       renk: Renkler.bonservis,
+      kutla: _kutla,
+      toz: _kutla && TebesirKutlamasi.iyiSonuc(dogruSayisi, durum.soruSayisi),
       ozetSatirlari: [
         // Süre dolduysa cevaplanmayan sorular da boş işaretle gösterilir
         for (var i = 0; i < durum.sorular.length; i++)

@@ -52,8 +52,14 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
 
   KariyerNotifier get _notifier => ref.read(kariyerProvider(_secim).notifier);
 
+  // Oyun bu ekranda bitti (oynanıyor -> bitti): bitiş ekranı kutlamayla açılır. Bitmiş oyun tekrar açılınca false kalır.
+  bool _kutla = false;
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(kariyerProvider(_secim), (onceki, simdiki) {
+      if (onceki?.status == 'playing' && simdiki.status == 'completed') _kutla = true;
+    });
     final state = ref.watch(kariyerProvider(_secim));
 
     return Scaffold(
@@ -316,6 +322,8 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
       ]),
       baslik: state.sureDoldu ? ceviri('result.time_up') : bitisBasligi(dogru, state.soruSayisi),
       renk: Renkler.kariyer,
+      kutla: _kutla,
+      toz: _kutla && TebesirKutlamasi.iyiSonuc(dogru, state.soruSayisi),
       ozetSatirlari: [
         for (var i = 0; i < state.sorular.length; i++)
           _OzetSorusu(
