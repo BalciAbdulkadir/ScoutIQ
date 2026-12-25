@@ -201,7 +201,8 @@ class TebesirDamga extends StatelessWidget {
         child: CustomPaint(
           painter: _DamgaCizeri(),
           child: Center(
-            child: Text(metin, style: Yazi.tebesir(genislik * 0.32, renk: Renkler.vurgu)),
+            // Uzun skor ("12/12") ovale değmesin diye biraz küçük yazılır
+            child: Text(metin, style: Yazi.tebesir(genislik * (metin.length > 4 ? 0.27 : 0.32), renk: Renkler.vurgu)),
           ),
         ),
       ),
