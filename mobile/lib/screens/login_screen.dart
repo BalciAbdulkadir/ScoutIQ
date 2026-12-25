@@ -30,7 +30,7 @@ class LoginScreen extends ConsumerWidget {
                   const Center(child: _OrtaSaha()),
                   const SizedBox(height: 36),
                   const Center(child: FootyLoreLogo(genislik: 300)),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 22),
                   Text(
                     ceviri('login.tagline'),
                     textAlign: TextAlign.center,
@@ -47,7 +47,7 @@ class LoginScreen extends ConsumerWidget {
                         }
                       }
                     },
-                    icon: const Icon(Icons.login_rounded),
+                    icon: Image.asset('assets/icons/google_g.png', width: 20, height: 20),
                     label: Text(Yazi.buyuk(ceviri('login.google_button'))),
                     style: FilledButton.styleFrom(
                       backgroundColor: Renkler.metin,
