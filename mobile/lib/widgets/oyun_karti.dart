@@ -4,6 +4,7 @@ import '../models/oyun_modu.dart';
 import '../theme/renkler.dart';
 import '../theme/yazi.dart';
 import 'tebesir.dart';
+import 'tebesir_resmi.dart';
 
 // Ana menüdeki oyun kutucuğu. Dört hâli var: oynanmadı ("Oyna"), yarım kaldı ("Devam et", sarı kesik kenar),
 // bitti (soluk, sağ üstte o oyundan bugün kazanılan puan) ve yakında (silik, kesik kenar).
@@ -114,7 +115,7 @@ class OyunKarti extends StatelessWidget {
 
   Widget _ikon() {
     final cizim = mod.cizim;
-    if (cizim != null) return TebesirIkonu(cizim: cizim, soluk: _yakinda);
+    if (cizim != null) return TebesirResmi(cizim: cizim, yukseklik: 50, soluk: _yakinda || _bitti);
     return Icon(mod.ikon, size: 30, color: _yakinda ? Renkler.metinSoluk : Renkler.metin);
   }
 
@@ -132,15 +133,15 @@ class OyunKarti extends StatelessWidget {
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Renkler.vurgu, width: 1.6))),
             child: Text(devamEdiyor ? ceviri('card.resume') : ceviri('card.play'), style: Yazi.tebesir(16, renk: Renkler.vurgu)),
           );
-    return Row(
+    if (seri <= 0) return durum ?? const SizedBox.shrink();
+
+    final seriSatiri = Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (seri > 0)
-          Semantics(
-            label: ceviri('card.streak_semantics', {'count': seri}),
-            child: ExcludeSemantics(child: Text('🔥 $seri', style: Yazi.tebesir(16, renk: Renkler.vurgu))),
-          ),
+        Semantics(
+          label: ceviri('card.streak_semantics', {'count': seri}),
+          child: ExcludeSemantics(child: Text('🔥 $seri', style: Yazi.tebesir(16, renk: Renkler.vurgu))),
+        ),
         if (seri >= 2 && korumaHazir)
           Padding(
             padding: const EdgeInsets.only(left: 3),
@@ -149,9 +150,14 @@ class OyunKarti extends StatelessWidget {
               child: const Icon(Icons.shield_outlined, size: 12, color: Renkler.metinIkincil),
             ),
           ),
-        if (seri > 0 && durum != null) const SizedBox(width: 8),
-        ?durum,
       ],
+    );
+    if (durum == null) return seriSatiri;
+    // Büyük çizimin yanında ikisi yan yana sığmaz: seri üstte, "Oyna" / "Devam et" altında
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [seriSatiri, const SizedBox(height: 4), durum],
     );
   }
 
