@@ -348,6 +348,7 @@ class _OyunFiltresiState extends State<_OyunFiltresi> with SingleTickerProviderS
           duration: _sure,
           curve: Curves.easeOut,
           style: TextStyle(
+            fontFamily: Yazi.govdeAilesi,
             color: secilmis ? Renkler.vurgu : Renkler.metinIkincil,
             fontSize: 14,
             fontWeight: FontWeight.w600,

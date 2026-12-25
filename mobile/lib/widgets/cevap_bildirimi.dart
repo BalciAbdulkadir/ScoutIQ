@@ -97,7 +97,7 @@ class CevapBildirDugmesi extends ConsumerWidget {
               label: Text(metin),
               style: TextButton.styleFrom(
                 foregroundColor: Renkler.metinIkincil,
-                textStyle: const TextStyle(fontSize: 14, decoration: TextDecoration.underline),
+                textStyle: const TextStyle(fontFamily: Yazi.govdeAilesi, fontSize: 14, decoration: TextDecoration.underline),
               ),
             ),
     );
