@@ -297,6 +297,9 @@ const trMetinleri = <String, String>{
   'game.boxes_progress': '{filled}/{total} kutu',
   'game.correct': 'Doğru',
   'game.wrong': 'Yanlış',
+  // Not: Kesişim ve Kariyer'de soruyu boş geçme düğmesi ve sonucu
+  'game.dont_know': 'Bilmiyorum',
+  'game.skipped': 'Boş geçildi',
   // Not: yanlış cevapta sayacın yanında kısa süre görünür
   'game.time_penalty': '−2 sn',
   'game.give_up': 'Pes et',
@@ -386,6 +389,7 @@ const trMetinleri = <String, String>{
 
   // Ekran: Kesişim oyunu
   'crossover.question': 'İki takımda da forma giymiş bir oyuncu bul',
+  'crossover.rules_skip': 'Bilmiyorsan "Bilmiyorum"a bas, sıradaki iki takım gelir. Boş geçtiğin soru puan getirmez.',
 
   // Ekran: Kariyer oyunu
   'career.question': 'Bu kulüp yolu hangi futbolcunun?',

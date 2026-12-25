@@ -138,19 +138,28 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          _KulupEslesmesi(
-            kulupA: soru['kulup_a'] as String? ?? '—',
-            kulupB: soru['kulup_b'] as String? ?? '—',
-            logoA: soru['kulup_a_logo'] as String?,
-            logoB: soru['kulup_b_logo'] as String?,
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: _KulupEslesmesi(
+              key: ValueKey(state.currentIndex),
+              kulupA: soru['kulup_a'] as String? ?? '—',
+              kulupB: soru['kulup_b'] as String? ?? '—',
+              logoA: soru['kulup_a_logo'] as String?,
+              logoB: soru['kulup_b_logo'] as String?,
+            ),
           ),
           const SizedBox(height: 20),
           OyuncuArama(
+            // Soru boş geçilince alan baştan kurulur: yazılmış metin ve seçim temizlenir. Cevaptan sonra kurulmaz,
+            // alan kendi geri bildirimini gösterip boşalır.
+            key: ValueKey('arama_${state.cevaplar.where((c) => c == null).length}'),
             renk: Renkler.kesisim,
             gonderiliyor: state.gonderiliyor,
             ara: ref.read(gameProvider(_secim).notifier).oyuncuAra,
             gonder: _tahminEt,
           ),
+          const SizedBox(height: 6),
+          BilmiyorumDugmesi(onPressed: state.gonderiliyor ? null : _bilmiyorum),
           const SizedBox(height: 16),
           _oncekiSonuc(state),
         ],
@@ -168,6 +177,16 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final sonuclar = ref.read(gameProvider(_secim)).sonuclar;
     if (sonuclar.length <= onceki) return TahminSonucu.notr;
     return sonuclar.last ? TahminSonucu.dogru : TahminSonucu.yanlis;
+  }
+
+  // Soruyu onay sormadan boş geçer; sıradaki iki takım hemen gelir
+  Future<void> _bilmiyorum() async {
+    final hata = await ref.read(gameProvider(_secim).notifier).gec();
+    if (mounted && hata != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(hata)));
+    }
   }
 
   (String, Color)? _zorluk(String? zorluk) => switch (zorluk) {
@@ -202,24 +221,29 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
-  // Bir önceki sorunun sonucu: "Doğru · Arda Güler"
+  // Bir önceki sorunun sonucu: "Doğru · Arda Güler". Boş geçilen soruda nötr renkte sadece "Boş geçildi".
   Widget _oncekiSonuc(GameState state) {
     if (state.sonuclar.isEmpty) return const SizedBox.shrink();
 
     final dogru = state.sonuclar.last;
-    final renk = dogru ? Renkler.basari : Renkler.hata;
+    final cevap = state.cevaplar.last;
+    final (ikon, renk, metin) = switch ((dogru, cevap)) {
+      (true, _) => (Icons.check_circle_rounded, Renkler.basari, ceviri('game.correct')),
+      (false, null) => (Icons.remove_circle_outline_rounded, Renkler.metinIkincil, ceviri('game.skipped')),
+      (false, _) => (Icons.cancel_rounded, Renkler.hata, ceviri('game.wrong')),
+    };
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
       child: Row(
         key: ValueKey(state.sonuclar.length),
         children: [
-          Icon(dogru ? Icons.check_circle_rounded : Icons.cancel_rounded, color: renk, size: 18),
+          Icon(ikon, color: renk, size: 18),
           const SizedBox(width: 8),
-          Text(dogru ? ceviri('game.correct') : ceviri('game.wrong'), style: Yazi.tebesir(16, renk: renk)),
+          Text(metin, style: Yazi.tebesir(16, renk: renk)),
           Expanded(
             child: Text(
-              '  ·  ${state.cevaplar.last}',
+              cevap == null ? '' : '  ·  $cevap',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Renkler.metinIkincil, fontSize: 14),
@@ -228,6 +252,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         ],
       ),
     );
+  }
+
+  String _ozetCevabi(GameState state, int i) {
+    if (i >= state.cevaplar.length) return ceviri('result.not_answered');
+    final cevap = state.cevaplar[i];
+    return cevap == null ? ceviri('game.skipped') : ceviri('result.your_answer', {'answer': cevap});
   }
 
   Widget _bitis(GameState state) {
@@ -249,7 +279,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           OzetSatiri(
             dogru: i < state.sonuclar.length ? state.sonuclar[i] : null,
             baslik: '${state.questions[i]['kulup_a']}  ×  ${state.questions[i]['kulup_b']}',
-            altBaslik: i < state.cevaplar.length ? ceviri('result.your_answer', {'answer': state.cevaplar[i]}) : ceviri('result.not_answered'),
+            altBaslik: _ozetCevabi(state, i),
             // Doğru cevap yanlış bilinen ve süre dolduğu için cevaplanmayan sorularda gösterilir
             dogruCevap: (i < state.sonuclar.length && state.sonuclar[i]) ? null : state.ornekCevaplar[i],
           ),
@@ -266,7 +296,7 @@ class _KulupEslesmesi extends StatelessWidget {
   final String? logoA;
   final String? logoB;
 
-  const _KulupEslesmesi({required this.kulupA, required this.kulupB, this.logoA, this.logoB});
+  const _KulupEslesmesi({super.key, required this.kulupA, required this.kulupB, this.logoA, this.logoB});
 
   // Yarıçap genişlikle büyür ama geniş ekranda (tablet) sınırlıdır; merkezler arası mesafe yarıçaptan biraz
   // kısa tutulur ki daireler ortada kesişsin

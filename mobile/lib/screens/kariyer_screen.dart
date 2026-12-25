@@ -193,15 +193,7 @@ class _KariyerScreenState extends ConsumerState<KariyerScreen> {
           ipucuMetni: ceviri('career.search_placeholder'),
         ),
         const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.center,
-          child: TextButton(
-            key: const ValueKey('bilmiyorum'),
-            onPressed: state.gonderiliyor ? null : _bilmiyorum,
-            style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
-            child: Text(ceviri('career.dont_know')),
-          ),
-        ),
+        BilmiyorumDugmesi(onPressed: state.gonderiliyor ? null : _bilmiyorum),
       ],
     );
   }
@@ -422,7 +414,7 @@ class _GeriBildirim extends StatelessWidget {
                 Text(
                     sonuc.dogru
                             ? ceviri('game.correct')
-                            : (sonuc.cevap == null ? ceviri('career.skipped') : ceviri('game.wrong')),
+                            : (sonuc.cevap == null ? ceviri('game.skipped') : ceviri('game.wrong')),
                     style: Yazi.tebesir(16, renk: renk)),
                 Text(isim, maxLines: 1, overflow: TextOverflow.ellipsis, style: Yazi.baslik(18)),
               ],
@@ -456,7 +448,7 @@ class _OzetSorusu extends StatelessWidget {
     final ayniYol = soru.cevap?.ayniYol ?? const [];
     final cevabin = switch (s) {
       null => ceviri('result.not_answered'),
-      KariyerSonucu(cevap: null) => ceviri('result.your_answer', {'answer': ceviri('career.dont_know')}),
+      KariyerSonucu(cevap: null) => ceviri('result.your_answer', {'answer': ceviri('game.dont_know')}),
       _ => ceviri('result.your_answer', {'answer': s.cevap!}),
     };
 

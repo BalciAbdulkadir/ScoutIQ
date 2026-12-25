@@ -382,3 +382,22 @@ class _CezaIsaretiState extends State<CezaIsareti> with SingleTickerProviderStat
     );
   }
 }
+
+// Art arda soru gelen oyunlarda (Kesişim, Kariyer) yazma alanının altındaki soruyu boş geçme düğmesi
+class BilmiyorumDugmesi extends StatelessWidget {
+  final VoidCallback? onPressed; // null: cevap gönderiliyor, düğme pasif
+
+  const BilmiyorumDugmesi({super.key = const ValueKey('bilmiyorum'), required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(foregroundColor: Renkler.metinIkincil),
+        child: Text(ceviri('game.dont_know')),
+      ),
+    );
+  }
+}
