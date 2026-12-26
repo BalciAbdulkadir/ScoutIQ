@@ -518,6 +518,15 @@ class _KursuBasamagi extends StatelessWidget {
           style: Yazi.tebesir(17, renk: renk),
         ),
         Text(binlik(satir.puan), style: Yazi.baslik(16, renk: renk).copyWith(fontFeatures: Yazi.sabitRakam)),
+        // Listedeki gibi soluk; birincide de sarı olmaz, öne çıkan puandır. Üç basamakta da aynı satır olduğu için
+        // basamakların altı aynı hizada kalır.
+        Text(
+          ceviri('leaderboard.games_count', {'count': satir.oyun}),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Renkler.metinSoluk, fontSize: 12),
+        ),
         const SizedBox(height: 6),
         Container(
           height: yukseklik,

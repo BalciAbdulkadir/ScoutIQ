@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/dil/dil.dart';
 import 'package:mobile/models/puan.dart';
 import 'package:mobile/screens/liderlik_screen.dart';
 import 'package:mobile/services/analitik.dart';
@@ -10,8 +11,21 @@ import 'package:mobile/theme/tema.dart';
 import 'yardimcilar/sahte_analitik.dart';
 import 'yardimcilar/sahte_oyun_deposu.dart';
 
-LiderlikSatiri satir(int sira, String ad, int puan, {bool ben = false, String? kimlik, bool varsayilan = false}) =>
-    LiderlikSatiri(sira: sira, ad: ad, puan: puan, oyun: 3, ben: ben, kullaniciId: kimlik, varsayilan: varsayilan);
+LiderlikSatiri satir(int sira, String ad, int puan,
+        {bool ben = false, String? kimlik, bool varsayilan = false, int oyun = 3}) =>
+    LiderlikSatiri(sira: sira, ad: ad, puan: puan, oyun: oyun, ben: ben, kullaniciId: kimlik, varsayilan: varsayilan);
+
+// İlk üçü farklı oyun sayılı tablo; 4. sıradan itibaren listede
+LiderlikSonucu kursuTablosu({int birinci = 7, int ikinci = 12, int ucuncu = 1, String ad = 'oyuncu', int puan = 400}) =>
+    LiderlikSonucu(liste: [
+      satir(1, '${ad}_1', puan, oyun: birinci),
+      satir(2, '${ad}_2', puan - 1, oyun: ikinci),
+      satir(3, '${ad}_3', puan - 2, oyun: ucuncu),
+      satir(4, '${ad}_4', puan - 3, oyun: 99),
+    ]);
+
+Finder kursudeYazi(String yazi) =>
+    find.descendant(of: find.byKey(const ValueKey('kursu')), matching: find.text(yazi));
 
 // Takma ad bildirme testleri için: kürsüde üç kişi, listede kullanıcı, takma adlı biri ve varsayılan adlı biri
 final bildirmeTablosu = LiderlikSonucu(liste: [
@@ -267,6 +281,70 @@ void main() {
 
       expect(find.text('Bildirim gönderilemedi. Tekrar dene.'), findsOneWidget);
       expect(find.text('Teşekkürler, inceleyeceğiz.'), findsNothing);
+    });
+  });
+
+  group('kürsüde oyun sayısı', () {
+    tearDown(() => seciliDil = 'tr');
+
+    testWidgets('kürsüdeki üç oyuncunun her birinde kendi oyun sayısı görünür', (tester) async {
+      await siralamayiAc(tester, liderlik: kursuTablosu(birinci: 7, ikinci: 12, ucuncu: 1));
+
+      expect(kursudeYazi('7 oyun'), findsOneWidget);
+      expect(kursudeYazi('12 oyun'), findsOneWidget);
+      expect(kursudeYazi('1 oyun'), findsOneWidget);
+      // 4. sıradaki liste satırı kürsüde değil
+      expect(kursudeYazi('99 oyun'), findsNothing);
+      expect(find.text('99 oyun'), findsOneWidget);
+    });
+
+    testWidgets('Bugün, Bu Hafta ve Tüm Zamanlar\'da kürsüde oyun sayısı görünür', (tester) async {
+      final (depo, _) = await siralamayiAc(tester, liderlik: kursuTablosu(birinci: 2));
+      expect(kursudeYazi('2 oyun'), findsOneWidget);
+
+      depo.liderlik = kursuTablosu(birinci: 9);
+      await tester.tap(find.text('BU HAFTA'));
+      await tester.pumpAndSettle();
+      expect(kursudeYazi('9 oyun'), findsOneWidget);
+
+      depo.liderlik = kursuTablosu(birinci: 140);
+      await tester.tap(find.text('TÜM ZAMANLAR'));
+      await tester.pumpAndSettle();
+      expect(kursudeYazi('140 oyun'), findsOneWidget);
+      expect(depo.liderlikIstekleri.map((i) => i.$1),
+          [LiderlikDonemi.gun, LiderlikDonemi.hafta, LiderlikDonemi.tum]);
+    });
+
+    testWidgets('İngilizcede 1 oyunda "1 game", daha fazlasında "2 games" yazar', (tester) async {
+      seciliDil = 'en';
+      await siralamayiAc(tester, liderlik: kursuTablosu(birinci: 1, ikinci: 2, ucuncu: 5));
+
+      expect(kursudeYazi('1 game'), findsOneWidget);
+      expect(kursudeYazi('2 games'), findsOneWidget);
+      expect(kursudeYazi('5 games'), findsOneWidget);
+    });
+
+    testWidgets('küçük ekranda uzun takma ad ve büyük sayılarla kürsü taşmaz', (tester) async {
+      for (final dil in ['tr', 'en']) {
+        seciliDil = dil;
+        await siralamayiAc(
+          tester,
+          ekran: const Size(840, 1491), // 320x568
+          liderlik: kursuTablosu(
+              birinci: 123456, ikinci: 98765, ucuncu: 100000, ad: 'cok_uzun_bir_takma_ad_yazdim', puan: 9876543),
+        );
+        expect(tester.takeException(), isNull, reason: dil);
+        expect(find.byKey(const ValueKey('kursu')), findsOneWidget);
+
+        // Basamakların altı aynı hizada kalır
+        // Basamakların altı aynı hizada, yükseklikleri değişmez (1. 78, 2. 54, 3. 40)
+        final basamaklar = {
+          for (final s in ['1', '2', '3'])
+            s: tester.getRect(find.ancestor(of: kursudeYazi(s), matching: find.byType(Container)).first)
+        };
+        expect(basamaklar.values.map((r) => r.bottom).toSet(), hasLength(1), reason: dil);
+        expect(basamaklar.map((s, r) => MapEntry(s, r.height)), {'1': 78, '2': 54, '3': 40}, reason: dil);
+      }
     });
   });
 
